@@ -81,8 +81,8 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
         return full or r in roles
 
     # --- Issues ---
-    view_issues = role_in(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER)
-    report_issue = role_in(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER)
+    view_issues = role_in(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER, User.Role.TECHNICIAN)
+    report_issue = role_in(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER, User.Role.TECHNICIAN)
     validate_issue = role_in(User.Role.SUPERVISOR, User.Role.MANAGER)
     issue_archive = role_in(User.Role.MANAGER, User.Role.SUPER_ADMIN)
 

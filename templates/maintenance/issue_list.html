@@ -42,7 +42,7 @@ tr.mms-row--clickable:hover { background-color: var(--mms-hover-bg, #f5f5f5); }
 <div class="mms-card">
   <div class="mms-table-wrap">
     <table class="mms-table">
-      <thead><tr><th>ID</th><th>{% trans "Machine" %}</th><th>{% trans "Failure Category / Mode" %}</th><th>{% trans "Status" %}</th><th>{% trans "Priority" %}</th><th>{% trans "Reporter" %}</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th>{% trans "Machine" %}</th><th>{% trans "Failure Category / Mode" %}</th><th>{% trans "Status" %}</th><th>{% trans "Priority" %}</th><th>{% trans "Reporter" %}</th><th>{% trans "Operator" %}</th><th></th></tr></thead>
       <tbody>
       {% for i in issues %}
       <tr class="{% if i.is_archived %}mms-row--archived{% endif %} mms-row--clickable" onclick="window.location='{% url 'issue_detail' i.pk %}'" style="cursor:pointer">
@@ -55,6 +55,7 @@ tr.mms-row--clickable:hover { background-color: var(--mms-hover-bg, #f5f5f5); }
         <td><span class="{{ i.status|issue_status_badge_class }}">{{ i.get_status_display }}</span></td>
         <td>{% if i.priority %}<span class="{{ i.priority|priority_badge_class }}">{{ i.get_priority_display }}</span>{% else %}—{% endif %}</td>
         <td>{{ i.reported_by.username }}</td>
+        <td>{{ i.operator_name|default:"—" }}</td>
         <td>
           {% if i.status == 'new' %}
             {% if perm_validate_issue %}
@@ -75,7 +76,7 @@ tr.mms-row--clickable:hover { background-color: var(--mms-hover-bg, #f5f5f5); }
           {% endif %}
         </td>
       </tr>
-      {% empty %}<tr><td colspan="7" class="mms-empty">{% trans "No issues." %}</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="8" class="mms-empty">{% trans "No issues." %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

@@ -251,6 +251,16 @@ class MaintenanceIssue(models.Model):
         on_delete=models.PROTECT,
         related_name="reported_issues",
     )
+    operator_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name=_("Operator name"),
+        help_text=_(
+            "Name of the operator experiencing the issue. Required when a "
+            "technician reports the issue on the operator's behalf."
+        ),
+    )
     issue_type = models.ForeignKey(
         "FailureCategory",
         on_delete=models.SET_NULL,

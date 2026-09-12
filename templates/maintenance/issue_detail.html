@@ -45,6 +45,9 @@
             </dd>
             <dt>{% trans "Description" %}</dt><dd>{{ issue.description|linebreaks }}</dd>
             <dt>{% trans "Reported By" %}</dt><dd>{{ issue.reported_by.get_full_name|default:issue.reported_by.username }}</dd>
+            {% if issue.operator_name %}
+            <dt>{% trans "Operator" %}</dt><dd>{{ issue.operator_name }}</dd>
+            {% endif %}
             <dt>{% trans "Reported At" %}</dt><dd>{{ issue.created_at|mms_datetime }}</dd>
             {% if issue.validated_by %}
             <dt>{% trans "Validated By" %}</dt><dd>{{ issue.validated_by.get_full_name|default:issue.validated_by.username }}</dd>

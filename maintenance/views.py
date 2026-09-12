@@ -912,7 +912,7 @@ def machine_detail(request, pk):
 
 
 @login_required
-@role_required(User.Role.OPERATOR, User.Role.MANAGER, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN)
+@role_required(User.Role.OPERATOR, User.Role.MANAGER, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN, User.Role.TECHNICIAN)
 def issue_list(request):
     """List maintenance issues.
 
@@ -956,7 +956,7 @@ def issue_list(request):
 
 
 @login_required
-@role_required(User.Role.OPERATOR, User.Role.MANAGER, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN)
+@role_required(User.Role.OPERATOR, User.Role.MANAGER, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN, User.Role.TECHNICIAN)
 def issue_detail(request, pk):
     """Operator issue detail page — read only."""
     issue = get_object_or_404(
@@ -1014,7 +1014,7 @@ def failure_modes_by_category(request):
 
 
 @login_required
-@role_required(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER, User.Role.SUPER_ADMIN)
+@role_required(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER, User.Role.SUPER_ADMIN, User.Role.TECHNICIAN)
 def issue_create(request):
     qr = request.GET.get("qr", "").strip()
     matched_machine = Machine.objects.filter(qr_code=qr).first() if qr else None
@@ -1022,7 +1022,7 @@ def issue_create(request):
     resolved_machine_id = None
     resolved_component_id = None
     if request.method == "POST":
-        form = IssueReportForm(request.POST)
+        form = IssueReportForm(request.POST, reporter_role=request.user.role)
         if form.is_valid():
             issue = form.save(commit=False)
             issue.reported_by = request.user
@@ -1132,7 +1132,7 @@ def issue_create(request):
         # attach the record to a different asset.
         has_deep_link = bool(initial.get("machine") and initial.get("component"))
         lock_asset = has_deep_link
-        form = IssueReportForm(initial=initial, lock_asset=lock_asset)
+        form = IssueReportForm(initial=initial, lock_asset=lock_asset, reporter_role=request.user.role)
 
         def _ancestors(node):
             result = []

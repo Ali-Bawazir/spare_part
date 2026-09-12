@@ -53,20 +53,28 @@ class IssueReportForm(forms.ModelForm):
 
     class Meta:
         model = MaintenanceIssue
-        fields = ("machine", "component", "issue_type", "failure_mode", "description", "is_emergency")
+        fields = ("machine", "component", "issue_type", "failure_mode", "description", "is_emergency", "operator_name")
         labels = {
             "machine": _("Machine"),
             "component": _("Component"),
             "description": _("Description"),
+            "operator_name": _("Operator name"),
         }
         widgets = {
             "machine": forms.Select(attrs=_SEL),
             "failure_mode": forms.Select(attrs=_SEL),
             "description": forms.Textarea(attrs={**_CTRL, "rows": 4, "placeholder": _("Describe the problem…")}),
+            "operator_name": forms.TextInput(attrs={**_CTRL, "placeholder": _("e.g. Ahmed Hassan")}),
         }
 
-    def __init__(self, *args, lock_asset=False, **kwargs):
+    def __init__(self, *args, lock_asset=False, reporter_role=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if reporter_role == "technician":
+            self.fields["operator_name"].required = True
+        self.fields["operator_name"].help_text = _(
+            "Name of the operator experiencing the issue. Required when a "
+            "technician reports on their behalf."
+        )
         self.fields["issue_type"].queryset = FailureCategory.objects.filter(is_active=True)
         self.fields["failure_mode"].queryset = FailureMode.objects.filter(is_active=True)
         # Component: only show components that match the bound machine (if any).

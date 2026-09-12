@@ -49,7 +49,7 @@
         {% endif %}
       {% endif %}
       {% for field in form %}
-        {% if field.name == 'component' %}{% else %}
+        {% if field.name == 'component' or field.name == 'operator_name' %}{% else %}
         <div class="mms-form-row">
           {{ field.label_tag }}
           {{ field }}
@@ -57,6 +57,15 @@
         </div>
         {% endif %}
       {% endfor %}
+
+      {% if request.user.role == 'technician' %}
+      <div class="mms-form-row">
+        {{ form.operator_name.label_tag }}
+        {{ form.operator_name }}
+        <small class="form-text text-muted" style="color:#6b7280">{% trans "Required for technician-reported issues." %}</small>
+        {% if form.operator_name.errors %}<div class="mms-field-error">{{ form.operator_name.errors }}</div>{% endif %}
+      </div>
+      {% endif %}
 
       {% if not locked_asset %}
       {# Component field — JS populates this dropdown with components belonging to the selected machine. Initially empty. #}
@@ -308,7 +317,7 @@
             }
             
             // Add all form fields
-            const fields = ['machine', 'component', 'issue_type', 'failure_mode', 'description', 'voice_attachment_id'];
+            const fields = ['machine', 'component', 'issue_type', 'failure_mode', 'description', 'voice_attachment_id', 'operator_name'];
             fields.forEach(function(fieldName) {
                 const field = form.querySelector('[name=' + fieldName + ']');
                 if (field) {
