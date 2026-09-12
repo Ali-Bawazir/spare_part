@@ -30,6 +30,11 @@
         <span>{% trans "Issues" %}</span>
         {% if nav_issues_new %}<span class="mms-nav-badge mms-nav-badge--accent">{{ nav_issues_new }}</span>{% endif %}
       </a>
+      {% if user.role == 'technician' %}
+      <a href="{% url 'issue_create' %}" class="mms-nav-link mms-nav-link--sub{% if current_url_name == 'issue_create' %} is-active{% endif %}">
+        <span>{% trans "Report issue" %}</span>
+      </a>
+      {% endif %}
       {% endif %}
       {% if perm_view_work_orders %}
       <a href="{% url 'work_order_list' %}" class="mms-nav-link{% if current_url_name and 'work_order' in current_url_name %} is-active{% endif %}">{% trans "Work orders" %}</a>
@@ -410,6 +415,10 @@
     <a href="{% url 'dashboard' %}" class="{% if current_url_name == 'dashboard' %}is-active{% endif %}">
         <span class="mms-nav-icon">🏠</span>
         <span>{% trans "Home" %}</span>
+    </a>
+    <a href="{% url 'issue_create' %}" class="{% if current_url_name == 'issue_create' %}is-active{% endif %}">
+        <span class="mms-nav-icon">⚠️</span>
+        <span>{% trans "Report" %}</span>
     </a>
     <a href="{% url 'my_work_orders' %}" class="{% if current_url_name == 'my_work_orders' %}is-active{% endif %}">
         <span class="mms-nav-icon">🛠️</span>
