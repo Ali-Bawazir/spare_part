@@ -1,0 +1,102 @@
+# MMS production release — 2026-12
+
+**Release commit:** `4c5203a5845a29ffa3d6cdda072e8d5f9d61ae6f`
+**Archive branch:** `archive/2026-12-09-production` → points at the release commit
+**Production tag:** `v1.1.0-production` (annotated) → points at the release commit
+**Live deployment:** `RJm0nB_er17STqBYlO9Vp` — succeeded 2026-12-09 17:44:37 UTC
+**Restore point:** backup `0b59db41-7cfc-4557-a8fa-e8a96eedc841` (pre-remediation)
+**Baseline before this work:** `1e9dd53871151299a37acbd133296fca5482e145`
+
+> The branch and the tag are deliberately left at the release commit. This
+> document is committed after them, so `main` may move ahead of the archive
+> branch — that is expected and is not a reason to move the tag.
+
+---
+
+## 1. Commits in this release
+
+| Commit | Subject |
+|---|---|
+| `bfb9eba` | fix(upload): accept real browser MIME types, HEIC photos and 25 MB images |
+| `eab9ce6` | fix(auth): let a session resolve its user when axes guards the backend |
+| `61012dd` | fix(procurement): derive the PO status, make receiving safe |
+| `9249943` | perf: cut the query count of the heavy pages |
+| `624dbca` | chore(deploy): serialise the startup migration and document the release procedure |
+| `c510aff` | feat(ui): foundation layer, self-hosted type, phone navigation for every role |
+| `76a0ca8` | fix(ui): the sign-in page loads the self-hosted typefaces too |
+| `ec2a08e` | fix(ui): multi-line {# #} comments were rendered as page text |
+| `2c4558a` | feat(ui): the wide tables work on a phone, the desktop stays untouched |
+| `d8e0143` | feat(ui): label the hand-written inputs, and mirror the layout properly |
+| `ef06f19` | feat(ui): a state is a hue, an icon and a word — never a hue alone |
+| `4c5203a` | refactor(ui): one voice recorder for the whole app, and the shell in a file |
+
+## 2. Deployments
+
+| Deployment | Commit | Status | Finished (UTC) |
+|---|---|---|---|
+| `RJm0nB_er17STqBYlO9Vp` | `4c5203a` | succeeded | 2026-12-09 17:44:37 |
+| `KLDzqEXZZG66nRGgN1Qa2` | `ef06f19` | succeeded | 2026-12-09 17:17:18 |
+| `QvPoOU6DJ8wQof60XiLwz` | `76a0ca8` | succeeded | 2026-12-09 16:19:28 |
+| `oJDPYAtYA_n42G3j0dZKu` | `c510aff` | succeeded | 2026-12-09 16:17:47 |
+| `zupI0CoJ3Q8S32LUq701S` | `624dbca` | succeeded | 2026-12-09 15:40:11 |
+
+## 3. Migrations
+
+| Migration | Change |
+|---|---|
+| `maintenance/0058_attachment_category_other` | adds the `OTHER` attachment category |
+| `maintenance/0059_phase_c_performance_indexes` | 5 composite indexes |
+| `inventory/0026_phase_c_performance_indexes` | 2 composite indexes |
+
+All are **index / choice only** — no data is rewritten, so a code rollback
+leaves the schema valid and the indexes simply unused.
+
+## 4. Rollback
+
+* Code: roll the app back to the previous successful deployment
+  (`KLDzqEXZZG66nRGgN1Qa2`). Safe — see above.
+* Data: never rolled back with the code. Restore from the backup id above.
+* A data repair is a separate, explicitly approved step; it runs with
+  `--dry-run` first and is recorded in `docs/DEPLOYMENT.md` §5.
+
+## 5. Timing metric (used for every performance gate from now on)
+
+Reported the same way every time, so numbers are comparable:
+
+* **Primary — server-side request duration.** The `duration_ms` the platform
+  records per request, aggregated as **p50 and p95 over the review window**
+  for each reviewed path.
+* **Cross-check — client-side wall clock** per page from the review harness
+  (`scripts/ui_review.py`), navigation → load.
+* **Gate for a page set:** p95 ≤ **1500 ms** for every reviewed path, no
+  single request over **3000 ms**, and no 5xx.
+
+Reference points: before the performance work `/stock/` was p95 **8 176 ms**
+and the app overall p50 104 ms / p95 1 913 ms; the same page now runs
+**27 queries** instead of 2 542.
+
+## 6. Test baseline (for comparison — not a new target)
+
+| Suite | Result |
+|---|---|
+| `mms` | 56 tests, OK (1 skipped) |
+| `accounts` | 5 tests, OK |
+| `maintenance.tests` | 18 tests, OK |
+| `inventory` | 67 tests, 11 errors — **pre-existing**, SQLite-specific |
+| `procurement` | 56 tests, 1 failure + 10 errors — **pre-existing**, SQLite-specific |
+
+## 7. Open items
+
+* **Storage (A) — blocked.** The R2 access-key limit (50) has to be raised
+  by CranL before a new key can be issued; the plan limit allows one bucket.
+  The bucket, its 354 objects and the CDN are untouched. Ticket text:
+  `docs/DEPLOYMENT.md` §7.
+* **Production review** of the front-end foundation — needs the temporary
+  QA account (least privilege). Credentials are never written to the
+  repository, the logs, the screenshots or this document.
+* **E8b** — the attachment uploader exists in five copies; consolidate into
+  one module without changing storage.
+* **E9** — accessibility sweep over the key pages.
+* **Public/private attachments** — design note only, no implementation
+  without a separate review.
+* **E10** — production screenshots and a real iPhone Safari pass.
