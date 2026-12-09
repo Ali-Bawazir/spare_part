@@ -624,3 +624,55 @@ code, kbd, samp, pre, .mms-num, .mms-mono {
   direction: ltr;
   unicode-bidi: embed;
 }
+
+/* --------------------------------------------------------------------------
+   7. State
+   --------------------------------------------------------------------------
+   A state is carried by three things: a hue, an icon and a word. Colour
+   alone never carries the meaning — a red-green colour-blind operator
+   has to be able to read the dashboard too.
+   -------------------------------------------------------------------------- */
+.mms-kpi-value--info { color: var(--mms-signal-info); }
+.mms-kpi-value--warn { color: var(--mms-signal-warn); }
+.mms-kpi-value--danger { color: var(--mms-signal-danger); }
+.mms-kpi-value--ok { color: var(--mms-signal-ok); }
+
+.mms-kpi-signal {
+  font-size: 0.72em;
+  vertical-align: 0.12em;
+  margin-inline-end: 0.12em;
+}
+
+/* A rail on the inline-start edge of a card or a row: the same three
+   signals, carried by a coloured edge. */
+.mms-rail {
+  border-inline-start: 4px solid var(--mms-border);
+}
+.mms-rail--info {
+  border-inline-start-color: var(--mms-signal-info);
+}
+.mms-rail--warn {
+  border-inline-start-color: var(--mms-signal-warn);
+}
+.mms-rail--danger {
+  border-inline-start-color: var(--mms-signal-danger);
+}
+.mms-rail--ok {
+  border-inline-start-color: var(--mms-signal-ok);
+}
+
+/* A state chip: hue + icon + word, never hue alone. */
+.mms-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--mms-radius-pill);
+  font-size: var(--mms-text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.mms-state--info { background: var(--mms-signal-info-soft); color: var(--mms-signal-info); }
+.mms-state--warn { background: var(--mms-signal-warn-soft); color: var(--mms-signal-warn); }
+.mms-state--danger { background: var(--mms-signal-danger-soft); color: var(--mms-signal-danger); }
+.mms-state--ok { background: var(--mms-signal-ok-soft); color: var(--mms-signal-ok); }

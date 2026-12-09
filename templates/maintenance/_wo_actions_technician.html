@@ -5,7 +5,7 @@
 {% if perm_super_full or perm_execute_work_order and wo.assigned_technician_id == user.id %}
   <h3 class="mms-action-section" style="font-size:.85rem;font-weight:700;margin:0 0 .5rem 0;color:var(--mms-text)">{% trans "My actions (technician)" %}</h3>
   {% if emergency_blocks_resume %}
-  <div class="mms-form-tip" style="background:#fff3cd;border-left:3px solid #f0ad4e;padding:.5rem .75rem">
+  <div class="mms-form-tip" style="background:#fff3cd;border-inline-start:3px solid var(--mms-signal-warn);padding:.5rem .75rem">
     <strong>{% trans "Emergency override:" %}</strong> You have another emergency work order currently IN_PROGRESS.
     Finish it before starting or resuming this one.
   </div>
@@ -147,7 +147,7 @@
     </div>
 
     {% if wo.is_emergency %}
-    <div class="mms-form-tip" style="background:#f8d7da;border-left:3px solid #dc3545;padding:.5rem .75rem">
+    <div class="mms-form-tip" style="background:#f8d7da;border-inline-start:3px solid var(--mms-signal-danger);padding:.5rem .75rem">
       <strong>{% trans "Emergency WO:" %}</strong> Your request will be auto-approved and stock will be deducted immediately. Manager will review the cost afterward.
     </div>
     {% endif %}
@@ -158,12 +158,12 @@
   {# ============ Result message after submit (rendered server-side) ============ #}
   {% if last_request_result %}
     {% if last_request_result.suggested_action == "fully_issued" or last_request_result.suggested_action == "awaiting_manager_approval" %}
-      <div class="mms-alert mms-alert--success" style="margin-top:1rem; padding:.75rem; background:#d1e7dd; border-left:3px solid #198754; border-radius:4px">
+      <div class="mms-alert mms-alert--success" style="margin-top:1rem; padding:.75rem; background:#d1e7dd; border-inline-start:3px solid var(--mms-signal-ok); border-radius:4px">
         <strong>✅ {{ last_request_result.line_quantity }} × {{ last_request_result.part_name }} requested. Awaiting manager approval.</strong>
         <div style="font-size:.85em; margin-top:.25rem">{% trans "Stock is available; the manager will approve and deduct the stock." %}</div>
       </div>
     {% elif last_request_result.shortage %}
-      <div class="mms-alert mms-alert--warning" style="margin-top:1rem; padding:.75rem; background:#fff3cd; border-left:3px solid #f0ad4e; border-radius:4px">
+      <div class="mms-alert mms-alert--warning" style="margin-top:1rem; padding:.75rem; background:#fff3cd; border-inline-start:3px solid var(--mms-signal-warn); border-radius:4px">
         <strong>⚠️ Requested {{ last_request_result.line_quantity }}, in stock {{ last_request_result.usable_qty_snapshot }} × {{ last_request_result.part_name }}.</strong>
         <div style="font-size:.85em; margin-top:.25rem">
           <strong>{% trans "The manager has NOT been notified yet." %}</strong> Click below to escalate the shortage.
@@ -181,7 +181,7 @@
 
   {# ============ Awaiting Procurement (ETA display for tech) ============ #}
   {% if approved_shortage_reports %}
-    <div class="mms-card" style="margin-top:1rem; border-left:3px solid #0d6efd">
+    <div class="mms-card" style="margin-top:1rem; border-inline-start:3px solid var(--mms-signal-info)">
       <div class="mms-card-body">
         <strong>{% trans "📦 Awaiting Procurement" %}</strong>
         <ul style="margin: .25rem 0 0 1rem; padding: 0">

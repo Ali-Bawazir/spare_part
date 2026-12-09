@@ -29,26 +29,26 @@
   <div class="mms-kpi"><div class="mms-kpi-value">{{ paused_wos }}</div><div class="mms-kpi-label">{% trans "Paused WO" %}</div></div>
   {% endif %}
   {% if overdue_wos is not None %}
-  <div class="mms-kpi"><div class="mms-kpi-value" style="color:#b45309">{{ overdue_wos }}</div><div class="mms-kpi-label">{% trans "Overdue WO (&gt;7d)" %}</div></div>
+  <div class="mms-kpi"><div class="mms-kpi-value mms-kpi-value--warn"><span class="mms-kpi-signal" aria-hidden="true">⚠</span>{{ overdue_wos }}</div><div class="mms-kpi-label">{% trans "Overdue WO (&gt;7d)" %}</div></div>
   {% endif %}
   {% if pending_procurement %}
   <div class="mms-kpi"><div class="mms-kpi-value">{{ pending_procurement }}</div><div class="mms-kpi-label">{% trans "Pending PRs" %}</div></div>
   {% endif %}
   {% if nav_shortage_pending is not None and perm_decide_part_shortage_report %}
   <a class="mms-kpi mms-kpi--link" href="{% url 'shortage_dashboard' %}" style="text-decoration:none;color:inherit">
-    <div class="mms-kpi-value" style="color:{% if nav_shortage_pending %}#dc3545{% else %}#16a34a{% endif %}">{{ nav_shortage_pending }}</div>
+    <div class="mms-kpi-value {% if nav_shortage_pending %}mms-kpi-value--danger{% else %}mms-kpi-value--ok{% endif %}">{% if nav_shortage_pending %}<span class="mms-kpi-signal" aria-hidden="true">⚠</span>{% else %}<span class="mms-kpi-signal" aria-hidden="true">✓</span>{% endif %}{{ nav_shortage_pending }}</div>
     <div class="mms-kpi-label">{% trans "Shortages awaiting decision" %}</div>
   </a>
   {% endif %}
   {% if nav_shortage_in_fulfillment is not None and perm_decide_part_shortage_report %}
   <a class="mms-kpi mms-kpi--link" href="{% url 'shortage_dashboard' %}" style="text-decoration:none;color:inherit">
-    <div class="mms-kpi-value" style="color:{% if nav_shortage_in_fulfillment %}#0d6efd{% else %}#16a34a{% endif %}">{{ nav_shortage_in_fulfillment }}</div>
+    <div class="mms-kpi-value {% if nav_shortage_in_fulfillment %}mms-kpi-value--info{% else %}mms-kpi-value--ok{% endif %}">{% if nav_shortage_in_fulfillment %}<span class="mms-kpi-signal" aria-hidden="true">→</span>{% else %}<span class="mms-kpi-signal" aria-hidden="true">✓</span>{% endif %}{{ nav_shortage_in_fulfillment }}</div>
     <div class="mms-kpi-label">{% trans "Shortages in fulfillment" %}</div>
   </a>
   {% endif %}
   {% if nav_shortage_overdue and perm_decide_part_shortage_report %}
   <a class="mms-kpi mms-kpi--link" href="{% url 'shortage_dashboard' %}" style="text-decoration:none;color:inherit">
-    <div class="mms-kpi-value" style="color:#dc3545">{{ nav_shortage_overdue }}</div>
+    <div class="mms-kpi-value mms-kpi-value--danger"><span class="mms-kpi-signal" aria-hidden="true">⚠</span>{{ nav_shortage_overdue }}</div>
     <div class="mms-kpi-label">{% trans "Stuck in fulfillment &gt;7d" %}</div>
   </a>
   {% endif %}

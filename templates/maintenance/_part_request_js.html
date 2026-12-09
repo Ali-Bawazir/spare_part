@@ -73,7 +73,7 @@ Required globals (set by calling template):
       if (!warn) {
         warn = document.createElement('div');
         warn.id = 'quantity-warning';
-        warn.style.cssText = 'margin-top:.5rem;padding:.5rem .75rem;background:#fff3cd;border-left:3px solid #f0ad4e;border-radius:4px;font-size:.85em;color:#856404';
+        warn.style.cssText = 'margin-top:.5rem;padding:.5rem .75rem;background:#fff3cd;border-inline-start:3px solid var(--mms-signal-warn);border-radius:4px;font-size:.85em;color:#856404';
         qtyInput.parentNode.appendChild(warn);
       }
       warn.innerHTML =

@@ -11,7 +11,7 @@
     <form method="post" class="mms-form" id="pm-schedule-form">
       {% csrf_token %}
 {% if locked_asset %}
-<div class="mms-alert" style="margin-bottom:1rem;padding:0.75rem 1rem;background:#dbeafe;border-left:3px solid #2563eb;border-radius:4px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+<div class="mms-alert" style="margin-bottom:1rem;padding:0.75rem 1rem;background:#dbeafe;border-inline-start:3px solid var(--mms-signal-info);border-radius:4px;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
   <div style="flex:1;min-width:200px">
     <strong>{% trans "🔒 Asset locked:" %}</strong>
     This record will be attached to:

@@ -174,7 +174,7 @@
 </div>
 
 {% if pending_part_requests %}
-<div class="mms-card" style="margin-top:1rem;border-left:4px solid #f0ad4e">
+<div class="mms-card" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-warn)">
   <div class="mms-card-header" style="background:#fff8e1">
     Pending part requests ({{ pending_part_requests.count }})
     {% if not perm_approve_part_request %}
@@ -231,7 +231,7 @@
 {% endif %}
 
 {% if refused_part_requests %}
-<div class="mms-card" style="margin-top:1rem;border-left:4px solid #dc2626">
+<div class="mms-card" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-danger)">
   <div class="mms-card-header" style="background:#fef2f2">
     Refused part requests ({{ refused_part_requests.count }})
   </div>
@@ -409,7 +409,7 @@
   <div class="mms-card-header">{% trans "State log" %}</div>
   <div class="mms-card-body mms-stack">
     {% for l in logs %}
-    <div style="font-size:.8125rem;border-left:3px solid var(--mms-accent);padding-left:.75rem">
+    <div style="font-size:.8125rem;border-inline-start:3px solid var(--mms-accent);padding-inline-start:.75rem">
       <strong>{{ l.created_at|mms_datetime }}</strong>
       {{ l.from_status|default:"-" }} -> <strong>{{ l.to_status }}</strong>
       - {{ l.actor|default:"-" }}{% if l.note %} <span class="text-muted">({{ l.note }})</span>{% endif %}
@@ -497,7 +497,7 @@
 {% endif %}
 
 {% if perm_request_part_on_wo or perm_close_or_review_wo or perm_approve_part_request or perm_decide_part_shortage_report %}
-<div class="mms-card" style="margin-top:1rem;border-left:4px solid #16a34a">
+<div class="mms-card" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-ok)">
   <div class="mms-card-header" style="background:#f0fdf4">{% trans "🎤 Add voice note" %}</div>
   <div class="mms-card-body">
     <p class="text-muted" style="margin:0 0 .75rem 0;font-size:.85rem">
@@ -627,9 +627,9 @@
 .mms-reconciliation-card h3 { margin: 0 0 0.75rem 0; }
 .mms-reconciliation-row { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.75rem; margin-bottom: 0.5rem; background: #fff; border-radius: 6px; border: 1px solid #e5e7eb; }
 .mms-reconciliation-row:last-child { margin-bottom: 0; }
-.mms-reconciliation-row--warn { border-left: 4px solid #f0ad4e; }
-.mms-reconciliation-row--action { border-left: 4px solid #2563eb; }
-.mms-reconciliation-row--clean { border-left: 4px solid #16a34a; }
+.mms-reconciliation-row--warn { border-inline-start: 4px solid var(--mms-signal-warn); }
+.mms-reconciliation-row--action { border-inline-start: 4px solid var(--mms-signal-info); }
+.mms-reconciliation-row--clean { border-inline-start: 4px solid var(--mms-signal-ok); }
 .mms-reconciliation-row__icon { font-size: 1.25rem; line-height: 1; padding-top: 0.15rem; }
 .mms-reconciliation-row__body { flex: 1; }
 .mms-reconciliation-row__title { font-weight: 600; margin-bottom: 0.25rem; }

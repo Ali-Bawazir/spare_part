@@ -20,7 +20,7 @@
   <div>
 
 {% if pr_voice_attachments %}
-<div class="mms-card" style="margin-bottom:1rem;border-left:4px solid #7c3aed">
+<div class="mms-card" style="margin-bottom:1rem;border-inline-start:4px solid var(--mms-signal-info)">
   <div class="mms-card-header" style="background:#f5f3ff">{% trans "🎤 Voice notes" %}</div>
   <div class="mms-card-body">
     <p class="text-muted" style="margin:0 0 0.5rem 0">{% trans "All voice recordings attached to this PR (manager's context, officer's voicemail, etc.)." %}</p>
@@ -40,7 +40,7 @@
 
 {# v4.9.4: Add voice comment section (manager, procurement, supervisor) #}
 {% if user.role == 'manager' or user.role == 'procurement' or user.role == 'supervisor' or user.role == 'super_admin' or perms.procurement.change_purchaserequest %}
-<div class="mms-card" style="margin-bottom:1rem;border-left:4px solid #16a34a">
+<div class="mms-card" style="margin-bottom:1rem;border-inline-start:4px solid var(--mms-signal-ok)">
   <div class="mms-card-header" style="background:#f0fdf4">{% trans "🎤 Add voice note" %}</div>
   <div class="mms-card-body">
     <p class="text-muted" style="margin:0 0 .75rem 0;font-size:.85rem">

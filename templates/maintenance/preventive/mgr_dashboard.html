@@ -17,25 +17,25 @@
             <div style="font-size:2rem;font-weight:700">{{ due_today }}</div>
         </div>
     </a>
-    <div class="mms-card" style="border-left:4px solid #dc3545">
+    <div class="mms-card" style="border-inline-start:4px solid var(--mms-signal-danger)">
         <div class="mms-card-body">
             <span class="text-muted" style="font-size:.85rem">{% trans "Overdue" %}</span>
             <div style="font-size:2rem;font-weight:700">{{ overdue }}</div>
         </div>
     </div>
-    <a href="{% url 'preventive:mgr_reviews' %}" class="mms-card" style="text-decoration:none;border-left:4px solid #f0ad4e">
+    <a href="{% url 'preventive:mgr_reviews' %}" class="mms-card" style="text-decoration:none;border-inline-start:4px solid var(--mms-signal-warn)">
         <div class="mms-card-body">
             <span class="text-muted" style="font-size:.85rem">{% trans "Waiting Review" %}</span>
             <div style="font-size:2rem;font-weight:700">{{ waiting_review }}</div>
         </div>
     </a>
-    <a href="{% url 'preventive:mgr_today' %}" class="mms-card" style="text-decoration:none;border-left:4px solid #6c757d">
+    <a href="{% url 'preventive:mgr_today' %}" class="mms-card" style="text-decoration:none;border-inline-start:4px solid var(--mms-border-strong)">
         <div class="mms-card-body">
             <span class="text-muted" style="font-size:.85rem">{% trans "Unassigned" %}</span>
             <div style="font-size:2rem;font-weight:700">{{ unassigned }}</div>
         </div>
     </a>
-    <div class="mms-card" style="border-left:4px solid #28a745">
+    <div class="mms-card" style="border-inline-start:4px solid var(--mms-signal-ok)">
         <div class="mms-card-body">
             <span class="text-muted" style="font-size:.85rem">{% trans "Completed Today" %}</span>
             <div style="font-size:2rem;font-weight:700">{{ completed_today }}</div>

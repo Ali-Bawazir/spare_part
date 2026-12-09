@@ -16,7 +16,7 @@
     <form method="post" class="mms-form">
       {% csrf_token %}
       {% if preselected_parent %}
-        <div class="mms-alert mms-alert--info" style="margin-bottom:1rem;padding:0.75rem 1rem;background:#e0f2fe;border-left:3px solid #0284c7;border-radius:4px;color:#0c4a6e">
+        <div class="mms-alert mms-alert--info" style="margin-bottom:1rem;padding:0.75rem 1rem;background:#e0f2fe;border-inline-start:3px solid var(--mms-signal-info);border-radius:4px;color:#0c4a6e">
           <strong>{% trans "Will be created under:" %}</strong>
           <a href="{% url 'machine_detail' preselected_parent.pk %}" style="color:#0c4a6e;text-decoration:underline">
             {{ preselected_parent.name }} ({{ preselected_parent.qr_code }})

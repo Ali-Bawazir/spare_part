@@ -6,7 +6,7 @@
 {% block content %}
 
 {% if stock_error %}
-<div class="mms-alert mms-alert--danger" style="margin-bottom:1rem; padding:.75rem; background:#f8d7da; border-left:3px solid #dc3545; border-radius:4px">
+<div class="mms-alert mms-alert--danger" style="margin-bottom:1rem; padding:.75rem; background:#f8d7da; border-inline-start:3px solid var(--mms-signal-danger); border-radius:4px">
   <strong>⚠️ {{ stock_error }}</strong>
 </div>
 {% endif %}

@@ -10,7 +10,7 @@
 </div>
 
 {% if returned %}
-<div class="mms-card" style="border-left:4px solid #f0ad4e; margin-bottom:1rem">
+<div class="mms-card" style="border-inline-start:4px solid var(--mms-signal-warn); margin-bottom:1rem">
     <div class="mms-card-body">
         <strong>⚠ Returned: {{ returned.pm_schedule.template.title }}</strong><br>
         <span class="text-muted">"{{ returned.rejection_reason }}" — by {{ returned.rejected_by.username|default_if_none:"Manager" }}</span>
@@ -36,7 +36,7 @@
 {% if today_mine %}
 <h3 style="font-size:.85rem;font-weight:600;color:var(--mms-muted);margin:.5rem 0 .25rem 0;letter-spacing:.04em">{% trans "YOUR TASKS" %}</h3>
     {% for occ in today_mine %}
-    <div class="mms-card" style="margin-bottom:0.75rem;border-left:4px solid #28a745">
+    <div class="mms-card" style="margin-bottom:0.75rem;border-inline-start:4px solid var(--mms-signal-ok)">
         <div class="mms-card-body">
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
                 <div>
@@ -59,7 +59,7 @@
 {% if today_pool %}
 <h3 style="font-size:.85rem;font-weight:600;color:var(--mms-muted);margin:1rem 0 .25rem 0;letter-spacing:.04em">{% trans "UNASSIGNED — PICK UP" %}</h3>
     {% for occ in today_pool %}
-    <div class="mms-card" style="margin-bottom:0.5rem;border-left:4px solid #f0ad4e;opacity:.92">
+    <div class="mms-card" style="margin-bottom:0.5rem;border-inline-start:4px solid var(--mms-signal-warn);opacity:.92">
         <div class="mms-card-body" style="padding:.75rem">
             <div style="display:flex;justify-content:space-between;align-items:flex-start">
                 <div>

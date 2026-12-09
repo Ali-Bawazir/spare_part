@@ -71,7 +71,7 @@
 
 <div class="mms-grid mms-grid--2" style="margin-top:1.25rem">
   {# === LEFT COLUMN: Oldest pending (the most actionable) === #}
-  <div class="mms-card" id="pending-section" style="border-left:4px solid {% if counts|dict_get:'pending' %}#dc3545{% else %}#16a34a{% endif %}">
+  <div class="mms-card mms-rail {% if counts|dict_get:'pending' %}mms-rail--danger{% else %}mms-rail--ok{% endif %}" id="pending-section">
     <div class="mms-card-header">
       {% trans "⏳ Oldest pending decisions" %}
       <span class="mms-badge mms-badge--{% if counts|dict_get:'pending' %}danger{% else %}success{% endif %}">{{ counts|dict_get:"pending"|default:0 }}</span>
@@ -111,7 +111,7 @@
   </div>
 
   {# === RIGHT COLUMN: In fulfillment (active work) === #}
-  <div class="mms-card" id="in-fulfillment-section" style="border-left:4px solid {% if counts|dict_get:'in_fulfillment' %}#0d6efd{% else %}#16a34a{% endif %}">
+  <div class="mms-card mms-rail {% if counts|dict_get:'in_fulfillment' %}mms-rail--info{% else %}mms-rail--ok{% endif %}" id="in-fulfillment-section">
     <div class="mms-card-header">
       {% trans "🔄 In fulfillment" %}
       <span class="mms-badge mms-badge--{% if counts|dict_get:'in_fulfillment' %}info{% else %}success{% endif %}">{{ counts|dict_get:"in_fulfillment"|default:0 }}</span>

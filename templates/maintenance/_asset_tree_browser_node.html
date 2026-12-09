@@ -18,7 +18,7 @@
   </a>
 
   {% if children %}
-    <ul style="list-style:none;padding:0;margin:0.25rem 0 0 1.5rem;border-left:2px solid #d1d5db">
+    <ul style="list-style:none;padding:0;margin:0.25rem 0 0 1.5rem;border-inline-start:2px solid var(--mms-border-strong)">
       {% for child in children %}
         {% include "maintenance/_asset_tree_browser_node.html" with node=child level=level|add:1 %}
       {% endfor %}
