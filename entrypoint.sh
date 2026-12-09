@@ -72,8 +72,47 @@ done
 echo "[entrypoint] PostgreSQL is up (waited ${WAITED}s)."
 
 # ─── 2. Migrations ──────────────────────────────────────────────────────────
-echo "[entrypoint] Running database migrations..."
-python manage.py migrate --noinput
+# The migration runs while holding a PostgreSQL advisory lock, so when
+# several instances boot at the same time (a deploy with more than one
+# worker/instance) exactly one of them migrates and the others wait for
+# it instead of racing each other.
+echo "[entrypoint] Running database migrations (serialised by advisory lock)..."
+python - <<'PY'
+import os
+import sys
+import time
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "mms.settings")
+
+import django
+
+django.setup()
+
+from django.core.management import call_command
+from django.db import connection
+
+# Any stable 63-bit integer works; it only has to be the same for every
+# MMS instance.
+LOCK_ID = 7263140217
+WAIT_SECONDS = 300
+
+deadline = time.time() + WAIT_SECONDS
+with connection.cursor() as cur:
+    while True:
+        cur.execute("SELECT pg_try_advisory_lock(%s)", [LOCK_ID])
+        if cur.fetchone()[0]:
+            print("[entrypoint] migration lock acquired.")
+            break
+        if time.time() > deadline:
+            print(
+                "[entrypoint] ERROR: timed out waiting for the migration lock.",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+        print("[entrypoint] another instance is migrating — waiting...")
+        time.sleep(2)
+    call_command("migrate", interactive=False, verbosity=1)
+PY
 
 # ─── 3. Static files ────────────────────────────────────────────────────────
 echo "[entrypoint] Collecting static files..."
