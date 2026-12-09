@@ -7,9 +7,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}MMS{% endblock %} — Bawazir Maintenance</title>
-  {# E2: the typefaces are served from this app (IBM Plex Sans + IBM Plex
-     Sans Arabic + IBM Plex Mono). No third-party request on the critical
-     path, and the Arabic script has a proper typeface of its own. #}
+  {% comment %}
+  E2: the typefaces are served from this app (IBM Plex Sans + IBM Plex
+  Sans Arabic + IBM Plex Mono). No third-party request on the critical
+  path, and the Arabic script has a proper typeface of its own.
+{% endcomment %}
   <link rel="stylesheet" href="{% static 'css/mms-tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/mms.css' %}">
   <script src="{% static 'js/mms-confirm.js' %}" defer></script>

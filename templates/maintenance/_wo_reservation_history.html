@@ -1,9 +1,10 @@
 {% load i18n %}
-{# Phase 7.8: per-WO inventory reservation panel.
-
-   Shows the ACTIVE soft-claim reservations for this WO (one row per
-   InventoryReservation, FIFO), plus recent RELEASED/CANCELLED rows for
-   lifecycle visibility. Mirrors the pattern of _wo_blocker_history.html. #}
+{% comment %}
+  Phase 7.8: per-WO inventory reservation panel.
+  Shows the ACTIVE soft-claim reservations for this WO (one row per
+  InventoryReservation, FIFO), plus recent RELEASED/CANCELLED rows for
+  lifecycle visibility. Mirrors the pattern of _wo_blocker_history.html.
+{% endcomment %}
 {% load mms_extras %}
 <section class="mms-section mms-reservation-history">
   <h3>

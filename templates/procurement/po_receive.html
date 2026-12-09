@@ -18,8 +18,10 @@
 
 <form method="post">
     {% csrf_token %}
-    {# One-time token: a double submit / browser retry with the same token
-       is ignored by the view, so the same units can never be received twice. #}
+    {% comment %}
+  One-time token: a double submit / browser retry with the same token
+  is ignored by the view, so the same units can never be received twice.
+{% endcomment %}
     <input type="hidden" name="receive_token" id="receive_token" value="{{ receive_token }}">
     <div class="mms-card" style="margin-bottom:1rem">
         <div class="mms-card-header">
