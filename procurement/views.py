@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -581,6 +582,7 @@ def purchase_order_create(request):
             instances = formset.save(commit=False)
             for inst in instances:
                 inst.purchase_order = po
+                inst.sync_backordered()
                 inst.save()
             for inst in formset.deleted_objects:
                 inst.delete()
@@ -595,18 +597,21 @@ def purchase_order_create(request):
                     existing = po.items.filter(part=pr.part).first()
                     if existing:
                         existing.ordered_qty = (existing.ordered_qty or Decimal("0")) + (pr.quantity or Decimal("0"))
+                        existing.sync_backordered()
                         if existing.negotiated_unit_price is not None:
                             existing.total_price = existing.ordered_qty * existing.negotiated_unit_price
-                        existing.save(update_fields=["ordered_qty", "total_price"])
+                        existing.save(update_fields=["ordered_qty", "backordered_qty", "total_price"])
                     else:
                         unit_price = pr.unit_price or pr.part.last_purchase_cost or Decimal("0")
-                        PurchaseOrderItem.objects.create(
+                        new_line = PurchaseOrderItem(
                             purchase_order=po,
                             part=pr.part,
                             ordered_qty=pr.quantity,
                             negotiated_unit_price=unit_price,
                             total_price=pr.quantity * unit_price,
                         )
+                        new_line.sync_backordered()
+                        new_line.save()
                     pr.purchase_order = po
                     pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
                     pr.save(update_fields=["purchase_order", "status"])
@@ -640,13 +645,15 @@ def purchase_order_create_from_pr(request, pr_pk):
             po = form.save(commit=False)
             po.created_by = request.user
             po.save()
-            PurchaseOrderItem.objects.create(
+            new_line = PurchaseOrderItem(
                 purchase_order=po,
                 part=pr.part,
                 ordered_qty=pr.quantity,
                 negotiated_unit_price=pr.unit_price or pr.part.last_purchase_cost or Decimal("0"),
                 total_price=pr.quantity * (pr.unit_price or pr.part.last_purchase_cost or Decimal("0")),
             )
+            new_line.sync_backordered()
+            new_line.save()
             pr.purchase_order = po
             pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
             pr.save(update_fields=["purchase_order", "status"])
@@ -723,6 +730,18 @@ def purchase_order_receive(request, pk):
 
     PO-level:
       - supplier_invoice_ref: vendor invoice number (free text)
+
+    Safety properties (Workstream D, 2026-12):
+      - Idempotent: the form carries a one-time token. A double submit, a
+        browser retry or a back-button resubmit with the same token changes
+        nothing — the receipt is not applied twice.
+      - Transactional: the receipt commits or rolls back as a whole. Each
+        line is wrapped in a savepoint so the failing line's own work is
+        undone cleanly before the whole receipt is aborted — no partial
+        receipt is ever committed.
+      - Concurrency-safe: the PO and its lines are locked for the duration
+        of the receipt, so two users receiving the same PO at the same time
+        cannot both add the same quantities.
     """
     po = get_object_or_404(
         PurchaseOrder.objects.prefetch_related(
@@ -731,11 +750,44 @@ def purchase_order_receive(request, pk):
         pk=pk,
     )
     if po.status in {PurchaseOrder.Status.RECEIVED, PurchaseOrder.Status.CLOSED_SHORT, PurchaseOrder.Status.CANCELLED}:
-        messages.warning(request, _("PO is %(status)s — cannot receive.") % {"status": po.get_status_display().lower()})
-        return redirect("purchase_order_detail", pk=pk)
+        if po.status == PurchaseOrder.Status.RECEIVED and not po.has_receipts:
+            # A PO that was typed as "Fully received" without a receipt (the
+            # old free-text status dropdown). Reopen it so it can be
+            # received properly.
+            po.status = PurchaseOrder.Status.SENT
+            po.received_at = None
+            po.save(update_fields=["status", "received_at", "updated_at"])
+            messages.info(
+                request,
+                _("This PO was marked as received but no stock was ever received. "
+                  "It has been reopened so you can receive it now."),
+            )
+        else:
+            messages.warning(request, _("PO is %(status)s — cannot receive.") % {"status": po.get_status_display().lower()})
+            return redirect("purchase_order_detail", pk=pk)
 
     if request.method != "POST":
-        return render(request, "procurement/po_receive.html", {"po": po})
+        receive_token = uuid.uuid4().hex
+        form_tokens = dict(request.session.get("po_receive_form_tokens") or {})
+        form_tokens[str(pk)] = receive_token
+        request.session["po_receive_form_tokens"] = form_tokens
+        return render(
+            request,
+            "procurement/po_receive.html",
+            {"po": po, "receive_token": receive_token},
+        )
+
+    # Idempotency: a token that was already processed for this PO means the
+    # receipt was submitted twice. Applying it again would double-count the
+    # stock that was received.
+    receive_token = (request.POST.get("receive_token") or "").strip()
+    processed = dict(request.session.get("po_receive_processed_tokens") or {})
+    if receive_token and receive_token in (processed.get(str(pk)) or []):
+        messages.info(
+            request,
+            _("This receipt has already been recorded — nothing was changed."),
+        )
+        return redirect("purchase_order_detail", pk=pk)
 
     # Pre-flight: validate totals
     site = Site.objects.filter(is_default=True).first()
@@ -745,136 +797,181 @@ def purchase_order_receive(request, pk):
 
     supplier_invoice_ref = (request.POST.get("supplier_invoice_ref") or "").strip()
     line_changes: list[dict] = []  # for the summary notification
+    line_errors: list[str] = []  # per-line problems that did not stop the rest
 
     with transaction.atomic():
+        # Lock the PO and its lines: two receipts of the same PO running at
+        # the same time must not both add the same quantities.
+        PurchaseOrder.objects.select_for_update().get(pk=po.pk)
+        items = list(
+            PurchaseOrderItem.objects.select_for_update()
+            .filter(purchase_order_id=po.pk)
+            .select_related("part")
+        )
         # Persist supplier invoice ref to the PO (fix invoice-capture bug).
         if supplier_invoice_ref:
             po.supplier_invoice_number = supplier_invoice_ref
             po.save(update_fields=["supplier_invoice_number", "updated_at"])
-        for item in po.items.all():
-            good = _to_decimal(request.POST.get(f"good_qty_{item.pk}")) or Decimal("0")
-            damaged = _to_decimal(request.POST.get(f"damaged_qty_{item.pk}")) or Decimal("0")
-            rejected = _to_decimal(request.POST.get(f"rejected_qty_{item.pk}")) or Decimal("0")
-            actual_price = _to_decimal(request.POST.get(f"actual_unit_price_{item.pk}"))
+        for item in items:
+            # Each line is wrapped in a savepoint so its own work is undone
+            # cleanly; the receipt as a whole stays atomic (see below).
+            try:
+                with transaction.atomic():
+                    good = _to_decimal(request.POST.get(f"good_qty_{item.pk}")) or Decimal("0")
+                    damaged = _to_decimal(request.POST.get(f"damaged_qty_{item.pk}")) or Decimal("0")
+                    rejected = _to_decimal(request.POST.get(f"rejected_qty_{item.pk}")) or Decimal("0")
+                    actual_price = _to_decimal(request.POST.get(f"actual_unit_price_{item.pk}"))
 
-            # What physically arrived at the warehouse (excludes rejected units
-            # which never made it past the dock). PO status is derived from
-            # this — PO only flips to RECEIVED when arrived >= ordered.
-            arrived = good + damaged
+                    # What physically arrived at the warehouse (excludes rejected units
+                    # which never made it past the dock). PO status is derived from
+                    # this — PO only flips to RECEIVED when arrived >= ordered.
+                    arrived = good + damaged
 
-            if arrived <= 0 and rejected <= 0 and not actual_price:
-                continue  # nothing to do for this line
+                    if arrived <= 0 and rejected <= 0 and not actual_price:
+                        continue  # nothing to do for this line
 
-            remaining = item.ordered_qty - item.received_qty
-            if arrived > remaining and remaining > 0:
-                messages.warning(
-                    request,
-                    _("%(sku)s: receiving %(arrived)s exceeds remaining %(remaining)s — capped.") % {
-                        "sku": item.part.sku, "arrived": arrived, "remaining": remaining,
-                    },
-                )
-                # proportionally scale (or just cap the good portion)
-                ratio = remaining / arrived
-                good = (good * ratio).quantize(Decimal("0.001"))
-                damaged = (damaged * ratio).quantize(Decimal("0.001"))
-                arrived = good + damaged
+                    remaining = item.ordered_qty - item.received_qty
+                    if arrived > remaining and remaining > 0:
+                        messages.warning(
+                            request,
+                            _("%(sku)s: receiving %(arrived)s exceeds remaining %(remaining)s — capped.") % {
+                                "sku": item.part.sku, "arrived": arrived, "remaining": remaining,
+                            },
+                        )
+                        # proportionally scale (or just cap the good portion)
+                        ratio = remaining / arrived
+                        good = (good * ratio).quantize(Decimal("0.001"))
+                        damaged = (damaged * ratio).quantize(Decimal("0.001"))
+                        arrived = good + damaged
 
-            # Update item fields
-            # received_qty = units that physically arrived (good + damaged).
-            # Rejected units do NOT count as received — they are an audit-only
-            # counter tracked separately via rejected_qty.
-            item.received_qty += arrived
-            item.damaged_qty += damaged
-            item.rejected_qty += rejected
-            # Phase 4 BUG-5 fix: maintain the backordered_qty invariant
-            # ordered_qty = received_qty + backordered_qty. Previously
-            # backordered_qty was never updated and the invariant was
-            # silently violated on every partial receive.
-            remaining_after = item.ordered_qty - item.received_qty
-            item.backordered_qty = (
-                remaining_after if remaining_after > 0 else Decimal("0")
-            )
-            if actual_price and actual_price > 0:
-                item.actual_unit_price = actual_price
-            # Use plain save() (no update_fields) so the model's custom
-            # save() method runs and recomputes total_price from the
-            # effective unit price (actual_unit_price if set, else
-            # negotiated_unit_price). With update_fields=, Django skips
-            # the model's save() and total_price would stay stale.
-            item.save()
-
-            # Stock in good units (to available)
-            if good > 0:
-                stock_in(
-                    part=item.part,
-                    quantity=good,
-                    performed_by=request.user,
-                    supplier=po.supplier,
-                    supplier_name=po.supplier.name if po.supplier else "",
-                    unit_cost=actual_price or item.negotiated_unit_price,
-                    invoice_ref=supplier_invoice_ref or f"{po.po_number}",
-                    note=f"Received against PO {po.po_number} (good)",
-                    site=site,
-                )
-
-            # Damaged → quarantine
-            if damaged > 0:
-                inv, _created = Inventory.objects.select_for_update().get_or_create(
-                    part=item.part, site=site,
-                    defaults={"quantity_available": Decimal("0")},
-                )
-                inv.quantity_quarantine += damaged
-                inv.save(update_fields=["quantity_quarantine"])
-                StockMovement.objects.create(
-                    part=item.part,
-                    movement_type=StockMovement.MovementType.ADJUSTMENT,
-                    quantity=damaged,
-                    quantity_before=inv.quantity_quarantine - damaged,
-                    quantity_after=inv.quantity_quarantine,
-                    work_order=None,
-                    site=site,
-                    performed_by=request.user,
-                    supplier=po.supplier,
-                    supplier_name=po.supplier.name if po.supplier else "",
-                    unit_cost=actual_price or item.negotiated_unit_price,
-                    invoice_ref=supplier_invoice_ref or f"{po.po_number}",
-                    reference={
-                        "destination": "quarantine",
-                        "reason": "damaged on receipt",
-                        "po_number": po.po_number,
-                    },
-                )
-
-            # Reallocate any part whose stock changed
-            if good > 0 or damaged > 0:
-                try:
-                    PartAllocationService.reallocate_for_part(item.part)
-                except Exception as e:
-                    logger.warning("reallocate_for_part(%s) failed: %s", item.part.sku, e)
-
-            # Per-line notification (legacy path — still works)
-            from maintenance.notifications import notify_wo_part_received
-            for pr in po.purchase_requests.all():
-                if pr.work_order_id and good > 0:
-                    notify_wo_part_received(
-                        work_order=pr.work_order,
-                        part=item.part,
-                        qty=good,
-                        po=po,
-                        actor=request.user,
+                    # Update item fields
+                    # received_qty = units that physically arrived (good + damaged).
+                    # Rejected units do NOT count as received — they are an audit-only
+                    # counter tracked separately via rejected_qty.
+                    item.received_qty += arrived
+                    item.damaged_qty += damaged
+                    item.rejected_qty += rejected
+                    # Phase 4 BUG-5 fix: maintain the backordered_qty invariant
+                    # ordered_qty = received_qty + backordered_qty. Previously
+                    # backordered_qty was never updated and the invariant was
+                    # silently violated on every partial receive.
+                    remaining_after = item.ordered_qty - item.received_qty
+                    item.backordered_qty = (
+                        remaining_after if remaining_after > 0 else Decimal("0")
                     )
+                    if actual_price and actual_price > 0:
+                        item.actual_unit_price = actual_price
+                    # Use plain save() (no update_fields) so the model's custom
+                    # save() method runs and recomputes total_price from the
+                    # effective unit price (actual_unit_price if set, else
+                    # negotiated_unit_price). With update_fields=, Django skips
+                    # the model's save() and total_price would stay stale.
+                    item.save()
 
-            if arrived > 0 or rejected > 0 or actual_price:
-                line_changes.append({
-                    "sku": item.part.sku,
-                    "name": item.part.name,
-                    "good": good,
-                    "damaged": damaged,
-                    "rejected": rejected,
-                })
+                    # Stock in good units (to available)
+                    if good > 0:
+                        stock_in(
+                            part=item.part,
+                            quantity=good,
+                            performed_by=request.user,
+                            supplier=po.supplier,
+                            supplier_name=po.supplier.name if po.supplier else "",
+                            unit_cost=actual_price or item.negotiated_unit_price,
+                            invoice_ref=supplier_invoice_ref or f"{po.po_number}",
+                            note=f"Received against PO {po.po_number} (good)",
+                            site=site,
+                            # Scope the duplicate guard to this exact receipt, so
+                            # two lines of the same part on one PO are both
+                            # received while a genuine double submit is still
+                            # rejected.
+                            dedupe_key=(
+                                f"po{po.pk}:line{item.pk}:"
+                                f"{receive_token or 'manual'}"
+                            ),
+                        )
 
-        # Update PO status
-        if not po.items.filter(received_qty__lt=models.F("ordered_qty")).exists():
+                    # Damaged → quarantine
+                    if damaged > 0:
+                        inv, _created = Inventory.objects.select_for_update().get_or_create(
+                            part=item.part, site=site,
+                            defaults={"quantity_available": Decimal("0")},
+                        )
+                        inv.quantity_quarantine += damaged
+                        inv.save(update_fields=["quantity_quarantine"])
+                        StockMovement.objects.create(
+                            part=item.part,
+                            movement_type=StockMovement.MovementType.ADJUSTMENT,
+                            quantity=damaged,
+                            quantity_before=inv.quantity_quarantine - damaged,
+                            quantity_after=inv.quantity_quarantine,
+                            work_order=None,
+                            site=site,
+                            performed_by=request.user,
+                            supplier=po.supplier,
+                            supplier_name=po.supplier.name if po.supplier else "",
+                            unit_cost=actual_price or item.negotiated_unit_price,
+                            invoice_ref=supplier_invoice_ref or f"{po.po_number}",
+                            reference={
+                                "destination": "quarantine",
+                                "reason": "damaged on receipt",
+                                "po_number": po.po_number,
+                            },
+                        )
+
+                    # Reallocate any part whose stock changed
+                    if good > 0 or damaged > 0:
+                        try:
+                            PartAllocationService.reallocate_for_part(item.part)
+                        except Exception as e:
+                            logger.warning("reallocate_for_part(%s) failed: %s", item.part.sku, e)
+
+                    # Per-line notification (legacy path — still works)
+                    from maintenance.notifications import notify_wo_part_received
+                    for pr in po.purchase_requests.all():
+                        if pr.work_order_id and good > 0:
+                            notify_wo_part_received(
+                                work_order=pr.work_order,
+                                part=item.part,
+                                qty=good,
+                                po=po,
+                                actor=request.user,
+                            )
+
+                    if arrived > 0 or rejected > 0 or actual_price:
+                        line_changes.append({
+                            "sku": item.part.sku,
+                            "name": item.part.name,
+                            "good": good,
+                            "damaged": damaged,
+                            "rejected": rejected,
+                        })
+            except Exception as exc:
+                logger.exception(
+                    "Receiving PO %s line %s failed", po.po_number, item.pk,
+                )
+                line_errors.append(
+                    _("%(sku)s: %(error)s") % {
+                        "sku": item.part.sku if item.part_id else "?",
+                        "error": str(exc),
+                    }
+                )
+                continue
+
+        # A receipt is all-or-nothing: if any line failed, the whole
+        # receipt is rolled back (the savepoint above already undid that
+        # line's work). The error is raised with the line summary so the
+        # log says which line failed and why.
+        if line_errors:
+            raise RuntimeError(
+                "Receiving PO %s failed on %d line(s): %s" % (
+                    po.po_number, len(line_errors), "; ".join(line_errors),
+                )
+            )
+
+        # Update PO status — derived from the receipts, never typed by hand.
+        if not PurchaseOrderItem.objects.filter(
+            purchase_order_id=po.pk, received_qty__lt=models.F("ordered_qty")
+        ).exists():
             po.status = PurchaseOrder.Status.RECEIVED
             po.received_at = timezone.now()
         else:
@@ -962,6 +1059,19 @@ def purchase_order_receive(request, pk):
                 "Unexpected error in shortage-resolve loop for PO %s; "
                 "receive not rolled back.", po.po_number,
             )
+
+    # Outside atomic: remember the token so a repeat of the same form is
+    # ignored, and report any line that could not be received.
+    if receive_token:
+        processed = dict(request.session.get("po_receive_processed_tokens") or {})
+        seen = list(processed.get(str(pk)) or [])
+        if receive_token not in seen:
+            seen.append(receive_token)
+        processed[str(pk)] = seen[-5:]
+        request.session["po_receive_processed_tokens"] = processed
+
+    for problem in line_errors:
+        messages.error(request, problem)
 
     # Outside atomic: fire summary notification
     if line_changes:
@@ -1161,7 +1271,11 @@ def purchase_order_close_short(request, pk):
         matching the invariant ordered_qty = received_qty + backordered_qty.
     """
     po = get_object_or_404(PurchaseOrder, pk=pk)
-    if po.status not in (PurchaseOrder.Status.PARTIAL_RECEIVED, PurchaseOrder.Status.SENT):
+    if po.status not in (
+        PurchaseOrder.Status.PARTIAL_RECEIVED,
+        PurchaseOrder.Status.SENT,
+        PurchaseOrder.Status.DRAFT,
+    ):
         messages.error(request, _("PO cannot be closed short in current status."))
         return redirect("purchase_order_detail", pk=pk)
     if request.method != "POST":
@@ -1264,6 +1378,125 @@ def purchase_order_edit(request, pk):
         "form": form,
         "items_with_inventory": items_with_inventory,
     })
+
+
+@login_required
+@require_POST
+@role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def purchase_order_mark_sent(request, pk):
+    """Record that the PO was issued to the supplier (DRAFT → SENT).
+
+    The status used to be a free-text dropdown on the PO form, which let
+    anyone put a PO into a terminal state ("Fully received") without a
+    receipt — locking the PO and blocking the receive flow, the only code
+    path that puts stock into inventory. The status is now derived from
+    the receipts; this action replaces the one legitimate use of that
+    dropdown.
+    """
+    po = get_object_or_404(PurchaseOrder, pk=pk)
+    if po.status != PurchaseOrder.Status.DRAFT:
+        messages.error(request, _("Only a draft PO can be marked as sent."))
+        return redirect("purchase_order_detail", pk=pk)
+    po.status = PurchaseOrder.Status.SENT
+    po.save(update_fields=["status", "updated_at"])
+    messages.success(request, _("PO %(po)s marked as sent.") % {"po": po.po_number})
+    return redirect("purchase_order_detail", pk=pk)
+
+
+@login_required
+@role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def purchase_order_link_pr(request, pk):
+    """Attach pending Purchase Requests to an existing PO.
+
+    A PO created directly (not from a PR) could not be linked to a work
+    order afterwards, so the receive flow had no PR to auto-issue the
+    stock to and the "Awaiting Procurement" blocker stayed open.
+
+    Linking is deliberately strict: a PR may only be attached when its
+    part is on the PO and its quantity fits the quantity the PO still
+    orders for that part. That prevents attaching an unrelated request
+    (different part, or a much larger quantity) by accident.
+    """
+    po = get_object_or_404(
+        PurchaseOrder.objects.prefetch_related("items", "items__part"),
+        pk=pk,
+    )
+    if po.is_locked:
+        messages.error(request, _("This PO is locked and cannot be changed."))
+        return redirect("purchase_order_detail", pk=pk)
+
+    # Quantity still open per part on this PO.
+    open_qty_by_part: dict[int, Decimal] = {}
+    for item in po.items.all():
+        if item.part_id is None:
+            continue
+        open_qty_by_part[item.part_id] = open_qty_by_part.get(item.part_id, Decimal("0")) + max(
+            Decimal("0"),
+            (item.ordered_qty or Decimal("0")) - (item.received_qty or Decimal("0")),
+        )
+
+    if request.method == "POST":
+        pr_ids = request.POST.getlist("pr_ids")
+        linked = 0
+        rejected = []
+        for pr_id in pr_ids:
+            pr = PurchaseRequest.objects.filter(
+                pk=pr_id, status=PurchaseRequest.Status.PENDING,
+            ).first()
+            if pr is None:
+                rejected.append(_("Purchase request #%(pk)s is no longer pending.") % {"pk": pr_id})
+                continue
+            if pr.purchase_order_id is not None:
+                rejected.append(
+                    _("Purchase request #%(pk)s is already linked to %(po)s.") % {
+                        "pk": pr.pk,
+                        "po": pr.purchase_order.po_number,
+                    }
+                )
+                continue
+            if pr.part_id not in open_qty_by_part:
+                rejected.append(
+                    _("Purchase request #%(pk)s is for a part that is not on this PO.") % {"pk": pr.pk}
+                )
+                continue
+            if (pr.quantity or Decimal("0")) > open_qty_by_part[pr.part_id]:
+                rejected.append(
+                    _("Purchase request #%(pk)s asks for %(qty)s but this PO only orders %(open)s left.") % {
+                        "pk": pr.pk,
+                        "qty": pr.quantity,
+                        "open": open_qty_by_part[pr.part_id],
+                    }
+                )
+                continue
+            pr.purchase_order = po
+            pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
+            pr.save(update_fields=["purchase_order", "status", "updated_at"])
+            open_qty_by_part[pr.part_id] -= (pr.quantity or Decimal("0"))
+            linked += 1
+        if linked:
+            messages.success(
+                request,
+                _("Linked %(count)s purchase request(s) to %(po)s.") % {
+                    "count": linked, "po": po.po_number,
+                },
+            )
+        for problem in rejected:
+            messages.warning(request, problem)
+        return redirect("purchase_order_detail", pk=pk)
+
+    candidates = PurchaseRequest.objects.filter(
+        status=PurchaseRequest.Status.PENDING,
+        part_id__in=[pid for pid, q in open_qty_by_part.items() if q > 0],
+    ).select_related("part", "work_order").order_by("-created_at")[:50]
+    return render(
+        request,
+        "procurement/po_link_pr.html",
+        {
+            "po": po,
+            "candidates": candidates,
+            "open_qty_by_part": open_qty_by_part,
+        },
+    )
 
 
 @login_required

@@ -38,6 +38,7 @@ def stock_in(
     invoice_ref: str,
     note: str = "",
     site=None,
+    dedupe_key: str = "",
 ) -> StockMovement:
     """Record a stock-in movement.
 
@@ -49,6 +50,13 @@ def stock_in(
 
     If `supplier` is None, the caller can still pass `supplier_name` (e.g.
     for back-compat callers); the FK stays NULL but the snapshot is kept.
+
+    `dedupe_key` scopes the duplicate guard. The default guard matches on
+    (part, invoice_ref, actor, 10-second window) — which fired when one
+    PO had two lines for the same part, or when the Receive button was
+    double-clicked, aborting the whole receipt. Callers that can identify
+    the exact event (the PO receive flow) pass a key such as
+    "po12:line34:token", and only a repeat of *that* event is rejected.
     """
     site = site or _get_default_site()
     if not site:
@@ -57,12 +65,17 @@ def stock_in(
     if supplier is not None and not supplier_name:
         supplier_name = supplier.name
 
-    recent = StockMovement.objects.filter(
-        part=part, movement_type=StockMovement.MovementType.STOCK_IN,
-        performed_by=performed_by, invoice_ref=invoice_ref,
-        created_at__gte=timezone.now() - timezone.timedelta(seconds=10)
-    ).exists()
-    if recent:
+    recent_qs = StockMovement.objects.filter(
+        part=part,
+        movement_type=StockMovement.MovementType.STOCK_IN,
+        performed_by=performed_by,
+        created_at__gte=timezone.now() - timezone.timedelta(seconds=10),
+    )
+    if dedupe_key:
+        recent_qs = recent_qs.filter(reference__dedupe_key=dedupe_key)
+    else:
+        recent_qs = recent_qs.filter(invoice_ref=invoice_ref)
+    if recent_qs.exists():
         raise ValueError(_("Duplicate stock-in detected. Please wait before submitting again."))
 
     try:
@@ -98,6 +111,8 @@ def stock_in(
         "attachments": [],
         "notes": note,
     }
+    if dedupe_key:
+        ref["dedupe_key"] = dedupe_key
 
     movement = StockMovement.objects.create(
         part=part,
@@ -2230,6 +2245,12 @@ def execute_warehouse_issue(
     """Warehouse executes a stock issue against a PENDING, APPROVED, or
     ALLOCATED PartIssueLine.
 
+    Concurrency: the line row is locked (``select_for_update``) for the
+    whole operation and the quantity is capped to what is still approved
+    but not yet issued. Without the lock, two receipts of the same PO
+    running at the same time could each add their quantity to
+    ``issued_qty`` and issue the same units twice.
+
     v4.6: validates against quantity_available (physical on-hand) only.
 
     Phase 7.8: reservation release is now drawn from the specific
@@ -2255,6 +2276,51 @@ def execute_warehouse_issue(
     arrived without an auto-issue. Do NOT use it from any other code
     path.
     """
+    with transaction.atomic():
+        locked = (
+            PartIssueLine.objects
+            .select_for_update()
+            .select_related("part", "work_order")
+            .get(pk=line.pk)
+        )
+        approved = locked.approved_qty or Decimal("0")
+        issued = locked.issued_qty or Decimal("0")
+        remaining = approved - issued
+        if remaining <= 0 and not skip_approval_check:
+            raise ValueError(
+                _("Line %(sku)s is already fully issued (%(issued)s of %(approved)s).") % {
+                    "sku": locked.part.sku,
+                    "issued": issued,
+                    "approved": approved,
+                }
+            )
+        if remaining > 0 and qty > remaining:
+            # Never issue more than the manager approved for this line.
+            import logging
+
+            logging.getLogger(__name__).warning(
+                "Capping issue of %s: asked %.3f, only %.3f left of the approved %.3f",
+                locked.part.sku, qty, remaining, approved,
+            )
+            qty = remaining
+        return _execute_warehouse_issue(
+            line=locked,
+            qty=qty,
+            actor=actor,
+            skip_approval_check=skip_approval_check,
+        )
+
+
+def _execute_warehouse_issue(
+    *,
+    line: PartIssueLine,
+    qty: Decimal,
+    actor,
+    skip_approval_check: bool = False,
+) -> dict:
+    """Implementation of the warehouse issue. Callers should use
+    ``execute_warehouse_issue`` — it holds the row lock that makes the
+    operation safe against concurrent receipts."""
 
     def _effective_unit_cost(pil) -> Decimal:
         """

@@ -116,11 +116,19 @@ class PurchaseOfficerForm(forms.ModelForm):
 
 
 class PurchaseOrderForm(forms.ModelForm):
-    """Form for creating and editing a purchase order."""
+    """Form for creating and editing a purchase order.
+
+    The status is deliberately NOT part of this form. It used to be a
+    free-text dropdown, and picking "Fully received" at creation time
+    locked the PO (`is_locked`) and blocked the receive flow — the only
+    code path that puts stock into inventory. The status is now derived
+    from what was actually received; "sent" is set by the dedicated
+    "Mark as sent" action.
+    """
 
     class Meta:
         model = PurchaseOrder
-        fields = ["supplier", "invoice_ref", "expected_delivery", "status", "notes", "handled_by"]
+        fields = ["supplier", "invoice_ref", "expected_delivery", "notes", "handled_by"]
         labels = {
             "supplier": _("Supplier"),
             "invoice_ref": _("Internal ref"),

@@ -259,6 +259,8 @@ class PurchaseOrder(models.Model):
     def save(self, *args, **kwargs):
         from django.db import IntegrityError, transaction
 
+        self._guard_received_status(kwargs)
+
         if not self.po_number:
             year = timezone.now().year
             prefix = f"PO-{year}-"
@@ -306,6 +308,62 @@ class PurchaseOrder(models.Model):
             self.Status.CLOSED_SHORT,
             self.Status.CANCELLED,
         )
+
+    @property
+    def has_receipts(self) -> bool:
+        """True when at least one line of this PO has a receipt."""
+        if not self.pk:
+            return False
+        return self.items.filter(received_qty__gt=0).exists()
+
+    def _guard_received_status(self, kwargs) -> None:
+        """A PO may only claim "received" if something was actually received.
+
+        The status used to be a free-text dropdown on the PO form, so a PO
+        could be saved as "Fully received" with no receipt at all. That
+        locked the PO (``is_locked``) and blocked the receive flow — the
+        only code path that updates stock. The status is now derived from
+        the receipt, and this guard heals any row that still claims to be
+        received without a receipt.
+        """
+        if self.status not in (self.Status.RECEIVED, self.Status.PARTIAL_RECEIVED):
+            return
+        if not self.pk or self.has_receipts:
+            return
+        # A receipt date means the goods really did arrive (older rows
+        # recorded the receipt on the PO only, not on the lines) — leave
+        # those alone. A PO with no receipt date and no line receipt was
+        # simply *typed* as received, which is what we are healing.
+        if self.received_at is not None:
+            return
+        previous = (
+            type(self).objects.filter(pk=self.pk)
+            .values_list("status", flat=True)
+            .first()
+        )
+        if previous in (self.Status.RECEIVED, self.Status.PARTIAL_RECEIVED):
+            # The stored status was the typed one — the PO was issued to
+            # the supplier, so it goes back to "sent" and can be received.
+            fallback = self.Status.SENT
+        else:
+            fallback = previous or self.Status.DRAFT
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "PO %s claims status=%s but no line has a receipt — falling back to %s",
+            self.po_number or self.pk, self.status, fallback,
+        )
+        self.status = fallback
+        self.received_at = None
+        # Make sure the corrected status is actually written.
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            fields = list(update_fields)
+            if "status" not in fields:
+                fields.append("status")
+            if "received_at" not in fields:
+                fields.append("received_at")
+            kwargs["update_fields"] = fields
 
     @property
     def total_ordered_value(self) -> Decimal:
@@ -372,6 +430,20 @@ class PurchaseOrderItem(models.Model):
     @property
     def remaining_qty(self) -> Decimal:
         return self.ordered_qty - self.received_qty
+
+    def sync_backordered(self) -> None:
+        """Keep the line invariant ``ordered = received + backordered`` true.
+
+        A line that has not been received yet owes the supplier the whole
+        ordered quantity. The invariant used to be maintained only inside
+        the receive flow, so a freshly created PO line carried
+        ``backordered_qty = 0`` while ``ordered_qty = 6`` — a silent
+        violation of the documented invariant.
+        """
+        self.backordered_qty = max(
+            Decimal("0"),
+            (self.ordered_qty or Decimal("0")) - (self.received_qty or Decimal("0")),
+        )
 
     def save(self, *args, **kwargs):
         price = self.actual_unit_price if self.actual_unit_price is not None else self.negotiated_unit_price

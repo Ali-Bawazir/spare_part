@@ -158,13 +158,15 @@ class PurchaseOrderService:
             # else fall back to the negotiated price.
             unit_price = src_line.actual_unit_price or src_line.negotiated_unit_price or Decimal("0")
             qty = src_line.ordered_qty
-            PurchaseOrderItem.objects.create(
+            new_line = PurchaseOrderItem(
                 purchase_order=new_po,
                 part=src_line.part,
                 ordered_qty=qty,
                 negotiated_unit_price=unit_price,
                 total_price=qty * unit_price,
             )
+            new_line.sync_backordered()
+            new_line.save()
 
         # Audit log
         try:

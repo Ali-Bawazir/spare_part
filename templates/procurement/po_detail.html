@@ -36,6 +36,15 @@
             {% else %}
             <a href="{% url 'purchase_order_receive' po.pk %}" class="mms-btn mms-btn--primary" style="margin-bottom:0.5rem">{% trans "Receive Items" %}</a>
             {% endif %}
+            {% if po.status == 'draft' %}
+            <form action="{% url 'purchase_order_mark_sent' po.pk %}" method="post" style="display:inline">
+                {% csrf_token %}
+                <button type="submit" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "✉ Mark as sent" %}</button>
+            </form>
+            {% endif %}
+            {% if not po.is_locked %}
+            <a href="{% url 'purchase_order_link_pr' po.pk %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "Link request" %}</a>
+            {% endif %}
             {% if po.status == 'partial' or po.status == 'sent' %}
             <a href="{% url 'purchase_order_close_short' po.pk %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "Close Short" %}</a>
             {% endif %}

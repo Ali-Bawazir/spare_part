@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load mms_extras %}
+{% block title %}{% trans "Link purchase requests" %} — {{ po.po_number }}{% endblock %}
+{% block page_heading %}{% trans "Link purchase requests" %}{% endblock %}
+
+{% block content %}
+<div class="mms-card" style="margin-bottom:1rem">
+    <div class="mms-card-header">
+        <h5>{{ po.po_number }} — {% trans "Purchase requests for this order" %}</h5>
+    </div>
+    <div class="mms-card-body">
+        <p class="mms-form-help">
+            {% trans "A request can only be linked when its part is on this order and the quantity fits the quantity still ordered. Linking lets the receipt send the parts straight to the work order." %}
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            {% if candidates %}
+            <table class="mms-table">
+                <thead>
+                    <tr>
+                        <th>{% trans "Link" %}</th>
+                        <th>{% trans "Request" %}</th>
+                        <th>{% trans "Part" %}</th>
+                        <th>{% trans "Qty" %}</th>
+                        <th>{% trans "Still ordered" %}</th>
+                        <th>{% trans "Work order" %}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for pr in candidates %}
+                    <tr>
+                        <td>
+                            <input type="checkbox" name="pr_ids" value="{{ pr.pk }}"
+                                   id="pr-{{ pr.pk }}"
+                                   aria-label="{% trans 'Link request %(pk)s' %} % {'pk': pr.pk}">
+                        </td>
+                        <td><label for="pr-{{ pr.pk }}">PR #{{ pr.pk }}</label></td>
+                        <td>{{ pr.part.sku }} — {{ pr.part.name }}</td>
+                        <td>{{ pr.quantity }}</td>
+                        <td>{{ open_qty_by_part|get_item:pr.part_id }}</td>
+                        <td>
+                            {% if pr.work_order %}
+                                <a href="{% url 'work_order_detail' pr.work_order.pk %}">WO-{{ pr.work_order.number }}</a>
+                            {% else %}
+                                <span class="text-muted">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <div class="mms-form-actions">
+                <button type="submit" class="mms-btn mms-btn--primary">{% trans "Link selected requests" %}</button>
+                <a href="{% url 'purchase_order_detail' po.pk %}" class="mms-btn mms-btn--ghost">{% trans "Cancel" %}</a>
+            </div>
+            {% else %}
+            <p class="mms-form-help">{% trans "No pending request matches the parts on this order." %}</p>
+            <a href="{% url 'purchase_order_detail' po.pk %}" class="mms-btn mms-btn--ghost">{% trans "Back" %}</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}
