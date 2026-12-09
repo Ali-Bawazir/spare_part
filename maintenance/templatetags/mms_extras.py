@@ -162,6 +162,39 @@ def part_primary_image(part):
     return None
 
 
+@register.simple_tag
+def part_qr_url(part):
+    """Public URL of a spare part's QR PNG (CDN in prod, local /media in dev).
+
+    The QR file lives in the object store under
+    ``<MEDIA_ROOT_PREFIX>/_qr/part/PART_<sku>.png``; the URL has to come
+    from the storage backend. Templates used to hardcode
+    ``/media/qr/parts/PART_<sku>.png``, which 404s in production because
+    Django does not serve media there.
+    """
+    if not part or not getattr(part, "sku", None):
+        return ""
+    try:
+        from inventory.qr_utils import get_part_qr_url
+
+        return get_part_qr_url(part.sku)
+    except Exception:
+        return ""
+
+
+@register.simple_tag
+def supplier_qr_url(supplier):
+    """Public URL of a supplier's QR PNG (CDN in prod, local /media in dev)."""
+    if not supplier or not getattr(supplier, "code", None):
+        return ""
+    try:
+        from inventory.qr_utils import get_supplier_qr_url
+
+        return get_supplier_qr_url(supplier.code)
+    except Exception:
+        return ""
+
+
 @register.filter
 def get_item(dictionary, key):
     """Template filter: dict lookup with variable key."""

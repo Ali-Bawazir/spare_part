@@ -313,7 +313,7 @@ MEDIA_ROOT_PREFIX = os.environ.get("MMS_MEDIA_ROOT_PREFIX", "attachments")
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB upper bound; per-type limits enforced in views
 
 # Per-content-type size limits (enforced in mms.utils.uploads.validate_uploaded_file).
-MAX_IMAGE_SIZE = 10 * 1024 * 1024   # 10 MB — photos
+MAX_IMAGE_SIZE = 25 * 1024 * 1024   # 25 MB — phone photos (48 MP JPEG / converted HEIC)
 MAX_AUDIO_SIZE = 25 * 1024 * 1024   # 25 MB — voice notes
 MAX_VIDEO_SIZE = 100 * 1024 * 1024  # 100 MB — repair videos
 MAX_PDF_SIZE   = 20 * 1024 * 1024   # 20 MB — invoices, quotations
@@ -341,8 +341,12 @@ CELERY_TIMEZONE = "UTC"
 
 
 # File Upload Settings
-FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB
+# FILE_UPLOAD_MAX_MEMORY_SIZE is set once above (100 MB) — it used to be
+# re-declared here as 10 MB, which silently overrode the 100 MB value and
+# made the per-type limits (25 MB audio, 100 MB video) unreachable.
+# DATA_UPLOAD_MAX_MEMORY_SIZE caps the *non-file* part of a POST body
+# (form fields); uploaded files are governed by the limits above.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB of form fields
 
 
 # ---------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load mms_extras %}
 {% block title %}Suppliers — Stock{% endblock %}
 {% block page_heading %}{% trans "Suppliers" %}{% endblock %}
 {% block content %}
@@ -50,7 +51,7 @@
         </td>
         <td>
           {% if s.code %}
-          <a href="/media/qr/suppliers/SUPPLIER_{{ s.code }}.png" target="_blank" title="Print QR for {{ s.code }}">📋</a>
+          <a href="{% supplier_qr_url s %}" target="_blank" title="Print QR for {{ s.code }}">📋</a>
           {% else %}
           —
           {% endif %}

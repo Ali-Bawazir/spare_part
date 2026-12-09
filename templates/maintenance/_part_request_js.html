@@ -194,9 +194,17 @@ Required globals (set by calling template):
         mediaRecorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
         mediaRecorder.onstop = () => {
           if (currentStream) { currentStream.getTracks().forEach(t => t.stop()); currentStream = null; }
-          const blob = new Blob(chunks, { type: mediaRecorder.mimeType || 'audio/webm' });
-          const ext = (mediaRecorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
-          const file = new File([blob], 'voice-' + Date.now() + '.' + ext, { type: mediaRecorder.mimeType || 'audio/webm' });
+          // Strip MIME parameters: MediaRecorder.mimeType is usually
+          // "audio/webm;codecs=opus", and a parameterised type is rejected
+          // by the server allow-list and confuses the player's decoder.
+          // When the recorder was built without an explicit mimeType some
+          // browsers report an empty string — use the first chunk's type.
+          const recordedMime = (mediaRecorder.mimeType
+              || (chunks[0] && chunks[0].type)
+              || 'audio/webm').split(';')[0].trim().toLowerCase();
+          const blob = new Blob(chunks, { type: recordedMime });
+          const ext = recordedMime.includes('mp4') ? 'm4a' : (recordedMime.includes('ogg') ? 'ogg' : 'webm');
+          const file = new File([blob], 'voice-' + Date.now() + '.' + ext, { type: recordedMime });
           voicePreview.src = URL.createObjectURL(blob);
           voicePreview.style.display = '';
           voiceDiscardBtn.style.display = '';

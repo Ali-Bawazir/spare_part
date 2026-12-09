@@ -47,8 +47,8 @@
         <tr><td class="text-muted small">QR</td>
           <td>
             {% if supplier.code %}
-              <a href="/media/qr/suppliers/SUPPLIER_{{ supplier.code }}.png" target="_blank">
-                <img src="/media/qr/suppliers/SUPPLIER_{{ supplier.code }}.png" width="80" height="80" style="border:1px solid #e2e8f0;border-radius:6px">
+              <a href="{% supplier_qr_url supplier %}" target="_blank">
+                <img src="{% supplier_qr_url supplier %}" width="80" height="80" style="border:1px solid #e2e8f0;border-radius:6px">
               </a>
             {% else %}—{% endif %}
           </td>

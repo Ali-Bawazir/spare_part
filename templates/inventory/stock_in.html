@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load mms_extras %}
 {% block title %}{% trans "Stock-in" %}{% endblock %}
 {% block page_heading %}{% if page_heading %}{{ page_heading }}{% else %}{% trans "Stock-in spare parts" %}{% endif %}{% endblock %}
 {% block content %}
 {% if part %}
-<a href="/media/qr/parts/PART_{{ part.sku }}.png" target="_blank" class="mms-btn mms-btn--secondary" style="margin-bottom:1rem;display:inline-block">
+<a href="{% part_qr_url part %}" target="_blank" class="mms-btn mms-btn--secondary" style="margin-bottom:1rem;display:inline-block">
   🖨️ {% trans "Print QR Label" %}
 </a>
 {% endif %}
@@ -34,7 +35,7 @@
       {% endfor %}
       <div class="mms-form-group">
         <label class="mms-label">{% trans "Invoice attachment" %}</label>
-        <input type="file" name="invoice_attachment" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" class="form-control">
+        <input type="file" name="invoice_attachment" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" class="form-control">
         <span class="mms-form-help">{% trans "Optional: PDF or image of the invoice" %}</span>
       </div>
       <div class="mms-form-actions">

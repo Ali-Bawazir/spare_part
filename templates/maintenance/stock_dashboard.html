@@ -133,7 +133,7 @@
               {% trans "Issue to Tool Pool" %}
             </a>
           {% else %}
-            <a href="/media/qr/parts/PART_{{ p.sku }}.png" target="_blank" title={% trans "Print QR" %}>📋</a>
+            <a href="{% part_qr_url p %}" target="_blank" title={% trans "Print QR" %}>📋</a>
           {% endif %}
         </td>
       </tr>

@@ -338,12 +338,28 @@ def tech_add_photo(request, occurrence_id):
         messages.error(request, _("No photo uploaded."))
         return redirect("preventive:execute", occurrence_id=pm_execution.pk)
 
+    from mms.utils.uploads import (
+        UploadPreparationError,
+        prepare_upload,
+        validate_uploaded_file,
+    )
+    content_type = getattr(upload, "content_type", "") or ""
+    ok, msg = validate_uploaded_file(upload, content_type=content_type)
+    if not ok:
+        messages.error(request, msg)
+        return redirect("preventive:execute", occurrence_id=pm_execution.pk)
+    try:
+        upload, content_type = prepare_upload(upload, content_type=content_type)
+    except UploadPreparationError as exc:
+        messages.error(request, str(exc))
+        return redirect("preventive:execute", occurrence_id=pm_execution.pk)
+
     Attachment.objects.create(
         entity_type="work_order",
         entity_id=wo.pk,
         filename=upload.name,
         file=upload,
-        mime_type=upload.content_type,
+        mime_type=content_type,
         uploaded_by=request.user,
     )
     wo.photo_count = Attachment.objects.filter(

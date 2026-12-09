@@ -67,16 +67,33 @@ def stock_in_view(request):
             uploaded_file = request.FILES.get("invoice_attachment")
             if uploaded_file:
                 from maintenance.models import Attachment
-                Attachment.objects.create(
-                    entity_type=Attachment.EntityType.SPARE_PART,
-                    entity_id=form.cleaned_data["part"].pk,
-                    file=uploaded_file,
-                    filename=uploaded_file.name,
-                    size_bytes=uploaded_file.size,
-                    mime_type=getattr(uploaded_file, "content_type", "") or "",
-                    uploaded_by=request.user,
-                    note="Invoice attachment from stock-in",
+                from mms.utils.uploads import (
+                    UploadPreparationError,
+                    prepare_upload,
+                    validate_uploaded_file,
                 )
+                content_type = getattr(uploaded_file, "content_type", "") or ""
+                ok, msg = validate_uploaded_file(uploaded_file, content_type=content_type)
+                if ok:
+                    try:
+                        uploaded_file, content_type = prepare_upload(
+                            uploaded_file, content_type=content_type,
+                        )
+                    except UploadPreparationError as exc:
+                        ok, msg = False, str(exc)
+                if ok:
+                    Attachment.objects.create(
+                        entity_type=Attachment.EntityType.SPARE_PART,
+                        entity_id=form.cleaned_data["part"].pk,
+                        file=uploaded_file,
+                        filename=uploaded_file.name,
+                        size_bytes=uploaded_file.size,
+                        mime_type=content_type,
+                        uploaded_by=request.user,
+                        note="Invoice attachment from stock-in",
+                    )
+                else:
+                    messages.warning(request, msg)
             return redirect("stock_dashboard")
 
     return render(request, "inventory/stock_in.html", {
@@ -127,16 +144,33 @@ def part_stock_in(request, pk):
             uploaded_file = request.FILES.get("invoice_attachment")
             if uploaded_file:
                 from maintenance.models import Attachment
-                Attachment.objects.create(
-                    entity_type=Attachment.EntityType.SPARE_PART,
-                    entity_id=part.pk,
-                    file=uploaded_file,
-                    filename=uploaded_file.name,
-                    size_bytes=uploaded_file.size,
-                    mime_type=getattr(uploaded_file, "content_type", "") or "",
-                    uploaded_by=request.user,
-                    note="Invoice attachment from stock-in",
+                from mms.utils.uploads import (
+                    UploadPreparationError,
+                    prepare_upload,
+                    validate_uploaded_file,
                 )
+                content_type = getattr(uploaded_file, "content_type", "") or ""
+                ok, msg = validate_uploaded_file(uploaded_file, content_type=content_type)
+                if ok:
+                    try:
+                        uploaded_file, content_type = prepare_upload(
+                            uploaded_file, content_type=content_type,
+                        )
+                    except UploadPreparationError as exc:
+                        ok, msg = False, str(exc)
+                if ok:
+                    Attachment.objects.create(
+                        entity_type=Attachment.EntityType.SPARE_PART,
+                        entity_id=part.pk,
+                        file=uploaded_file,
+                        filename=uploaded_file.name,
+                        size_bytes=uploaded_file.size,
+                        mime_type=content_type,
+                        uploaded_by=request.user,
+                        note="Invoice attachment from stock-in",
+                    )
+                else:
+                    messages.warning(request, msg)
             return redirect("spare_part_detail", pk=part.pk)
 
     return render(request, "inventory/stock_in.html", {

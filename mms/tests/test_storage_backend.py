@@ -128,8 +128,8 @@ class UploadValidationTests(SimpleTestCase):
 
     def test_rejects_oversized_image(self):
         from django.conf import settings
-        # 11 MB image → exceeds MAX_IMAGE_SIZE (10 MB)
-        big = self._png_bytes() + b"\x00" * (11 * 1024 * 1024)
+        # 26 MB image → exceeds MAX_IMAGE_SIZE (25 MB)
+        big = self._png_bytes() + b"\x00" * (26 * 1024 * 1024)
         f = SimpleUploadedFile("big.png", big, content_type="image/png")
         ok, msg = validate_uploaded_file(f, content_type="image/png")
         self.assertFalse(ok)
@@ -166,9 +166,10 @@ class UploadValidationTests(SimpleTestCase):
 class SizeLimitsTests(SimpleTestCase):
     """Per-type size limits exposed via settings."""
 
-    def test_image_limit_is_10mb(self):
+    def test_image_limit_is_25mb(self):
+        """Raised from 10 MB: modern phone photos (48 MP JPEG) exceed 10 MB."""
         from django.conf import settings
-        self.assertEqual(settings.MAX_IMAGE_SIZE, 10 * 1024 * 1024)
+        self.assertEqual(settings.MAX_IMAGE_SIZE, 25 * 1024 * 1024)
 
     def test_audio_limit_is_25mb(self):
         from django.conf import settings

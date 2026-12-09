@@ -66,12 +66,12 @@
     <div style="display:flex;align-items:center;gap:0.75rem">
       {% if part.qr_code %}
       <div style="text-align:center">
-        <img src="/media/qr/parts/PART_{{ part.sku }}.png" width="100" height="100" style="border:1px solid #e2e8f0;border-radius:8px">
+        <img src="{% part_qr_url part %}" width="100" height="100" style="border:1px solid #e2e8f0;border-radius:8px">
         <div class="small text-muted">{% trans "QR code" %}</div>
       </div>
       {% endif %}
       <div>
-        <a class="mms-btn mms-btn--ghost" href="/media/qr/parts/PART_{{ part.sku }}.png" target="_blank">{% trans "📋 Print QR" %}</a>
+        <a class="mms-btn mms-btn--ghost" href="{% part_qr_url part %}" target="_blank">{% trans "📋 Print QR" %}</a>
       </div>
     </div>
   </div>
@@ -251,7 +251,7 @@
     <div style="margin-top:1rem;display:flex;flex-direction:column;gap:0.75rem;border-top:1px solid #e5e7eb;padding-top:0.75rem">
       <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
         <input type="file" id="attachment-file-input-spare_part-{{ part.pk }}"
-               accept="image/jpeg,image/png,image/webp,application/pdf"
+               accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
                class="form-control" style="flex:1">
       </div>
       <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">

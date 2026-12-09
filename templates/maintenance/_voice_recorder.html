@@ -124,7 +124,18 @@ JS uploads to /attachments/upload-pending/ and stores returned Attachment.id in 
     // Use the actual MIME type the recorder produced, not a hardcoded one.
     // iOS Safari records audio/mp4; Chrome records audio/webm; this ensures
     // the server stores the correct MIME and the file extension matches.
-    const actualMime = (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm';
+    //
+    // MediaRecorder.mimeType usually carries parameters
+    // ("audio/webm;codecs=opus"). The blob type must be the bare type:
+    // a parameterised type was rejected by the server's allow-list (voice
+    // notes stopped uploading in every browser) and confuses the player's
+    // decoder hint. When the recorder was created without an explicit
+    // mimeType some browsers report an empty mimeType — fall back to the
+    // type of the first chunk.
+    const recordedMime = (mediaRecorder && mediaRecorder.mimeType)
+        || (chunks[0] && chunks[0].type)
+        || 'audio/webm';
+    const actualMime = recordedMime.split(';')[0].trim().toLowerCase();
     const ext = mimeToExt(actualMime);
     const blob = new Blob(chunks, { type: actualMime });
     const form = new FormData();
@@ -134,7 +145,8 @@ JS uploads to /attachments/upload-pending/ and stores returned Attachment.id in 
       const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
       const headers = csrfToken ? {'X-CSRFToken': csrfToken.value} : {};
       const r = await fetch('/attachments/upload-pending/', { method: 'POST', body: form, headers: headers });
-      const data = await r.json();
+      let data = {};
+      try { data = await r.json(); } catch (_e) { data = {}; }
       if (data.id) {
         hidden.value = data.id;
         audio.src = data.url;
@@ -142,7 +154,8 @@ JS uploads to /attachments/upload-pending/ and stores returned Attachment.id in 
         status.textContent = T.voice_recorded || '✓ recorded';
         status.style.color = '#16a34a';
       } else {
-        status.textContent = T.voice_upload_failed || 'upload failed';
+        // Surface the server's reason instead of a generic failure.
+        status.textContent = data.error || (T.voice_upload_failed || 'upload failed');
         status.style.color = '#dc2626';
       }
     } catch (e) {

@@ -1725,6 +1725,7 @@ class Attachment(models.Model):
             ("PACKAGING", _("Packaging")),
             ("INSTALLED", _("Installed")),
             ("DOCUMENT", _("Document")),
+            ("OTHER", _("Other")),
         ],
         default="PRODUCT",
         help_text=_("Category of attachment image"),

@@ -1055,8 +1055,22 @@ def issue_create(request):
             files = request.FILES.getlist("issue_photos")
             if files:
                 from .models import Attachment
+                from mms.utils.uploads import (
+                    UploadPreparationError,
+                    prepare_upload,
+                    validate_uploaded_file,
+                )
                 for f in files:
                     content_type = getattr(f, 'content_type', '') or ''
+                    ok, msg = validate_uploaded_file(f, content_type=content_type)
+                    if not ok:
+                        messages.warning(request, msg)
+                        continue
+                    try:
+                        f, content_type = prepare_upload(f, content_type=content_type)
+                    except UploadPreparationError as exc:
+                        messages.warning(request, str(exc))
+                        continue
                     att = Attachment.objects.create(
                         entity_type='maintenance_issue',
                         entity_id=issue.pk,
@@ -3294,18 +3308,35 @@ def spare_part_create(request):
         if form.is_valid():
             part = form.save()
             from maintenance.models import Attachment
+            from mms.utils.uploads import (
+                UploadPreparationError,
+                prepare_upload,
+                validate_uploaded_file,
+            )
             uploaded_file = request.FILES.get("part_attachment")
             if uploaded_file:
-                Attachment.objects.create(
-                    entity_type=Attachment.EntityType.SPARE_PART,
-                    entity_id=part.pk,
-                    file=uploaded_file,
-                    filename=uploaded_file.name,
-                    size_bytes=uploaded_file.size,
-                    mime_type=getattr(uploaded_file, "content_type", "") or "",
-                    uploaded_by=request.user,
-                    note="Datasheet / certificate attached during part creation",
-                )
+                content_type = getattr(uploaded_file, "content_type", "") or ""
+                ok, msg = validate_uploaded_file(uploaded_file, content_type=content_type)
+                if ok:
+                    try:
+                        uploaded_file, content_type = prepare_upload(
+                            uploaded_file, content_type=content_type,
+                        )
+                    except UploadPreparationError as exc:
+                        ok, msg = False, str(exc)
+                if ok:
+                    Attachment.objects.create(
+                        entity_type=Attachment.EntityType.SPARE_PART,
+                        entity_id=part.pk,
+                        file=uploaded_file,
+                        filename=uploaded_file.name,
+                        size_bytes=uploaded_file.size,
+                        mime_type=content_type,
+                        uploaded_by=request.user,
+                        note="Datasheet / certificate attached during part creation",
+                    )
+                else:
+                    messages.warning(request, msg)
             opening_qty = form.cleaned_data.get("opening_qty") or Decimal("0")
             rack = form.cleaned_data.get("rack_location", "").strip()
             if opening_qty > 0:
@@ -5238,7 +5269,7 @@ def attachment_upload(request):
     same logic.
     """
     from .models import Attachment
-    from mms.utils.uploads import validate_uploaded_file
+    from mms.utils.uploads import UploadPreparationError, prepare_upload, validate_uploaded_file
 
     entity_type = request.POST.get("entity_type")
     entity_id = request.POST.get("entity_id")
@@ -5254,6 +5285,12 @@ def attachment_upload(request):
     if not ok:
         return JsonResponse({"error": msg}, status=400)
 
+    # HEIC photos are converted to JPEG here so what we store is a format
+    # every browser can display.
+    try:
+        file, content_type = prepare_upload(file, content_type=content_type)
+    except UploadPreparationError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
     # Validate entity_type is a valid choice
     try:
         Attachment.EntityType(entity_type)
@@ -5341,7 +5378,7 @@ def attachment_upload_pending(request):
     ``attachment_upload`` endpoint.
     """
     from .models import Attachment
-    from mms.utils.uploads import validate_uploaded_file
+    from mms.utils.uploads import UploadPreparationError, prepare_upload, validate_uploaded_file
 
     f = request.FILES.get("file")
     if not f:
@@ -5351,6 +5388,11 @@ def attachment_upload_pending(request):
     ok, msg = validate_uploaded_file(f, content_type=content_type)
     if not ok:
         return JsonResponse({"error": msg}, status=400)
+
+    try:
+        f, content_type = prepare_upload(f, content_type=content_type)
+    except UploadPreparationError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
 
     try:
         att = Attachment.objects.create(
