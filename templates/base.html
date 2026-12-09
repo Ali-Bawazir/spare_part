@@ -7,13 +7,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}MMS{% endblock %} — Bawazir Maintenance</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  {# E2: the typefaces are served from this app (IBM Plex Sans + IBM Plex
+     Sans Arabic + IBM Plex Mono). No third-party request on the critical
+     path, and the Arabic script has a proper typeface of its own. #}
+  <link rel="stylesheet" href="{% static 'css/mms-tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/mms.css' %}">
   <script src="{% static 'js/mms-confirm.js' %}" defer></script>
 </head>
 <body class="mms-body" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}" data-nav-user="{% if user.is_authenticated %}{{ user.username }}{% else %}anon{% endif %}">
+<a class="mms-skip-link" href="#mms-main">{% trans "Skip to content" %}</a>
 <div class="mms-app" id="mms-app">
   <aside class="mms-sidebar" id="mms-sidebar">
     <div class="mms-brand">
@@ -219,11 +221,12 @@
         <span class="mms-badge mms-badge--info">{% blocktrans count counter=nav_my_open_wo %}{{ counter }} open WO{% plural %}{{ counter }} open WOs{% endblocktrans %}</span>
         {% endif %}
       </div>
-      <form action="{% url 'set_language' %}" method="post" class="mms-lang-switch" aria-label="{% trans 'Language' %}">
+      <form action="{% url 'set_language' %}" method="post" class="mms-lang-switch">
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label for="mms-language-select" class="mms-sr-only">{% trans "Language" %}</label>
         <span aria-hidden="true">🌐</span>
-        <select name="language" class="mms-lang-switch__select" onchange="this.form.submit()">
+        <select name="language" id="mms-language-select" class="mms-lang-switch__select" onchange="this.form.submit()">
           {% get_available_languages as available_languages %}
           {% get_current_language as current_lang %}
           {% for lang_code, lang_name in available_languages %}
@@ -232,14 +235,14 @@
         </select>
       </form>
     </header>
-    <div class="mms-content">
+    <main class="mms-content" id="mms-main">
       {% if messages %}
         {% for message in messages %}
           <div class="alert alert-{% if message.tags == 'error' %}danger{% elif message.tags == 'success' %}success{% elif message.tags == 'warning' %}warning{% else %}info{% endif %} mb-3 py-2 px-3" role="alert">{{ message }}</div>
         {% endfor %}
       {% endif %}
       {% block content %}{% endblock %}
-    </div>
+    </main>
   </div>
 </div>
 <script>
@@ -389,7 +392,7 @@
 </script>
 <!-- Mobile Bottom Navigation for Operators (shop-floor pattern) -->
 {% if user.role == 'operator' %}
-<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" aria-label={% trans "Mobile navigation" %}>
+<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" data-complete="1" aria-label={% trans "Mobile navigation" %}>
     <a href="{% url 'issue_list' %}" class="{% if current_url_name and 'issue' in current_url_name %}is-active{% endif %}">
         <span class="mms-nav-icon">📋</span>
         <span>{% trans "Issues" %}</span>
@@ -411,7 +414,7 @@
 
 <!-- Mobile Bottom Navigation for Technicians (shop-floor pattern) -->
 {% if user.role == 'technician' %}
-<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" aria-label={% trans "Mobile navigation" %}>
+<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" data-complete="1" aria-label={% trans "Mobile navigation" %}>
     <a href="{% url 'dashboard' %}" class="{% if current_url_name == 'dashboard' %}is-active{% endif %}">
         <span class="mms-nav-icon">🏠</span>
         <span>{% trans "Home" %}</span>
@@ -450,7 +453,7 @@
 -->
 <!-- Mobile Bottom Navigation for Maintenance Manager (inactive on mobile; uses drawer) -->
 {% if user.role == 'manager' %}
-<nav class="mms-mobile-bottom-nav" aria-label={% trans "Mobile navigation" %}>
+<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" aria-label={% trans "Mobile navigation" %}>
     <a href="{% url 'dashboard' %}" class="{% if current_url_name == 'dashboard' %}is-active{% endif %}">
         <span class="mms-nav-icon">🏠</span>
         <span>{% trans "Home" %}</span>
@@ -484,7 +487,7 @@
 
 <!-- Mobile Bottom Navigation for Maintenance Supply Officer (inactive on mobile; uses drawer) -->
 {% if user.role == 'procurement' %}
-<nav class="mms-mobile-bottom-nav" aria-label={% trans "Mobile navigation" %}>
+<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" aria-label={% trans "Mobile navigation" %}>
     <a href="{% url 'dashboard' %}" class="{% if current_url_name == 'dashboard' %}is-active{% endif %}">
         <span class="mms-nav-icon">🏠</span>
         <span>{% trans "Home" %}</span>
@@ -517,7 +520,7 @@
 
 <!-- Mobile Bottom Navigation for Supervisor (inactive on mobile; uses drawer) -->
 {% if user.role == 'supervisor' %}
-<nav class="mms-mobile-bottom-nav" aria-label={% trans "Mobile navigation" %}>
+<nav class="mms-mobile-bottom-nav mms-mobile-bottom-nav--shop" aria-label={% trans "Mobile navigation" %}>
     <a href="{% url 'dashboard' %}" class="{% if current_url_name == 'dashboard' %}is-active{% endif %}">
         <span class="mms-nav-icon">🏠</span>
         <span>{% trans "Home" %}</span>
