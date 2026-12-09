@@ -102,6 +102,7 @@ SILENCED_SYSTEM_CHECKS = ["axes.W002"]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -225,6 +226,29 @@ DATABASES = {
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
+
+# Cache. The navigation badges are counted on every page; they are cached
+# per user for 30 seconds (see maintenance/context_processors.py).
+# Redis when the deployment provides REDIS_URL, otherwise a per-process
+# local cache (still removes most of the repeated counting).
+_REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+if _REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": _REDIS_URL,
+            "TIMEOUT": 60,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "mms",
+            "TIMEOUT": 60,
+        }
+    }
+
 
 # Idle session timeout (seconds). accounts.middleware.IdleSessionTimeoutMiddleware
 # reads this on startup and logs the user out after `SESSION_IDLE_TIMEOUT_SECONDS`

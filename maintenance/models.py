@@ -329,7 +329,11 @@ class MaintenanceIssue(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["issue_type"])]
+        # Phase C: issue lists filter on status and order by created_at.
+        indexes = [
+            models.Index(fields=["issue_type"]),
+            models.Index(fields=["status", "created_at"], name="issue_status_created_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"Issue #{self.pk} — {self.machine.name} ({self.status})"
@@ -493,8 +497,14 @@ class WorkOrder(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        # Phase C: the nav badges and the technician queue filter on the
+        # assigned technician and the lifecycle status together.
+        indexes = [
+            models.Index(fields=["assigned_technician", "lifecycle_status"], name="wo_tech_lifecycle_idx"),
+        ]
 
     def save(self, *args, **kwargs):
+
         is_create = self.pk is None
         # Race-safe auto-numbering. SELECT-MAX-then-INSERT is not atomic — two
         # concurrent inserts can pick the same `number`. Wrap the generation +
@@ -805,6 +815,12 @@ class PMExecution(models.Model):
             ),
         ]
 
+        # Phase C: the "today's PM" badge filters on scheduled_due_at
+        # (it used scheduled_due_at__date, which cannot use an index).
+        indexes = [
+            models.Index(fields=["scheduled_due_at"], name="pmexec_scheduled_due_idx"),
+        ]
+
     def __str__(self) -> str:
         return (
             f"PMExecution #{self.pk} ({self.pm_schedule_id} "
@@ -874,6 +890,11 @@ class PMSchedule(models.Model):
 
     class Meta:
         ordering = ["next_due_at"]
+
+        # Phase C: the "PM overdue" badge filters on is_active + next_due_at.
+        indexes = [
+            models.Index(fields=["is_active", "next_due_at"], name="pmsched_active_nextdue_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"PM: {self.template.title} ({self.machine})"
@@ -975,9 +996,14 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        # Phase C: the unread badge filters on recipient + read_at.
+        indexes = [
+            models.Index(fields=["recipient", "read_at"], name="notif_recipient_read_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"{self.title} → {self.recipient}"
+
 
 
 class ExternalRepairOrder(models.Model):

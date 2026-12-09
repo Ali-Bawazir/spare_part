@@ -77,16 +77,15 @@
       <tbody>
       {% for p in parts %}
       <tr 
-        {% if p.inv_available is None or p.inv_available == 0 %}class="mms-row--danger"{% elif p.is_low_stock %}class="mms-row-warn"{% endif %}
+        {% if p.inv_available is None or p.inv_available == 0 %}class="mms-row--danger"{% elif low_stock_map|get_item:p.pk %}class="mms-row-warn"{% endif %}
         style="cursor:pointer"
         onclick="window.location='{% url 'spare_part_detail' p.pk %}?site={{ selected_site.pk }}'"
       >
         <td><code>{{ p.sku }}</code></td>
         <td>
-          {% part_primary_image p as img %}
-          {% if img %}
-            <a href="{{ img }}" target="_blank" rel="noopener" title={% trans "Click to view full size in new tab" %} style="display:inline-block;">
-              <img src="{{ img }}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:4px;cursor:zoom-in;display:block;">
+          {% if primary_images|get_item:p.pk %}
+            <a href="{{ primary_images|get_item:p.pk }}" target="_blank" rel="noopener" title={% trans "Click to view full size in new tab" %} style="display:inline-block;">
+              <img src="{{ primary_images|get_item:p.pk }}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:4px;cursor:zoom-in;display:block;">
             </a>
           {% else %}
             <span class="mms-badge mms-badge--warning" title={% trans "This part has no primary image. Upload one in the part detail page." %}>{% trans "⚠ Missing Image" %}</span>
@@ -121,7 +120,7 @@
         <td>
           {% if p.inv_available is None or p.inv_available == 0 %}
             <span class="mms-badge mms-badge--danger">{% trans "Out" %}</span>
-          {% elif p.is_low_stock %}
+          {% elif low_stock_map|get_item:p.pk %}
             <span class="mms-badge mms-badge--warning">{% trans "Low" %}</span>
           {% else %}
             <span class="mms-badge mms-badge--muted">OK</span>

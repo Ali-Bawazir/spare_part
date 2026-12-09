@@ -1,5 +1,7 @@
-from datetime import timedelta
+import hashlib
+from datetime import datetime, time as dt_time, timedelta
 
+from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
 
@@ -41,6 +43,20 @@ def mms_nav(request):
 
     u = request.user
     role = getattr(u, "role", "")
+
+    # The badges are counted on every single page. They are cached per
+    # user (never shared between users) for a short window: a badge that
+    # is 30 seconds late is acceptable, one that is minutes late is not.
+    # The key includes the user's role and capabilities, so a user whose
+    # permissions change never reads another user's counts.
+    cache_key = _nav_cache_key(u, caps)
+    cached = cache.get(cache_key)
+    if cached is not None:
+        ctx = dict(cached)
+        ctx.update(perm)
+        ctx["current_url_name"] = getattr(request.resolver_match, "url_name", "") or ""
+        return ctx
+
     ctx = {
         "current_url_name": getattr(request.resolver_match, "url_name", "") or "",
         "nav_issues_new": 0,
@@ -149,19 +165,38 @@ def mms_nav(request):
             work_order__lifecycle_status="pending_review",
         ).count()
     if role in (User.Role.TECHNICIAN, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN):
+        # Sargable date range instead of scheduled_due_at__date=today:
+        # the __date lookup cannot use an index and scans the table.
+        day_start = timezone.make_aware(datetime.combine(today, dt_time.min))
+        day_end = day_start + timedelta(days=1)
         ctx["nav_pm_today_count"] = PMExecution.objects.filter(
-            scheduled_due_at__date=today,
+            scheduled_due_at__gte=day_start,
+            scheduled_due_at__lt=day_end,
             pm_schedule__is_active=True,
         ).filter(
             Q(assigned_technician=u) | Q(assigned_technician__isnull=True)
         ).exclude(status=PMExecution.Status.APPROVED).count()
-        # Add Q import if not present
-        from django.db.models import Q as _Q
-        ctx["nav_pm_today_count"] = PMExecution.objects.filter(
-            scheduled_due_at__date=today,
-            pm_schedule__is_active=True,
-        ).filter(
-            _Q(assigned_technician=u) | _Q(assigned_technician__isnull=True)
-        ).exclude(status=PMExecution.Status.APPROVED).count()
 
+    cache.set(cache_key, {k: v for k, v in ctx.items() if k != "current_url_name"}, 30)
     return ctx
+
+
+def _nav_cache_key(user, caps) -> str:
+    """Cache key for a user's navigation badges.
+
+    Includes the user id (so no user ever reads another user's counts),
+    the role, a digest of the capabilities (so a permission change
+    invalidates the entry immediately) and the badge version (bumped by
+    every write to a model the badges read, so a badge is never stale
+    after the thing it counts changed).
+    """
+    from maintenance.signals import NAV_BADGE_VERSION_KEY
+
+    digest = hashlib.sha1(
+        "|".join(f"{k}={v}" for k, v in sorted(caps.items())).encode("utf-8")
+    ).hexdigest()[:12]
+    version = cache.get(NAV_BADGE_VERSION_KEY, 1)
+    return (
+        f"mms.nav.badges.v{version}.{user.pk}."
+        f"{getattr(user, 'role', '')}.{digest}"
+    )

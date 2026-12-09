@@ -1384,7 +1384,12 @@ def work_order_detail(request, pk):
     last_request_result = request.session.pop("wo_last_request_result", None)
 
     wo = get_object_or_404(
-        WorkOrder.objects.select_related("machine", "assigned_technician", "issue"),
+        # Phase C: the page renders the assignment history and the downtime
+        # records of the work order; without prefetching them the template
+        # ran one query per row.
+        WorkOrder.objects
+        .select_related("machine", "assigned_technician", "issue")
+        .prefetch_related("assignment_history", "downtime_records"),
         pk=pk,
     )
     if request.user.role == User.Role.TECHNICIAN and wo.assigned_technician_id != request.user.id:
@@ -1466,18 +1471,31 @@ def work_order_detail(request, pk):
     # knows roughly what the manager will see in the procurement note.
     # SQLite doesn't support DISTINCT ON, so we do the dedupe in Python.
     last_prices_by_part = {}
+    # Phase C: this used to load *every* stock-in movement of the database
+    # into Python and dedupe it there — the audit log grows forever, so the
+    # page got slower every week. A window function keeps the "latest
+    # price per part" inside the database (one query, works on Postgres
+    # and SQLite).
+    from django.db.models import F, Window
+    from django.db.models.functions import RowNumber
+
     last_movements = (
         StockMovement.objects.filter(
             movement_type=StockMovement.MovementType.STOCK_IN,
             unit_cost__gt=0,
         )
-        .order_by("part_id", "-created_at")
+        .annotate(
+            _rn=Window(
+                expression=RowNumber(),
+                partition_by=F("part_id"),
+                order_by=[F("created_at").desc(), F("id").desc()],
+            )
+        )
+        .filter(_rn=1)
         .values("part_id", "unit_cost", "supplier_name", "created_at")
     )
     for m in last_movements:
         pid = str(m["part_id"])
-        if pid in last_prices_by_part:
-            continue  # already have a more-recent one for this part
         quantized = Decimal(m["unit_cost"]).quantize(Decimal("0.001"))
         last_prices_by_part[pid] = {
             "unit_cost": str(quantized),
@@ -1653,9 +1671,37 @@ def work_order_detail(request, pk):
     # through the simple request_part_on_wo + approve_part_request
     # flow (not just the shortage-decision flow).
     lines_awaiting_issue = []
-    for line in part_issues.filter(
-        status__in=[PartIssueLine.Status.APPROVED, PartIssueLine.Status.ALLOCATED],
-    ).select_related("part"):
+    _awaiting_lines = list(
+        part_issues.filter(
+            status__in=[PartIssueLine.Status.APPROVED, PartIssueLine.Status.ALLOCATED],
+        ).select_related("part")
+    )
+    # Phase C: the free stock and the physical stock of every line were
+    # fetched with three queries *per line*. They are now fetched once for
+    # the whole panel, and both numbers come from the same site (the
+    # default one) — before, free stock was taken from whichever site
+    # happened to come first while the physical stock came from the
+    # default site.
+    _available_by_part = {}
+    _reserved_by_part = {}
+    if _default_site and _awaiting_lines:
+        from django.db.models import Sum as _Sum
+        from inventory.models import Inventory as _Inv
+        from inventory.models import InventoryReservation as _Res
+
+        _line_part_ids = {line.part_id for line in _awaiting_lines}
+        for _row in _Inv.objects.filter(
+            part_id__in=_line_part_ids, site=_default_site,
+        ).only("part_id", "quantity_available"):
+            _available_by_part[_row.part_id] = _row.quantity_available or Decimal("0")
+        _reserved_by_part = dict(
+            _Res.objects.filter(
+                part_id__in=_line_part_ids,
+                status=_Res.Status.ACTIVE,
+            ).values("part").annotate(total=_Sum("quantity"))
+        )
+
+    for line in _awaiting_lines:
         approved = line.approved_qty or Decimal("0")
         issued = line.issued_qty or Decimal("0")
         if approved <= 0 or issued >= approved:
@@ -1671,15 +1717,14 @@ def work_order_detail(request, pk):
         # release in execute_warehouse_issue happens FIFO, so issuing
         # against reserved stock for this line is safe and doesn't
         # double-allocate.
-        quantity_available = Decimal("0")
         if _default_site:
-            from inventory.services_allocation import PartAllocationService
-            from inventory.models import Inventory as _Inv
-            free = PartAllocationService.free_stock_for_part(line.part)
-            _inv = _Inv.objects.filter(part=line.part, site=_default_site).first()
-            if _inv is not None:
-                quantity_available = _inv.quantity_available or Decimal("0")
+            quantity_available = _available_by_part.get(line.part_id, Decimal("0"))
+            free = max(
+                Decimal("0"),
+                quantity_available - _reserved_by_part.get(line.part_id, Decimal("0")),
+            )
         else:
+            quantity_available = Decimal("0")
             free = Decimal("0")
         # Resolve linked PR / PO / ETA from the prefetched dict so the
         # warehouse-issue panel can render an "On order — ETA <date>"
@@ -2749,6 +2794,84 @@ def work_order_mark_vendor(request, pk):
     return redirect("work_order_detail", pk=pk)
 
 
+def _low_stock_map(parts, site):
+    """Return ``{part_id: is_low_stock}`` for a list of parts.
+
+    Same rule as ``SparePart.is_low_stock`` — but resolved with a few
+    queries for the whole page instead of three per part:
+
+    * with stock at the selected site: low when
+      ``available - reserved <= min_stock_level``
+    * without stock at the selected site: low when the total across all
+      sites is at or below the minimum.
+    """
+    from inventory.models import Inventory, InventoryReservation
+
+    result = {}
+    if not parts:
+        return result
+    part_ids = [p.pk for p in parts]
+    by_id = {p.pk: p for p in parts}
+
+    site_rows = {
+        row.part_id: row
+        for row in Inventory.objects.filter(
+            part_id__in=part_ids, site=site
+        ).only("part_id", "quantity_available")
+    }
+    reserved = dict(
+        InventoryReservation.objects
+        .filter(part_id__in=part_ids, status=InventoryReservation.Status.ACTIVE)
+        .values("part")
+        .annotate(total=Sum("quantity"))
+    )
+    # Parts with no stock at the selected site fall back to the total
+    # across every site — fetched in one query.
+    missing = [pid for pid in part_ids if pid not in site_rows]
+    totals = {}
+    if missing:
+        totals = {
+            row["part_id"]: row["total"]
+            for row in Inventory.objects
+            .filter(part_id__in=missing)
+            .values("part_id")
+            .annotate(total=Sum("quantity_available"))
+        }
+        totals_reserved = dict(
+            InventoryReservation.objects
+            .filter(part_id__in=missing, status=InventoryReservation.Status.ACTIVE)
+            .values("part")
+            .annotate(total=Sum("quantity"))
+        )
+        for pid in missing:
+            result[pid] = (
+                (totals.get(pid, Decimal("0")) - totals_reserved.get(pid, Decimal("0")))
+                <= by_id[pid].min_stock_level
+            )
+    for pid, row in site_rows.items():
+        result[pid] = (
+            (row.quantity_available - reserved.get(pid, Decimal("0")))
+            <= by_id[pid].min_stock_level
+        )
+    return result
+
+
+def _primary_image_map(part_ids):
+    """Return ``{part_id: image_url}`` for the primary attachment."""
+    from .models import Attachment
+
+    if not part_ids:
+        return {}
+    return {
+        att.entity_id: (att.thumbnail.url if att.thumbnail else att.file.url)
+        for att in Attachment.objects.filter(
+            entity_type="spare_part",
+            entity_id__in=part_ids,
+            is_primary=True,
+        )
+    }
+
+
 @login_required
 @role_required(User.Role.MANAGER, User.Role.PROCUREMENT, User.Role.SUPER_ADMIN)
 def stock_dashboard(request):
@@ -2782,7 +2905,9 @@ def stock_dashboard(request):
         .values("total")[:1]
     )
 
-    parts_qs = SparePart.objects.annotate(
+    # select_related("supplier") — the table renders the supplier code on
+    # every row; without it that is one extra query per part.
+    parts_qs = SparePart.objects.select_related("supplier").annotate(
         inv_available=Subquery(
             Inventory.objects.filter(
                 part=OuterRef("pk"),
@@ -2846,8 +2971,22 @@ def stock_dashboard(request):
         .order_by("category")
     )
 
+    # --- Per-row data, fetched in bulk ---------------------------------
+    # The table renders, for every part: the low-stock state and the
+    # primary image. Both used to be computed per row (p.is_low_stock ran
+    # three queries, part_primary_image one more), which meant ~8 queries
+    # per part — about 2 800 queries for a 353-part page, 8-14 seconds.
+    # Both are now resolved with a handful of queries for the whole page.
+    parts = list(parts_qs)
+    part_ids = [p.pk for p in parts]
+
+    low_stock_map = _low_stock_map(parts, selected_site)
+    primary_images = _primary_image_map(part_ids)
+
     return render(request, "maintenance/stock_dashboard.html", {
-        "parts": parts_qs,
+        "parts": parts,
+        "low_stock_map": low_stock_map,
+        "primary_images": primary_images,
         "sites": sites,
         "selected_site": selected_site,
         "categories": categories,

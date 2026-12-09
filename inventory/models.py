@@ -472,6 +472,13 @@ class PartIssueLine(models.Model):
             ),
         ]
 
+        # Phase C: the allocation and shortage services filter on the part
+        # (and the work order) together with the line status.
+        indexes = [
+            models.Index(fields=["part", "status"], name="pil_part_status_idx"),
+            models.Index(fields=["work_order", "status"], name="pil_wo_status_idx"),
+        ]
+
     def clean(self):
         if self.quantity <= 0:
             raise ValidationError(_("Quantity must be positive."))

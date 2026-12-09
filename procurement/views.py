@@ -683,15 +683,27 @@ def purchase_order_detail(request, pk):
     sites = Site.objects.filter(is_active=True).order_by("name")
     selected_site = sites.filter(is_default=True).first()
 
+    # Phase C: the stock of every line was fetched with its own query.
+    # One query for the whole order now.
     items_with_inventory = []
+    if selected_site:
+        _stock_by_part = dict(
+            Inventory.objects
+            .filter(
+                part_id__in=[i.part_id for i in po.items.all() if i.part_id],
+                site=selected_site,
+            )
+            .values_list("part_id", "quantity_available")
+        )
+    else:
+        _stock_by_part = {}
     for item in po.items.all():
-        if item.part and selected_site:
-            inv = item.part.inventory_items.filter(site=selected_site).first()
-        else:
-            inv = None
         items_with_inventory.append({
             "item": item,
-            "inventory_qty": inv.quantity_available if inv else Decimal("0"),
+            "inventory_qty": (
+                _stock_by_part.get(item.part_id, Decimal("0"))
+                if item.part_id else Decimal("0")
+            ),
         })
 
     if request.method == "POST":
@@ -1336,11 +1348,25 @@ def purchase_order_edit(request, pk):
     items_with_inventory = []
     sites = Site.objects.filter(is_active=True).order_by("name")
     selected_site = sites.filter(is_default=True).first()
+    # Phase C: one query for the stock of every line (was: one per line).
+    if selected_site:
+        _stock_by_part = dict(
+            Inventory.objects
+            .filter(
+                part_id__in=[i.part_id for i in po.items.all() if i.part_id],
+                site=selected_site,
+            )
+            .values_list("part_id", "quantity_available")
+        )
+    else:
+        _stock_by_part = {}
     for item in po.items.all():
-        inv = item.part.inventory_items.filter(site=selected_site).first() if selected_site else None
         items_with_inventory.append({
             "item": item,
-            "inventory_qty": inv.quantity_available if inv else Decimal("0"),
+            "inventory_qty": (
+                _stock_by_part.get(item.part_id, Decimal("0"))
+                if item.part_id else Decimal("0")
+            ),
         })
 
     if request.method == "POST":
