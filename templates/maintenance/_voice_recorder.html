@@ -1,4 +1,5 @@
 {% load i18n %}
+{% load static %}
 {% load mms_extras %}
 {% comment %}
 v4.9 B2/B3: Reusable voice recorder block.
@@ -25,154 +26,25 @@ JS uploads to /attachments/upload-pending/ and stores returned Attachment.id in 
   </div>
   <input type="hidden" name="voice_attachment_id" id="voice-attachment-id" value="">
 </div>
+<script src="{% static 'js/mms-voice.js' %}" defer></script>
 <script>
-(function() {
-  if (document.getElementById('voice-record-section').dataset.bound) return;
-  document.getElementById('voice-record-section').dataset.bound = '1';
-
-  const startBtn = document.getElementById('voice-start-btn');
-  const stopBtn  = document.getElementById('voice-stop-btn');
-  const timer    = document.getElementById('voice-timer');
-  const status   = document.getElementById('voice-status');
-  const preview  = document.getElementById('voice-preview');
-  const audio    = document.getElementById('voice-audio-preview');
-  const discard  = document.getElementById('voice-discard-btn');
-  const hidden   = document.getElementById('voice-attachment-id');
-  const i18nEl   = document.getElementById('i18n-json');
-  const T        = i18nEl ? JSON.parse(i18nEl.textContent) : {};
-
-  let mediaRecorder = null;
-  let chunks = [];
-  let seconds = 0;
-  let timerId = null;
-
-  // Pick the best audio MIME type the browser actually supports.
-  // iOS Safari only supports audio/mp4; Chrome prefers audio/webm;
-  // Firefox prefers audio/ogg. Without an explicit mimeType, MediaRecorder
-  // picks a default that may not match what the file extension we send
-  // suggests — and that mismatch made iOS Safari recordings store as
-  // .webm with audio/webm MIME but the body was MP4, breaking playback.
-  const PREFERRED_AUDIO_MIME_TYPES = [
-    'audio/webm;codecs=opus',
-    'audio/webm',
-    'audio/mp4;codecs=mp4a.40.2',
-    'audio/mp4',
-    'audio/ogg;codecs=opus',
-    'audio/ogg',
-  ];
-  function pickAudioMimeType() {
-    if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) {
-      return '';
-    }
-    for (const t of PREFERRED_AUDIO_MIME_TYPES) {
-      try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (_) {}
-    }
-    return '';
-  }
-  function mimeToExt(mime) {
-    const m = (mime || '').toLowerCase();
-    if (m.includes('mp4') || m.includes('m4a') || m.includes('aac')) return 'm4a';
-    if (m.includes('webm')) return 'webm';
-    if (m.includes('ogg')) return 'ogg';
-    if (m.includes('wav')) return 'wav';
-    if (m.includes('mpeg') || m.includes('mp3')) return 'mp3';
-    return 'bin';
-  }
-
-  async function start() {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const chosenMime = pickAudioMimeType();
-      mediaRecorder = chosenMime
-        ? new MediaRecorder(stream, { mimeType: chosenMime })
-        : new MediaRecorder(stream);
-      chunks = [];
-      mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-      mediaRecorder.onstop = upload;
-      mediaRecorder.start();
-      seconds = 0;
-      timerId = setInterval(() => {
-        seconds++;
-        const m = String(Math.floor(seconds/60));
-        const s = String(seconds % 60).padStart(2,'0');
-        timer.textContent = `${m}:${s}`;
-        if (seconds >= 60) stop();
-      }, 1000);
-      startBtn.disabled = true;
-      stopBtn.disabled = false;
-      status.textContent = T.voice_recording || '● recording';
-      status.style.color = '#dc2626';
-    } catch (e) {
-      alert(T.voice_mic_denied || 'Microphone access denied or not available.');
-    }
-  }
-
-  function stop() {
-    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-      mediaRecorder.stop();
-      mediaRecorder.stream.getTracks().forEach(t => t.stop());
-    }
-    clearInterval(timerId);
-    startBtn.disabled = false;
-    stopBtn.disabled = true;
-    status.textContent = '';
-  }
-
-  async function upload() {
-    status.textContent = T.voice_uploading || 'uploading…';
-    status.style.color = '#6b7280';
-    // Use the actual MIME type the recorder produced, not a hardcoded one.
-    // iOS Safari records audio/mp4; Chrome records audio/webm; this ensures
-    // the server stores the correct MIME and the file extension matches.
-    //
-    // MediaRecorder.mimeType usually carries parameters
-    // ("audio/webm;codecs=opus"). The blob type must be the bare type:
-    // a parameterised type was rejected by the server's allow-list (voice
-    // notes stopped uploading in every browser) and confuses the player's
-    // decoder hint. When the recorder was created without an explicit
-    // mimeType some browsers report an empty mimeType — fall back to the
-    // type of the first chunk.
-    const recordedMime = (mediaRecorder && mediaRecorder.mimeType)
-        || (chunks[0] && chunks[0].type)
-        || 'audio/webm';
-    const actualMime = recordedMime.split(';')[0].trim().toLowerCase();
-    const ext = mimeToExt(actualMime);
-    const blob = new Blob(chunks, { type: actualMime });
-    const form = new FormData();
-    form.append('file', blob, `voice-note.${ext}`);
-    form.append('entity_type', 'pending_voice');
-    try {
-      const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]');
-      const headers = csrfToken ? {'X-CSRFToken': csrfToken.value} : {};
-      const r = await fetch('/attachments/upload-pending/', { method: 'POST', body: form, headers: headers });
-      let data = {};
-      try { data = await r.json(); } catch (_e) { data = {}; }
-      if (data.id) {
-        hidden.value = data.id;
-        audio.src = data.url;
-        preview.style.display = 'block';
-        status.textContent = T.voice_recorded || '✓ recorded';
-        status.style.color = '#16a34a';
-      } else {
-        // Surface the server's reason instead of a generic failure.
-        status.textContent = data.error || (T.voice_upload_failed || 'upload failed');
-        status.style.color = '#dc2626';
-      }
-    } catch (e) {
-      status.textContent = T.voice_upload_failed || 'upload failed';
-      status.style.color = '#dc2626';
-    }
-  }
-
-  startBtn.addEventListener('click', start);
-  stopBtn.addEventListener('click', stop);
-  discard.addEventListener('click', () => {
-    hidden.value = '';
-    audio.src = '';
-    preview.style.display = 'none';
-    chunks = [];
-    status.textContent = T.voice_discarded || 'discarded';
-    status.style.color = '#6b7280';
+document.addEventListener('DOMContentLoaded', function () {
+  var i18nEl = document.getElementById('i18n-json');
+  window.MmsVoice.mount({
+    root: '#voice-record-section',
+    start: '#voice-start-btn',
+    stop: '#voice-stop-btn',
+    timer: '#voice-timer',
+    status: '#voice-status',
+    preview: '#voice-audio-preview',
+    previewBox: '#voice-preview',
+    discard: '#voice-discard-btn',
+    hidden: '#voice-attachment-id',
+    uploadUrl: '/attachments/upload-pending/',
+    mode: 'disabled',
+    fields: { entity_type: 'pending_voice' },
+    filenamePrefix: 'voice-note-',
+    i18n: i18nEl ? JSON.parse(i18nEl.textContent) : {}
   });
-})();
+});
 </script>

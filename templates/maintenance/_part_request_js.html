@@ -1,4 +1,5 @@
 {% load i18n %}
+{% load static %}
 {% load mms_extras %}
 {% comment %}
 v4.9.3 — Reusable JS for the part-request + re-review forms.
@@ -23,6 +24,7 @@ Required globals (set by calling template):
   WO_PK — int, the work order's primary key
 {% endcomment %}
 {% i18n_json "voice_tap_to_record" "Tap Start to record. Auto-stops at 60s." "voice_recording" "Recording…" "voice_mic_denied" "Microphone access denied or unavailable." "voice_processing" "Processing recording…" "voice_uploading" "⏳ Uploading…" "voice_attached" "✅ Voice note attached" "voice_upload_failed" "Upload failed: " "voice_unknown_error" "unknown" "voice_note_label" "Voice note" "voice_product_category" "PRODUCT" "stock_live_tag" "↻ live" "stock_reserved_prefix" " · Reserved: " "stock_pending_prefix" " · Pending requests: " "stock_pending_to" " to " "stock_pending_wo_unknown" "WO ?" "stock_used_on_asset" "Used on this asset:" "stock_times_unit" "times" "stock_no_prior_usage" "No prior usage on this asset" "stock_last_replaced" " · Last replaced:" "stock_days_ago" " days ago" "stock_short_suffix" " in stock (short " "stock_qty_warning_prefix" "⚠️ Requested " "stock_qty_warning_mid" " but only " "stock_qty_warning_end" " in stock (short " "stock_qty_warning_tail" "). Lower the qty, switch parts, or use the shortage flow on the WO page." %}
+<script src="{% static 'js/mms-voice.js' %}" defer></script>
 <script>
 (function() {
   'use strict';
@@ -139,148 +141,40 @@ Required globals (set by calling template):
   }
 
   // ============ Voice recorder (30–60s) ============
-  const startBtn = document.getElementById('voice-start-btn');
-  const stopBtn  = document.getElementById('voice-stop-btn');
-  const voiceSection = document.getElementById('voice-recorder-section');
-  const voiceTimer = document.getElementById('voice-timer-display');
-  const voicePulse = document.getElementById('voice-pulse');
-  const voiceStatus = document.getElementById('voice-status-text');
-  const voicePreview = document.getElementById('voice-preview');
-  const voiceAttachmentId = document.getElementById('voice-attachment-id');
-  const voiceDiscardBtn = document.getElementById('voice-discard-btn');
-  if (startBtn && stopBtn) {
-    let mediaRecorder = null, chunks = [], startTime = 0, timer = null, currentStream = null;
-    const MAX_SEC = 60;
-
-    function pickMime() {
-      const candidates = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'];
-      for (const c of candidates) if (window.MediaRecorder && MediaRecorder.isTypeSupported(c)) return c;
-      return '';
-    }
-    function fmt(sec) { return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'); }
-    function setState(state) {
-      if (!voiceSection) return;
-      voiceSection.classList.remove('mms-voice-recording','mms-voice-uploaded','mms-voice-error');
-      if (state) voiceSection.classList.add(state);
-    }
-    function resetUI() {
-      startBtn.style.display = '';
-      stopBtn.style.display = 'none';
-      voicePulse.style.display = 'none';
-      voiceTimer.textContent = '0:00';
-      voiceStatus.textContent = T.voice_tap_to_record || 'Tap Start to record. Auto-stops at 60s.';
-      voiceStatus.style.color = '';
-      voiceStatus.style.fontWeight = '';
-    }
-    function discard() {
-      if (mediaRecorder && mediaRecorder.state === 'recording') { try { mediaRecorder.stop(); } catch (_) {} }
-      if (currentStream) { currentStream.getTracks().forEach(t => t.stop()); currentStream = null; }
-      clearInterval(timer);
-      mediaRecorder = null; chunks = [];
-      voicePreview.removeAttribute('src');
-      voicePreview.style.display = 'none';
-      voiceAttachmentId.value = '';
-      voiceDiscardBtn.style.display = 'none';
-      setState(null);
-      resetUI();
-    }
-    async function startRecording() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        currentStream = stream;
-        const mime = pickMime();
-        mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
-        chunks = [];
-        mediaRecorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-        mediaRecorder.onstop = () => {
-          if (currentStream) { currentStream.getTracks().forEach(t => t.stop()); currentStream = null; }
-          // Strip MIME parameters: MediaRecorder.mimeType is usually
-          // "audio/webm;codecs=opus", and a parameterised type is rejected
-          // by the server allow-list and confuses the player's decoder.
-          // When the recorder was built without an explicit mimeType some
-          // browsers report an empty string — use the first chunk's type.
-          const recordedMime = (mediaRecorder.mimeType
-              || (chunks[0] && chunks[0].type)
-              || 'audio/webm').split(';')[0].trim().toLowerCase();
-          const blob = new Blob(chunks, { type: recordedMime });
-          const ext = recordedMime.includes('mp4') ? 'm4a' : (recordedMime.includes('ogg') ? 'ogg' : 'webm');
-          const file = new File([blob], 'voice-' + Date.now() + '.' + ext, { type: recordedMime });
-          voicePreview.src = URL.createObjectURL(blob);
-          voicePreview.style.display = '';
-          voiceDiscardBtn.style.display = '';
-          uploadVoiceFile(file);
-        };
-        mediaRecorder.start();
-        startTime = Date.now();
-        startBtn.style.display = 'none';
-        stopBtn.style.display = '';
-        voicePulse.style.display = '';
-        setState('mms-voice-recording');
-        voiceStatus.textContent = T.voice_recording || 'Recording…';
-        voiceStatus.style.color = '#dc3545';
-        voiceStatus.style.fontWeight = '700';
-        timer = setInterval(() => {
-          const sec = Math.floor((Date.now() - startTime) / 1000);
-          voiceTimer.textContent = fmt(sec);
-          if (sec >= MAX_SEC) stopRecording();
-        }, 250);
-      } catch (e) {
-        setState('mms-voice-error');
-        voiceStatus.textContent = T.voice_mic_denied || 'Microphone access denied or unavailable.';
-        voiceStatus.style.color = '#dc3545';
-        voiceStatus.style.fontWeight = '700';
-        startBtn.style.display = '';
-        stopBtn.style.display = 'none';
-        voicePulse.style.display = 'none';
-      }
-    }
-    function stopRecording() {
-      clearInterval(timer);
-      if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
-      startBtn.style.display = 'none';
-      stopBtn.style.display = 'none';
-      voicePulse.style.display = 'none';
-      voiceStatus.textContent = T.voice_processing || 'Processing recording…';
-    }
-    async function uploadVoiceFile(file) {
-      voiceStatus.textContent = T.voice_uploading || '⏳ Uploading…';
-      voiceStatus.style.color = '';
-      voiceStatus.style.fontWeight = '';
-      const fd = new FormData();
-      fd.append('csrfmiddlewaretoken', CSRF);
-      fd.append('entity_type', 'work_order');
-      fd.append('entity_id', String(WO_PK));
-      fd.append('file', file);
-      fd.append('note', T.voice_note_label || 'Voice note');
-      fd.append('category', T.voice_product_category || 'PRODUCT');
-      try {
-        const r = await fetch('/attachments/upload/', { method: 'POST', body: fd });
-        if (r.ok) {
-          const data = await r.json();
-          voiceAttachmentId.value = data.id;
-          setState('mms-voice-uploaded');
-          voiceStatus.textContent = T.voice_attached || '✅ Voice note attached';
-          startBtn.style.display = '';
-          stopBtn.style.display = 'none';
-        } else {
-          const err = await r.json().catch(() => ({}));
-          setState('mms-voice-error');
-          voiceStatus.textContent = (T.voice_upload_failed || 'Upload failed: ') + (err.error || (T.voice_unknown_error || 'unknown'));
-          voiceStatus.style.color = '#dc3545';
-          voiceStatus.style.fontWeight = '700';
-          startBtn.style.display = '';
-        }
-      } catch (e) {
-        setState('mms-voice-error');
-        voiceStatus.textContent = (T.voice_upload_failed || 'Upload failed: ') + e.message;
-        voiceStatus.style.color = '#dc3545';
-        voiceStatus.style.fontWeight = '700';
-        startBtn.style.display = '';
-      }
-    }
-    startBtn.addEventListener('click', startRecording);
-    stopBtn.addEventListener('click', stopRecording);
-    voiceDiscardBtn.addEventListener('click', discard);
+  // The recorder itself lives in static/js/mms-voice.js — one implementation
+  // for the whole app. It used to be a second, slightly different copy of the
+  // one on the issue form, and the drift between the two copies is what
+  // broke voice note uploads in production.
+  function mountVoiceRecorder() {
+    if (!window.MmsVoice) return;
+    window.MmsVoice.mount({
+    root: '#voice-recorder-section',
+    start: '#voice-start-btn',
+    stop: '#voice-stop-btn',
+    timer: '#voice-timer-display',
+    status: '#voice-status-text',
+    preview: '#voice-preview',
+    discard: '#voice-discard-btn',
+    hidden: '#voice-attachment-id',
+    uploadUrl: '/attachments/upload/',
+    section: '#voice-recorder-section',
+    stateClass: 'mms-voice-',
+    fields: {
+      entity_type: 'work_order',
+      entity_id: String(WO_PK),
+      note: T.voice_note_label || 'Voice note',
+      category: T.voice_product_category || 'PRODUCT'
+    },
+    filenamePrefix: 'voice-',
+    i18n: T
+    });
+  }
+  // The module is loaded with `defer`, so it is ready when the document
+  // is, but not while this inline script is parsed.
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountVoiceRecorder);
+  } else {
+    mountVoiceRecorder();
   }
 })();
 </script>
