@@ -65,12 +65,19 @@ LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"
 
-# django-axes — brute-force protection. AxesStandaloneBackend gates every
+# django-axes — brute-force protection. The axes backend gates every
 # authenticate() call; after 5 failures (per username OR per IP) the
 # account/IP is locked for 15 minutes. A successful login resets the
 # counter for that username.
+#
+# The axes backend is a thin wrapper around BaseBackend, whose get_user()
+# always returns None. Django resolves a session's user through the
+# backend stored in the session, so a session created against the plain
+# axes backend resolved to nobody — every force_login() in the test suite
+# produced an anonymous request. mms.auth_backends keeps the lockout
+# behaviour and adds the session lookup.
 AUTHENTICATION_BACKENDS = [
-    "axes.backends.AxesStandaloneBackend",
+    "mms.auth_backends.AxesStandaloneModelBackend",
     "django.contrib.auth.backends.ModelBackend",
 ]
 
