@@ -49,7 +49,8 @@
                         {% if not occ.assigned_technician %}
                         <form method="post" action="{% url 'preventive:mgr_plan_assign' occ.pm_schedule.pk %}" style="display:inline">
                             {% csrf_token %}
-                            <select name="technician_id" class="form-select form-select-sm" style="display:inline;width:auto">
+                            <label class="mms-sr-only" for="pm-today-technician-{{ occ.pk }}">{% trans "Technician" %}</label>
+                            <select id="pm-today-technician-{{ occ.pk }}" name="technician_id" class="form-select form-select-sm" style="display:inline;width:auto">
                                 <option value="">{% trans "Select..." %}</option>
                                 {% for t in technicians %}
                                 <option value="{{ t.pk }}">{{ t.username }}</option>

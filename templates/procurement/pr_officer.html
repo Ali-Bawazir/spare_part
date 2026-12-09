@@ -31,10 +31,22 @@
     <h3>{% trans "Add New Supplier" %}</h3>
     <form id="quickSupplierForm" method="post" action="{% url 'supplier_quick_create' %}">
       {% csrf_token %}
-      <p><input type="text" name="code" placeholder="{% trans 'SUP-001' %}" required style="width:100%"></p>
-      <p><input type="text" name="name" placeholder="{% trans 'Supplier name' %}" required style="width:100%"></p>
-      <p><input type="text" name="phone" placeholder="{% trans 'Phone' %}" style="width:100%"></p>
-      <p><input type="email" name="email" placeholder="{% trans 'Email' %}" style="width:100%"></p>
+      <p class="mms-field">
+        <label class="mms-field__label" for="qs_code">{% trans "Supplier code" %}</label>
+        <input type="text" id="qs_code" name="code" placeholder="{% trans 'SUP-001' %}" required style="width:100%">
+      </p>
+      <p class="mms-field">
+        <label class="mms-field__label" for="qs_name">{% trans "Supplier name" %}</label>
+        <input type="text" id="qs_name" name="name" placeholder="{% trans 'Supplier name' %}" required style="width:100%">
+      </p>
+      <p class="mms-field">
+        <label class="mms-field__label" for="qs_phone">{% trans "Phone" %}</label>
+        <input type="text" id="qs_phone" name="phone" placeholder="{% trans 'Phone' %}" style="width:100%">
+      </p>
+      <p class="mms-field">
+        <label class="mms-field__label" for="qs_email">{% trans "Email" %}</label>
+        <input type="email" id="qs_email" name="email" placeholder="{% trans 'Email' %}" style="width:100%">
+      </p>
       <button type="submit">{% trans "Save Supplier" %}</button>
       <button type="button" onclick="document.getElementById('addSupplierModal').style.display='none'">{% trans "Cancel" %}</button>
     </form>

@@ -201,7 +201,8 @@
           {% csrf_token %}
           <div class="mms-form-row">
             <label>{% trans "Action" %}</label>
-            <select name="action" class="form-select" required>
+            <label class="mms-sr-only" for="wo-part-action">{% trans "Action" %}</label>
+            <select id="wo-part-action" name="action" class="form-select" required>
               <option value="approve">{% trans "Approve (deduct stock)" %}</option>
               <option value="edit">{% trans "Edit quantity" %}</option>
               <option value="reject">{% trans "Reject" %}</option>
@@ -209,11 +210,13 @@
           </div>
           <div class="mms-form-row">
             <label>{% trans "New qty (when editing)" %}</label>
-            <input type="number" name="new_qty" min="0.001" step="0.001" class="form-control" value="{{ req.quantity }}">
+            <label class="mms-sr-only" for="wo-part-new-qty">{% trans "New quantity" %}</label>
+            <input type="number" id="wo-part-new-qty" name="new_qty" min="0.001" step="0.001" class="form-control" value="{{ req.quantity }}">
           </div>
           <div class="mms-form-row">
             <label>{% trans "Rejection reason (required when rejecting)" %}</label>
-            <textarea name="rejection_reason" rows="2" class="form-control" maxlength="1000"></textarea>
+            <label class="mms-sr-only" for="wo-part-reject-reason">{% trans "Rejection reason" %}</label>
+            <textarea id="wo-part-reject-reason" name="rejection_reason" rows="2" class="form-control" maxlength="1000"></textarea>
           </div>
           <div class="mms-actions">
             <button type="submit" class="mms-btn mms-btn--primary mms-btn--sm">{% trans "Submit decision" %}</button>
@@ -328,11 +331,13 @@
           <td>
             <form method="post" action="{% url 'work_order_decide_external_repair' wo.pk err.pk %}" style="display:flex;flex-direction:column;gap:.35rem;min-width:220px">
               {% csrf_token %}
-              <select name="action" class="form-select form-select-sm">
+              <label class="mms-sr-only" for="wo-line-action">{% trans "Action" %}</label>
+              <select id="wo-line-action" name="action" class="form-select form-select-sm">
                 <option value="approve">{% trans "Approve (create ERO)" %}</option>
                 <option value="reject">{% trans "Reject" %}</option>
               </select>
-              <textarea name="manager_note" class="form-control form-control-sm" rows="2" placeholder={% trans "Reason (required on reject)" %}></textarea>
+              <label class="mms-sr-only" for="wo-line-manager-note">{% trans "Note" %}</label>
+              <textarea id="wo-line-manager-note" name="manager_note" class="form-control form-control-sm" rows="2" placeholder={% trans "Reason (required on reject)" %}></textarea>
               <button class="mms-btn mms-btn-sm mms-btn-primary" type="submit">{% trans "Submit" %}</button>
             </form>
           </td>
@@ -531,8 +536,10 @@
     <input type="hidden" name="entity_type" value="work_order">
     <input type="hidden" name="entity_id" value="{{ wo.pk }}">
     <div class="mms-form-row">
-      <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx" required>
-      <input type="text" name="note" placeholder={% trans "Optional note" %} maxlength="500">
+      <label class="mms-sr-only" for="wo-attachment-file">{% trans "File" %}</label>
+      <input type="file" id="wo-attachment-file" name="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.doc,.docx,.xls,.xlsx" required>
+      <label class="mms-sr-only" for="wo-attachment-note">{% trans "Note" %}</label>
+      <input type="text" id="wo-attachment-note" name="note" placeholder={% trans "Optional note" %} maxlength="500">
       <button type="submit" class="btn btn-sm btn-primary">{% trans "Upload" %}</button>
     </div>
   </form>

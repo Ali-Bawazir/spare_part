@@ -81,7 +81,9 @@
                         <td>{{ entry.item.ordered_qty }}</td>
                         <td>{{ entry.inventory_qty }}</td>
                         <td>
-                            <input name="unit_price_{{ entry.item.pk }}"
+                            <label class="mms-sr-only" for="unit_price_{{ entry.item.pk }}">{% trans "Unit price" %}</label>
+                            <input id="unit_price_{{ entry.item.pk }}"
+                                   name="unit_price_{{ entry.item.pk }}"
                                    type="number" step="0.0001" min="0"
                                    value="{{ entry.item.negotiated_unit_price }}"
                                    style="width:10rem;padding:0.3rem;border:1px solid #cbd5e1;border-radius:4px">

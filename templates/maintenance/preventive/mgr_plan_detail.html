@@ -47,7 +47,8 @@
 
             <form method="post" action="{% url 'preventive:mgr_plan_assign' schedule.pk %}" style="display:inline-flex;gap:0.25rem;align-items:center">
                 {% csrf_token %}
-                <select name="technician_id" class="form-select form-select-sm" style="width:auto">
+                <label class="mms-sr-only" for="pm-plan-technician">{% trans "Technician" %}</label>
+                <select id="pm-plan-technician" name="technician_id" class="form-select form-select-sm" style="width:auto">
                     <option value="">{% if schedule.assigned_technician %}Reassign...{% else %}Assign...{% endif %}</option>
                     {% for t in technicians %}
                     <option value="{{ t.pk }}">{{ t.username }}</option>

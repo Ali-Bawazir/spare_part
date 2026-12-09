@@ -29,7 +29,8 @@
     <div class="mms-card-header">{% trans "Site" %}</div>
     <div class="mms-card-body">
       <form method="get">
-        <select name="site" class="form-select" onchange="this.form.submit()">
+        <label class="mms-sr-only" for="part-adjust-site">{% trans "Site" %}</label>
+        <select id="part-adjust-site" name="site" class="form-select" onchange="this.form.submit()">
           {% for s in sites %}
             <option value="{{ s.pk }}" {% if s.pk == selected_site.pk %}selected{% endif %}>{{ s.name }}</option>
           {% endfor %}

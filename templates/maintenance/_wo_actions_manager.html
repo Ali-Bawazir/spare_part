@@ -71,15 +71,15 @@
                     <form method="post" action="{% url 'work_order_decide_shortage' wo.pk r.pk %}" class="mms-shortage-decision-form" style="padding:.75rem; background:#fafafa; border-top:1px solid #eee">
                       {% csrf_token %}
                       <div class="mms-form-row">
-                        <label>{% trans "Decision type" %}</label>
-                        <select name="decision_type" class="form-select">
+                        <label for="decision_type_{{ r.pk }}">{% trans "Decision type" %}</label>
+                        <select id="decision_type_{{ r.pk }}" name="decision_type" class="form-select">
                           <option value="approve" selected>{% trans "✅ Approve (issue and/or procure)" %}</option>
                           <option value="reject">{% trans "❌ Reject" %}</option>
                         </select>
                       </div>
                       <div class="mms-form-row">
-                        <label>{% trans "Issue from stock" %}</label>
-                        <input type="number" name="approved_issue_qty"
+                        <label for="approved_issue_qty_{{ r.pk }}">{% trans "Issue from stock" %}</label>
+                        <input type="number" id="approved_issue_qty_{{ r.pk }}" name="approved_issue_qty"
                                value="{{ r.suggested_issue_qty }}"
                                min="0" max="{{ r.usable_qty_snapshot|default:0 }}"
                                step="0.001"
@@ -89,8 +89,8 @@
                         <small style="color:#6b7280">{{ r.form_default_hint }}</small>
                       </div>
                       <div class="mms-form-row">
-                        <label>{% trans "Procure (via PR)" %}</label>
-                        <input type="number" name="approved_procurement_qty"
+                        <label for="approved_procurement_qty_{{ r.pk }}">{% trans "Procure (via PR)" %}</label>
+                        <input type="number" id="approved_procurement_qty_{{ r.pk }}" name="approved_procurement_qty"
                                value="{{ r.suggested_procure_qty }}"
                                min="0" step="0.001"
                                class="form-control shortage-procure-input"
@@ -98,8 +98,8 @@
                                data-qty-requested="{{ r.qty_requested }}">
                       </div>
                       <div class="mms-form-row">
-                        <label>{% trans "Reject (not needed)" %}</label>
-                        <input type="number" name="rejected_qty"
+                        <label for="rejected_qty_{{ r.pk }}">{% trans "Reject (not needed)" %}</label>
+                        <input type="number" id="rejected_qty_{{ r.pk }}" name="rejected_qty"
                                value="{{ r.suggested_reject_qty }}"
                                min="0" step="0.001"
                                class="form-control shortage-reject-input"
@@ -220,7 +220,8 @@
                       style="display:none; width:100%; margin-top:.4rem">
                   {% csrf_token %}
                   <div class="mms-form-row" style="margin:0">
-                    <input type="text" name="reason" class="form-control"
+                    <label class="mms-sr-only" for="cancel_reason_{{ item.line.pk }}">{% trans "Cancellation reason" %}</label>
+                    <input type="text" id="cancel_reason_{{ item.line.pk }}" name="reason" class="form-control"
                            placeholder={% trans "Cancellation reason (min 15 chars — required for audit)" %}
                            minlength="15" required
                            style="font-size:.85rem; flex:1; min-width:200px">
@@ -295,23 +296,23 @@
                       <form method="post" action="{% url 'work_order_edit_shortage' wo.pk r.pk %}" style="padding:.5rem; margin-top:.25rem; background:#fafafa; border-radius:4px">
                         {% csrf_token %}
                         <div class="mms-form-row">
-                          <label>{% trans "Issue from stock" %}</label>
-                          <input type="number" name="approved_issue_qty" min="0" step="0.001" value="{{ r.decision.approved_issue_qty }}" class="form-control">
+                          <label for="edit_approved_issue_qty_{{ r.pk }}">{% trans "Issue from stock" %}</label>
+                          <input type="number" id="edit_approved_issue_qty_{{ r.pk }}" name="approved_issue_qty" min="0" step="0.001" value="{{ r.decision.approved_issue_qty }}" class="form-control">
                         </div>
                         <div class="mms-form-row">
-                          <label>{% trans "Procure (via PR)" %}</label>
-                          <input type="number" name="approved_procurement_qty" min="0" step="0.001" value="{{ r.decision.approved_procurement_qty }}" class="form-control">
+                          <label for="edit_approved_procurement_qty_{{ r.pk }}">{% trans "Procure (via PR)" %}</label>
+                          <input type="number" id="edit_approved_procurement_qty_{{ r.pk }}" name="approved_procurement_qty" min="0" step="0.001" value="{{ r.decision.approved_procurement_qty }}" class="form-control">
                           {% if r.purchase_requests.first %}
                             <small style="color:#b45309">⚠ PR #{{ r.purchase_requests.first.pk }} already created. Procurement qty cannot be changed.</small>
                           {% endif %}
                         </div>
                         <div class="mms-form-row">
-                          <label>{% trans "Reject (not needed)" %}</label>
-                          <input type="number" name="rejected_qty" min="0" step="0.001" value="{{ r.decision.rejected_qty }}" class="form-control">
+                          <label for="edit_rejected_qty_{{ r.pk }}">{% trans "Reject (not needed)" %}</label>
+                          <input type="number" id="edit_rejected_qty_{{ r.pk }}" name="rejected_qty" min="0" step="0.001" value="{{ r.decision.rejected_qty }}" class="form-control">
                         </div>
                         <div class="mms-form-row">
-                          <label>{% trans "Decision note" %}</label>
-                          <textarea name="decision_note" rows="2" class="form-control">{{ r.decision.decision_note }}</textarea>
+                          <label for="edit_decision_note_{{ r.pk }}">{% trans "Decision note" %}</label>
+                          <textarea id="edit_decision_note_{{ r.pk }}" name="decision_note" rows="2" class="form-control">{{ r.decision.decision_note }}</textarea>
                         </div>
                         <button class="mms-btn mms-btn--primary mms-btn--sm" type="submit">{% trans "Save Edit" %}</button>
                       </form>

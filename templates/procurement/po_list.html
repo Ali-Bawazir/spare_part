@@ -26,7 +26,8 @@
     {% endfor %}
     <span style="margin-left:1rem"></span>
     <strong style="font-size:0.85rem;color:#6b7280">{% trans "Period:" %}</strong>
-    <input type="month" name="period" value="{{ period }}" form="period-form"
+    <label class="mms-sr-only" for="po-period">{% trans "Period" %}</label>
+    <input type="month" id="po-period" name="period" value="{{ period }}" form="period-form"
            style="padding:0.3rem 0.5rem;border:1px solid #cbd5e1;border-radius:4px;font-size:0.85rem">
     <form id="period-form" method="get" action="{% url 'purchase_order_list' %}" style="display:inline">
       {% if status_filter %}<input type="hidden" name="status" value="{{ status_filter }}">{% endif %}

@@ -28,7 +28,8 @@
 
 <form method="get" class="mms-actions" style="margin-bottom:1rem;align-items:center">
   <label class="text-muted" style="font-size:.8rem;font-weight:600">{% trans "Filter by status" %}</label>
-  <select name="status" onchange="this.form.submit()" style="max-width:14rem">
+  <label class="mms-sr-only" for="reports-wo-status">{% trans "Status" %}</label>
+  <select id="reports-wo-status" name="status" onchange="this.form.submit()" style="max-width:14rem">
     <option value="">{% trans "All" %}</option>
     {% for val,label in status_choices %}
     <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
