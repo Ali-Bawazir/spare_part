@@ -14,7 +14,15 @@
 {% endcomment %}
   <link rel="stylesheet" href="{% static 'css/mms-tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/mms.css' %}">
+  {% comment %}
+    The table system sits on top of the legacy sheet on purpose: it has to
+    win over .mms-table's min-width, or a wide table keeps its desktop
+    width on a phone.
+  {% endcomment %}
+  <link rel="stylesheet" href="{% static 'css/mms-tables.css' %}">
+  <link rel="stylesheet" href="{% static 'css/mms-forms.css' %}">
   <script src="{% static 'js/mms-confirm.js' %}" defer></script>
+  <script src="{% static 'js/mms-tables.js' %}" defer></script>
 </head>
 <body class="mms-body" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}" data-nav-user="{% if user.is_authenticated %}{{ user.username }}{% else %}anon{% endif %}">
 <a class="mms-skip-link" href="#mms-main">{% trans "Skip to content" %}</a>

@@ -4,16 +4,18 @@
 {% block title %}Stock{% endblock %}
 {% block page_heading %}Stock levels — {{ selected_site.name }}{% endblock %}
 {% block content %}
-<div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap">
-  <form method="get" style="display:flex;align-items:center;gap:0.5rem">
-    <label for="site-select" class="text-muted small">{% trans "Site:" %}</label>
-    <select name="site" id="site-select" class="form-select" style="width:auto" onchange="this.form.submit()">
+<div class="mms-filter-bar">
+  <form method="get" class="mms-filter-bar__form">
+    <label for="site-select" class="mms-filter-bar__label">{% trans "Site:" %}</label>
+    <select name="site" id="site-select" class="form-select mms-filter-bar__select" onchange="this.form.submit()">
       {% for s in sites %}
         <option value="{{ s.pk }}" {% if s.pk == selected_site.pk %}selected{% endif %}>{{ s.name }}</option>
       {% endfor %}
     </select>
-    <input class="form-control" type="text" name="q" placeholder={% trans "Search SKU or name…" %} value="{{ q }}" style="width:200px">
-    <select name="category" class="form-select" style="width:auto">
+    <label for="stock-search" class="mms-sr-only">{% trans "Search SKU or name" %}</label>
+    <input id="stock-search" class="form-control mms-filter-bar__search" type="search" name="q" placeholder={% trans "Search SKU or name…" %} value="{{ q }}">
+    <label for="stock-category" class="mms-sr-only">{% trans "Category" %}</label>
+    <select name="category" id="stock-category" class="form-select mms-filter-bar__select">
       <option value="">{% trans "All categories" %}</option>
       {% for cat in categories %}
         <option value="{{ cat }}" {% if cat == category %}selected{% endif %}>{{ cat }}</option>
@@ -24,18 +26,18 @@
       <a href="?site={{ selected_site.pk }}" class="mms-btn mms-btn--ghost">{% trans "Clear" %}</a>
     {% endif %}
   </form>
-  <div style="margin-left:auto;display:flex;gap:0.5rem;align-items:center">
-    <label style="display:flex;align-items:center;gap:0.25rem;cursor:pointer">
+  <div class="mms-filter-bar__group">
+    <label class="mms-check">
       <input type="checkbox" name="low_stock" value="1" {% if low_stock_only %}checked{% endif %} onchange="this.form.submit()">
-      <span class="small">{% trans "Low stock only" %}</span>
+      <span>{% trans "Low stock only" %}</span>
     </label>
-    <label style="display:flex;align-items:center;gap:0.25rem;cursor:pointer">
+    <label class="mms-check">
       <input type="checkbox" name="consumable" value="1" {% if consumable_only %}checked{% endif %} onchange="this.form.submit()">
-      <span class="small">{% trans "Consumables only" %}</span>
+      <span>{% trans "Consumables only" %}</span>
     </label>
-    <label style="display:flex;align-items:center;gap:0.25rem;cursor:pointer">
+    <label class="mms-check">
       <input type="checkbox" name="reusable_tool" value="1" {% if reusable_tool_only %}checked{% endif %} onchange="this.form.submit()">
-      <span class="small">{% trans "Reusable Tools only" %}</span>
+      <span>{% trans "Reusable Tools only" %}</span>
     </label>
   </div>
 </div>

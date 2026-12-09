@@ -1,0 +1,117 @@
+/* ==========================================================================
+   MMS — forms and filter bars
+   --------------------------------------------------------------------------
+   The filter rows above a table are the densest part of the operational
+   UI. On a desktop they stay a single row (one line, no scrolling — the
+   operator's hand stays on the mouse). On a phone the row wraps: the
+   search field takes the full width, the selects sit next to each other,
+   and the checkboxes keep their own line.
+
+   The classes here replace the inline `display:flex` styles that the
+   templates carried, so the behaviour is defined once.
+   ========================================================================== */
+
+/* --- a row of filters above a table ------------------------------- */
+.mms-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--mms-space-3);
+  margin-block-end: var(--mms-space-4);
+  flex-wrap: wrap;
+}
+
+.mms-filter-bar__form {
+  display: flex;
+  align-items: center;
+  gap: var(--mms-space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mms-filter-bar__group {
+  display: flex;
+  align-items: center;
+  gap: var(--mms-space-3);
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.mms-filter-bar__label {
+  font-size: var(--mms-text-sm);
+  color: var(--mms-text-muted);
+  white-space: nowrap;
+}
+
+.mms-filter-bar__search {
+  width: 13rem;
+  min-width: 0;
+  flex: 0 1 13rem;
+}
+
+.mms-filter-bar__select {
+  width: auto;
+  min-width: 8rem;
+  max-width: 14rem;
+}
+
+/* --- a checkbox with its label -------------------------------------- */
+.mms-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  font-size: var(--mms-text-sm);
+  color: var(--mms-text);
+  white-space: nowrap;
+}
+
+.mms-check input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--mms-accent);
+}
+
+/* --- a labelled field ----------------------------------------------- */
+.mms-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mms-space-1);
+  min-width: 0;
+}
+
+.mms-field__label {
+  font-size: var(--mms-text-sm);
+  font-weight: 600;
+  color: var(--mms-text-muted);
+}
+
+/* --- phone ----------------------------------------------------------- */
+@media (max-width: 640px) {
+  .mms-filter-bar {
+    gap: var(--mms-space-2);
+  }
+
+  .mms-filter-bar__form {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--mms-space-2);
+  }
+
+  .mms-filter-bar__search,
+  .mms-filter-bar__select {
+    width: 100%;
+    max-width: none;
+    flex: 1 1 auto;
+  }
+
+  .mms-filter-bar__group {
+    margin-inline-start: 0;
+    width: 100%;
+    gap: var(--mms-space-2) var(--mms-space-4);
+  }
+
+  .mms-filter-bar__label {
+    display: none;
+  }
+}

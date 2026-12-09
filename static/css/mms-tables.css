@@ -1,0 +1,130 @@
+/* ==========================================================================
+   MMS — table system
+   --------------------------------------------------------------------------
+   On a desktop the tables stay what an operational system needs: dense,
+   aligned, scannable. Nothing changes there.
+
+   On a phone a wide table cannot work: the table is up to 1000px wide
+   inside a card that clips its overflow, so the columns past the fold
+   are simply unreachable. Two rules fix that:
+
+     1. Without JavaScript the table becomes a scroll container, so every
+        column is at least reachable.
+     2. With JavaScript (mms-tables.js) each row is turned into a stack
+        of label/value rows — the column header travels with the value,
+        the way a maintenance ticket reads.
+   ========================================================================== */
+
+/* --- the safety net: the table scrolls when it cannot be stacked ----- */
+@media (max-width: 640px) {
+  .mms-table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    min-width: 0;
+  }
+
+  .mms-table thead,
+  .mms-table tbody,
+  .mms-table tfoot,
+  .mms-table tr,
+  .mms-table th,
+  .mms-table td {
+    display: block;
+    width: auto;
+  }
+
+  .mms-table thead {
+    /* the header row is hidden once the cells carry their own label */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .mms-table tbody tr {
+    display: block;
+    margin-block-end: var(--mms-space-3);
+    border: 1px solid var(--mms-border);
+    border-radius: var(--mms-radius);
+    background: var(--mms-surface);
+    overflow: hidden;
+  }
+
+  .mms-table tbody tr:last-child {
+    margin-block-end: 0;
+  }
+
+  .mms-table tbody td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--mms-space-3);
+    padding: 0.4rem 0.7rem;
+    border: 0;
+    border-block-end: 1px solid var(--mms-surface-sunken);
+    text-align: start;
+    white-space: normal;
+  }
+
+  .mms-table tbody td:last-child {
+    border-block-end: 0;
+  }
+
+  /* the column name, taken from the table header by mms-tables.js */
+  .mms-table tbody td::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    font-size: var(--mms-text-xs);
+    font-weight: 600;
+    color: var(--mms-text-muted);
+  }
+
+  /* A cell that carries no label (an action cell) spans the full width. */
+  .mms-table tbody td:not([data-label]) {
+    justify-content: flex-start;
+  }
+
+  /* numeric columns stay aligned to the right in LTR, left in RTL */
+  .mms-table tbody td.numeric,
+  .mms-table tbody td[data-label]::after {
+    text-align: end;
+  }
+
+  .mms-table tbody tr:hover td {
+    background: transparent;
+  }
+}
+
+/* --- the stacked layout is only used when the labels are known ------- */
+@media (max-width: 640px) {
+  .mms-table[data-mms-table="cards"] tbody td {
+    text-align: start;
+  }
+}
+
+/* --- wide tables on a tablet: two panes instead of a squeeze --------- */
+@media (min-width: 641px) and (max-width: 1023.98px) {
+  .mms-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* --- a compact variant for the dense report tables ------------------- */
+.mms-table--compact th,
+.mms-table--compact td {
+  padding: 0.35rem 0.5rem;
+  font-size: var(--mms-text-sm);
+}
+
+@media (max-width: 640px) {
+  .mms-table--compact tbody td {
+    padding: 0.3rem 0.6rem;
+    font-size: var(--mms-text-sm);
+  }
+}
