@@ -31,6 +31,8 @@
 | `4c5203a` | refactor(ui): one voice recorder for the whole app, and the shell in a file |
 | `7293fa5` | fix(time): show every timestamp in the plant's timezone, not UTC |
 | `e128648` | feat(health): report the plant's clock with the health check |
+| `79fcb9f` | feat(storage): a self-check for the media store |
+| `fcf0598` | fix(upload): the product image button on the part page did nothing |
 
 ## 2. Deployments
 
@@ -43,6 +45,8 @@
 | `zupI0CoJ3Q8S32LUq701S` | `624dbca` | succeeded | 2026-12-09 15:40:11 |
 | `TzKj1MTi3vPosz7nKLOUm` | `e128648` | succeeded | 2026-12-10 13:31:52 |
 | `KDscKFakXLqnibUplHi3h` | `7293fa5` | succeeded | 2026-12-10 13:19:34 |
+| `qdggvrcm5VJ6QcIdW_F3P` | `79fcb9f` | succeeded | 2026-12-10 16:35:58 |
+| `xRJkhdQAH-Opf70IcFSbu` | `fcf0598` | succeeded | 2026-12-10 16:46:17 |
 
 ## 3. Migrations
 
@@ -108,6 +112,35 @@ Live check after the correction:
           "site": "Dec 10, 2026 04:33 PM",
           "timezone": "Asia/Riyadh"}}
 ```
+
+## 6b. Storage restored (Workstream A)
+
+The app's S3 credentials had been revoked at the storage provider: every
+`PutObject` returned 401 and every upload returned 500, with nothing in
+the application to say so. A new bucket-scoped key (`1a606873…`, label
+"spare-part") was issued and put into the app environment
+(`set_env`, env version `65e1e98bba51`, restart). The bucket, its 354
+objects and the CDN configuration were not changed.
+
+Verified in production:
+
+* `manage.py check_storage` — the app's own storage backend wrote,
+  read back and deleted an object in the bucket: **OK**.
+* The object it wrote was served through the CDN: **200**.
+* The pre-existing attachments still serve: `green_smoke.png` 1945 B,
+  the 324 KB screenshot and a QR PNG all **200**.
+* The bucket is back to its original state: **354 objects,
+  23 296 313 bytes**; the self-test object was removed.
+* No `PutObject Unauthorized` in the runtime log any more.
+
+While verifying the upload path with a real browser, a second fault
+turned up: the spare part page wrapped its script in a closure while its
+buttons call their functions from an inline `onclick`, so the product
+photo upload, set-primary and delete buttons had never done anything.
+Fixed in `fcf0598`.
+
+**Next:** the secret was shared in a chat, so it should be rotated once
+the upload path is confirmed working, and later moved to a vault.
 
 ## 7. Open items
 
