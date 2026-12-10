@@ -23,6 +23,24 @@ from django.views.decorators.http import require_GET
 log = logging.getLogger(__name__)
 
 
+def _local_clock() -> dict:
+    """The current time, in UTC and in the site's timezone."""
+    from django.utils import timezone
+
+    from maintenance.templatetags.mms_extras import mms_datetime
+
+    now = timezone.now()
+    try:
+        rendered = mms_datetime(now)
+    except Exception:  # noqa: BLE001 — the health endpoint must not fail
+        rendered = ""
+    return {
+        "utc": now.strftime("%Y-%m-%d %H:%M:%S UTC"),
+        "site": rendered,
+        "timezone": str(timezone.get_current_timezone()),
+    }
+
+
 @csrf_exempt
 @require_GET
 def health(_request):
@@ -39,6 +57,11 @@ def health(_request):
     payload = {
         "status": "ok" if db_status == "ok" else "degraded",
         "db": db_status,
+        # The plant's clock. Operations reads this to confirm at a glance
+        # that the app is on the site's timezone and not on UTC — the
+        # display filters were once three hours behind because a custom
+        # filter bypassed Django's timezone conversion.
+        "time": _local_clock(),
     }
 
     http_status = 200 if db_status == "ok" else 503
