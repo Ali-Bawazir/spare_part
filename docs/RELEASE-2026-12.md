@@ -29,6 +29,8 @@
 | `d8e0143` | feat(ui): label the hand-written inputs, and mirror the layout properly |
 | `ef06f19` | feat(ui): a state is a hue, an icon and a word — never a hue alone |
 | `4c5203a` | refactor(ui): one voice recorder for the whole app, and the shell in a file |
+| `7293fa5` | fix(time): show every timestamp in the plant's timezone, not UTC |
+| `e128648` | feat(health): report the plant's clock with the health check |
 
 ## 2. Deployments
 
@@ -39,6 +41,8 @@
 | `QvPoOU6DJ8wQof60XiLwz` | `76a0ca8` | succeeded | 2026-12-09 16:19:28 |
 | `oJDPYAtYA_n42G3j0dZKu` | `c510aff` | succeeded | 2026-12-09 16:17:47 |
 | `zupI0CoJ3Q8S32LUq701S` | `624dbca` | succeeded | 2026-12-09 15:40:11 |
+| `TzKj1MTi3vPosz7nKLOUm` | `e128648` | succeeded | 2026-12-10 13:31:52 |
+| `KDscKFakXLqnibUplHi3h` | `7293fa5` | succeeded | 2026-12-10 13:19:34 |
 
 ## 3. Migrations
 
@@ -84,6 +88,26 @@ and the app overall p50 104 ms / p95 1 913 ms; the same page now runs
 | `maintenance.tests` | 18 tests, OK |
 | `inventory` | 67 tests, 11 errors — **pre-existing**, SQLite-specific |
 | `procurement` | 56 tests, 1 failure + 10 errors — **pre-existing**, SQLite-specific |
+
+## 6a. Post-release corrections (after the release commit)
+
+The archive branch and the production tag stay at `4c5203a` on purpose.
+Two corrections were made after it and are recorded here rather than by
+moving the tag:
+
+| Commit | Deployment | What |
+|---|---|---|
+| `7293fa5` | `KDscKFakXLqnibUplHi3h` | Every timestamp the user sees was printed in **UTC** — three hours behind the plant clock — because the display filters formatted the datetime directly instead of converting it to `Asia/Riyadh`. 121 template call sites and 14 Python paths were corrected, and the dashboard's "this month" window now follows the site's month. |
+| `e128648` | `TzKj1MTi3vPosz7nKLOUm` | The health endpoint reports the plant's clock (UTC + site time), so a probe can confirm the deployed code is on the right timezone. |
+
+Live check after the correction:
+
+```json
+{"status": "ok", "db": "ok",
+ "time": {"utc": "2026-12-10 13:33:35 UTC",
+          "site": "Dec 10, 2026 04:33 PM",
+          "timezone": "Asia/Riyadh"}}
+```
 
 ## 7. Open items
 
