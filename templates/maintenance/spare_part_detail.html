@@ -426,6 +426,15 @@ async function deletePartAttachment(attId, partId) {
 
 // Auto-load attachments on page load
 loadPartAttachments({{ part.pk }});
+
+// The three buttons below call these functions from an inline onclick
+// attribute, which can only reach globals. Everything in this file lives
+// inside the closure above, so without these the upload, set-primary and
+// delete buttons did nothing at all — the product image could never be
+// uploaded from the part page.
+window.uploadPartAttachment = uploadPartAttachment;
+window.setPartPrimary = setPartPrimary;
+window.deletePartAttachment = deletePartAttachment;
 })();
 
 </script>
