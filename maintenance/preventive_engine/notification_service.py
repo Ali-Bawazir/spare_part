@@ -32,6 +32,7 @@ from ..models import (
     WorkOrder,
 )
 from ..models import Notification
+from mms.utils.time import format_datetime
 
 User = get_user_model()
 
@@ -110,7 +111,7 @@ def morning_summary_to_tech(technician) -> int:
 
     first_text = ""
     if first_wo:
-        first_time = first_wo.pm_execution.scheduled_due_at.strftime("%H:%M")
+        first_time = format_datetime(first_wo.pm_execution.scheduled_due_at, "%H:%M")
         first_text = f" First task {first_time}."
 
     send(
@@ -157,7 +158,7 @@ def new_assignment(technician, pm_execution: PMExecution) -> None:
         technician,
         kind="pm_new_assignment",
         title="You have been assigned",
-        body=f"{sched.template.title}. Today {pm_execution.scheduled_due_at.strftime('%H:%M')}.",
+        body=f"{sched.template.title}. Today {format_datetime(pm_execution.scheduled_due_at, '%H:%M')}.",
         url=f"/preventive/my/{pm_execution.pk}/",
     )
 

@@ -32,6 +32,7 @@ from .models import (
     WorkOrderStateLog,
 )
 from .preventive_engine import maintenance_engine as engine
+from mms.utils.time import format_datetime
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -492,7 +493,7 @@ def mgr_today(request):
     from collections import OrderedDict
     by_slot = OrderedDict()
     for occ in occurrences:
-        slot = occ.scheduled_due_at.strftime("%H:%M")
+        slot = format_datetime(occ.scheduled_due_at, "%H:%M")
         by_slot.setdefault(slot, []).append(occ)
 
     technicians = User.objects.filter(
@@ -828,7 +829,7 @@ def mgr_plan_run_now(request, pk):
                 "spawning a new one."
             ) % {
                 "tmpl": schedule.template.title if schedule.template_id else "?",
-                "when": open_execution.scheduled_due_at.strftime("%Y-%m-%d %H:%M"),
+                "when": format_datetime(open_execution.scheduled_due_at, "%Y-%m-%d %H:%M"),
                 "pk": open_execution.pk,
             },
         )

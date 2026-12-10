@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from .models import AuditEntry, MaintenanceIssue, PMSchedule, WorkOrder, WorkOrderStateLog, Downtime, WorkOrderAssignmentHistory
+from mms.utils.time import format_datetime
 
 User = get_user_model()
 
@@ -992,7 +993,9 @@ def manager_reject_pm_execution(execution, *, manager: User, reason: str) -> Non
     execution.notes = (execution.notes or "").strip()
     if execution.notes:
         execution.notes += "\n\n"
-    execution.notes += _(f"[Rejected {now.strftime('%Y-%m-%d %H:%M')}] {reason.strip()[:500]}")
+    execution.notes += _(
+        f"[Rejected {format_datetime(now, '%Y-%m-%d %H:%M')}] {reason.strip()[:500]}"
+    )
     execution.save(update_fields=["status", "approved_by", "approved_at", "notes"])
 
     manager_close_work_order(execution.work_order, manager, approve=False, rejection_reason=reason)

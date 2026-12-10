@@ -441,7 +441,6 @@ def dashboard(request):
 
     # Supply Officer KPIs and queue.
     if role == User.Role.PROCUREMENT:
-        from datetime import datetime
         from maintenance.models import Site
         ctx["supply_pending_prs"] = PurchaseRequest.objects.filter(status=PurchaseRequest.Status.PENDING).count()
         ctx["supply_draft_eros"] = ExternalRepairOrder.objects.filter(status=ExternalRepairOrder.Status.DRAFT).count()
@@ -449,10 +448,19 @@ def dashboard(request):
         ctx["supply_open_vendor_orders"] = ExternalRepairOrder.objects.filter(
             status=ExternalRepairOrder.Status.SENT_TO_VENDOR
         ).count()
+        # The month has to be the site's month, not the server's: the
+        # container runs on UTC, so a naive datetime.now() would count the
+        # wrong month for three hours a day around the month boundary.
+        # A range on created_at also uses the index, while __month/__year
+        # cannot.
+        _month_start = timezone.localtime(timezone.now()).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0,
+        )
+        _next_month_start = (_month_start + timedelta(days=32)).replace(day=1)
         ctx["supply_monthly_cost"] = StockMovement.objects.filter(
             movement_type=StockMovement.MovementType.STOCK_IN,
-            created_at__month=datetime.now().month,
-            created_at__year=datetime.now().year,
+            created_at__gte=_month_start,
+            created_at__lt=_next_month_start,
         ).aggregate(total=Sum(F("unit_cost") * F("quantity")))["total"] or 0
         # Low-stock count using same logic as is_low_stock()
         from decimal import Decimal

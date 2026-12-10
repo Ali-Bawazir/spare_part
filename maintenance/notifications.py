@@ -29,6 +29,8 @@ from datetime import timedelta
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+
+from mms.utils.time import format_datetime as _local_str
 from django.db.models import Q
 
 from accounts.models import User
@@ -318,7 +320,7 @@ def notify_repair_sent_to_vendor(ero) -> None:
         f"The maintenance supply officer has sent this repair to "
         f"{ero.vendor_name or 'the vendor'}. "
         f"Sent at: "
-        f"{ero.sent_at.strftime('%Y-%m-%d %H:%M') if ero.sent_at else 'just now'}. "
+        f"{_local_str(ero.sent_at, '%Y-%m-%d %H:%M') if ero.sent_at else 'just now'}. "
         f"Estimated cost: {ero.estimated_cost or 'not set'}. "
         f"Status will move to RETURNED when the part comes back."
     )
@@ -421,7 +423,7 @@ def sync_pm_overdue_notifications() -> int:
         ).exists():
             continue
         title = _(f"PM overdue: {sched.template.code} — {sched.template.title}")
-        body = _(f"{tag} Machine {sched.machine.name} — due {sched.next_due_at.strftime('%Y-%m-%d %H:%M')}.")
+        body = _(f"{tag} Machine {sched.machine.name} — due {_local_str(sched.next_due_at, '%Y-%m-%d %H:%M')}.")
         _notify_users(
             _managers_supers(),
             kind=Notification.Kind.PM_OVERDUE,
@@ -451,7 +453,7 @@ def notify_pm_upcoming(schedule, *, days_before: int) -> int:
     if days_before not in kind_map:
         raise ValueError(_(f"days_before must be 7, 3, or 1 (got {days_before})"))
     kind = kind_map[days_before]
-    due_date_str = schedule.next_due_at.strftime("%Y-%m-%d")
+    due_date_str = _local_str(schedule.next_due_at, "%Y-%m-%d")
     tag = f"[pm_sched:{schedule.pk}|stage:UPCOMING_{days_before}D|due:{due_date_str}]"
     if Notification.objects.filter(kind=kind, body__contains=tag).exists():
         return 0
@@ -463,7 +465,7 @@ def notify_pm_upcoming(schedule, *, days_before: int) -> int:
     title = _(f"PM {label}: {schedule.template.title}")
     body = _(
         f"{tag} Machine {schedule.machine.name} — "
-        f"due {schedule.next_due_at.strftime('%Y-%m-%d %H:%M')}."
+        f"due {_local_str(schedule.next_due_at, '%Y-%m-%d %H:%M')}."
     )
     _notify_users(
         recipients,
@@ -477,7 +479,7 @@ def notify_pm_upcoming(schedule, *, days_before: int) -> int:
 
 def notify_pm_due_today(schedule) -> int:
     from django.urls import reverse
-    due_date_str = schedule.next_due_at.strftime("%Y-%m-%d")
+    due_date_str = _local_str(schedule.next_due_at, "%Y-%m-%d")
     tag = f"[pm_sched:{schedule.pk}|stage:DUE_TODAY|due:{due_date_str}]"
     if Notification.objects.filter(kind=Notification.Kind.PM_DUE_TODAY, body__contains=tag).exists():
         return 0
@@ -485,7 +487,7 @@ def notify_pm_due_today(schedule) -> int:
     title = _(f"PM due today: {schedule.template.title}")
     body = _(
         f"{tag} Machine {schedule.machine.name} — "
-        f"due {schedule.next_due_at.strftime('%Y-%m-%d %H:%M')}."
+        f"due {_local_str(schedule.next_due_at, '%Y-%m-%d %H:%M')}."
     )
     _notify_users(
         recipients,

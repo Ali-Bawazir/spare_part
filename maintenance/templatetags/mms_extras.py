@@ -1,4 +1,3 @@
-from datetime import datetime, date
 
 from django import template
 from django.utils.safestring import mark_safe
@@ -260,32 +259,37 @@ def i18n_json(*pairs):
 # `|date:"Y-m-d"` so the format stays consistent across the WO page,
 # part-movement surfaces, dashboards, and procurement views.
 
+# The three filters below convert to the site's timezone before
+# formatting. A datetime straight out of the database is UTC-aware, and
+# strftime() on it prints the UTC wall clock — three hours behind the
+# plant clock, which is what the issue page was showing ("12:56 PM" when
+# the wall clock said 3:56 PM). Django converts a datetime *variable* on
+# its own, but never inside a filter, so the conversion has to be
+# explicit here.
+
 @register.filter
 def mms_datetime(value):
     """Render `value` as 'M d, Y h:i A' (12-hour with AM/PM), e.g.
-    'Jul 21, 2026 07:45 PM'. Returns '—' for None / empty."""
-    if value in (None, ""):
-        return "—"
-    if isinstance(value, (datetime, date)):
-        return value.strftime("%b %d, %Y %I:%M %p")
-    return value
+    'Jul 21, 2026 07:45 PM' in the site's timezone.
+    Returns '—' for None / empty."""
+    from mms.utils.time import format_datetime
+
+    return format_datetime(value)
 
 
 @register.filter
 def mms_time(value):
-    """Render `value` as 'h:i A' (12-hour with AM/PM), e.g. '07:45 PM'."""
-    if value in (None, ""):
-        return "—"
-    if isinstance(value, (datetime, date)):
-        return value.strftime("%I:%M %p")
-    return value
+    """Render `value` as 'h:i A' (12-hour with AM/PM), e.g. '07:45 PM',
+    in the site's timezone."""
+    from mms.utils.time import format_time
+
+    return format_time(value)
 
 
 @register.filter
 def mms_date(value):
-    """Render `value` as 'M d, Y' (e.g. 'Jul 21, 2026')."""
-    if value in (None, ""):
-        return "—"
-    if isinstance(value, (datetime, date)):
-        return value.strftime("%b %d, %Y")
-    return value
+    """Render `value` as 'M d, Y' (e.g. 'Jul 21, 2026') in the site's
+    timezone."""
+    from mms.utils.time import format_date
+
+    return format_date(value)

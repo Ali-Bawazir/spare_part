@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from maintenance.services import log_audit
 
 from .models import PurchaseRequest
+from mms.utils.time import format_date
 
 
 @transaction.atomic
@@ -146,7 +147,7 @@ class PurchaseOrderService:
             reorder_source=source_po,
             notes=(
                 f"Reordered from PO-{source_po.po_number} on "
-                f"{timezone.now().strftime('%Y-%m-%d')}."
+                f"{format_date(timezone.now(), '%Y-%m-%d')}."
             ),
         )
         # Trigger the auto-generated `po_number` save logic from the model.

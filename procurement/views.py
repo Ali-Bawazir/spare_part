@@ -25,6 +25,7 @@ from maintenance.services_notifications import notify_po_received_summary
 
 from .forms import PurchaseOfficerForm, PurchaseRequestForm, PurchaseOrderForm, SupplierQuickForm
 from .models import PurchaseRequest, PurchaseOrder, PurchaseOrderItem, Supplier
+from mms.utils.time import format_date
 
 logger = logging.getLogger(__name__)
 
@@ -1150,7 +1151,7 @@ def purchase_order_pdf(request, pk):
     elements += _section("Order Details")
     elements.append(_field_table([
         ("PO Number", po.po_number),
-        ("Date", po.created_at.strftime("%Y-%m-%d")),
+        ("Date", format_date(po.created_at, "%Y-%m-%d")),
         ("Supplier", po.supplier.name if po.supplier else "—"),
         ("Expected Delivery", po.expected_delivery.strftime("%Y-%m-%d") if po.expected_delivery else "—"),
         ("Invoice Ref", po.invoice_ref or "—"),
