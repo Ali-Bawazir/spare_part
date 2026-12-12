@@ -2293,6 +2293,18 @@ def work_order_request_part(request, pk):
         messages.error(request, str(e))
         return redirect("work_order_detail", pk=wo.pk)
 
+    if result.get("already_pending"):
+        # The same part is already requested on this work order. Say so
+        # instead of reporting a submission that never happened.
+        messages.info(
+            request,
+            _("A request for %(part)s (%(qty)s) is already open on this work order — nothing was added.") % {
+                "part": form.cleaned_data["part"].name,
+                "qty": line.quantity,
+            },
+        )
+        return redirect("work_order_detail", pk=wo.pk)
+
     if line.status == PartIssueLine.Status.PENDING:
         messages.success(
             request,

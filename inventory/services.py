@@ -141,8 +141,19 @@ def stock_in(
 
 
 def _deduct_and_record_issue(
-    *, wo, part, quantity, unit_cost, invoice_ref, supplier_name, issued_by, ref, site=None
+    *, wo, part, quantity, unit_cost, invoice_ref, supplier_name, issued_by, ref,
+    site=None, line=None
 ):
+    """Deduct the stock, write the movement and return the part issue line.
+
+    Normally the line is created here. A caller that has already created
+    the line — the emergency auto-approve path, which opens the line as
+    PENDING before it knows whether the stock is there — passes it in as
+    ``line`` so the row is reused. Creating it a second time used to
+    violate the ``unique_active_pil_per_wo_part`` constraint, which
+    aborted the whole emergency request with a 500 and left no line, no
+    stock movement and no cost behind.
+    """
     site = site or _get_default_site()
     inv = Inventory.objects.select_for_update().get(part=part, site=site)
     quantity_before = inv.quantity_available
@@ -160,14 +171,34 @@ def _deduct_and_record_issue(
             part.last_purchase_cost or part.avg_cost or Decimal("0")
         )
 
-    pil = PartIssueLine.objects.create(
-        work_order=wo, part=part, quantity=quantity,
-        requested_qty=quantity, approved_qty=quantity, issued_qty=quantity,
-        shortage_qty=0,
-        status=PartIssueLine.Status.APPROVED,
-        unit_cost=effective_unit_cost, invoice_ref=invoice_ref,
-        supplier_name=supplier_name, issued_by=issued_by,
-    )
+    if line is None:
+        pil = PartIssueLine.objects.create(
+            work_order=wo, part=part, quantity=quantity,
+            requested_qty=quantity, approved_qty=quantity, issued_qty=quantity,
+            shortage_qty=0,
+            status=PartIssueLine.Status.APPROVED,
+            unit_cost=effective_unit_cost, invoice_ref=invoice_ref,
+            supplier_name=supplier_name, issued_by=issued_by,
+        )
+    else:
+        # Reuse the line the caller opened, and bring it in line with what
+        # would have been created here.
+        pil = line
+        pil.quantity = quantity
+        pil.requested_qty = quantity
+        pil.approved_qty = quantity
+        pil.issued_qty = quantity
+        pil.shortage_qty = Decimal("0")
+        pil.status = PartIssueLine.Status.APPROVED
+        pil.unit_cost = effective_unit_cost
+        pil.invoice_ref = invoice_ref
+        pil.supplier_name = supplier_name
+        pil.issued_by = issued_by
+        pil.save(update_fields=[
+            "quantity", "requested_qty", "approved_qty", "issued_qty",
+            "shortage_qty", "status", "unit_cost", "invoice_ref",
+            "supplier_name", "issued_by", "updated_at",
+        ])
     StockMovement.objects.create(
         part=part, site=site,
         movement_type=StockMovement.MovementType.ISSUE_TO_WO,
@@ -804,6 +835,9 @@ def request_part_on_wo(
             ])
 
             # Deduct stock + create StockMovement in the same atomic block.
+            # The line is reused — it was opened as PENDING above, and
+            # creating a second one for the same (work order, part) breaks
+            # the unique_active_pil_per_wo_part constraint.
             ref = {"work_order_id": str(wo.number), "emergency": True}
             _deduct_and_record_issue(
                 wo=wo, part=part, quantity=quantity,
@@ -813,6 +847,7 @@ def request_part_on_wo(
                 issued_by=technician,
                 ref=ref,
                 site=site,
+                line=line,
             )
 
             # Phase 2 STRICT: post the material cost. Failure rolls back
@@ -863,6 +898,10 @@ def request_part_on_wo(
                 "available_qty_snapshot": on_hand,
                 "reserved_qty_snapshot": reserved,
                 "usable_qty_snapshot": usable,
+                # The view reads this key for every result. The emergency
+                # branch was missing it, so every emergency request ended
+                # in a 500 here even after the duplicate line was fixed.
+                "suggested_action": "emergency_auto_issued",
                 "shortage_report": None,
             }
         # else: emergency + shortage → falls through to normal
