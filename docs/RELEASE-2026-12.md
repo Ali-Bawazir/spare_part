@@ -33,6 +33,7 @@
 | `e128648` | feat(health): report the plant's clock with the health check |
 | `79fcb9f` | feat(storage): a self-check for the media store |
 | `fcf0598` | fix(upload): the product image button on the part page did nothing |
+| `519d37e` | fix(parts): an emergency part request must not fail with a 500 |
 
 ## 2. Deployments
 
@@ -47,6 +48,7 @@
 | `KDscKFakXLqnibUplHi3h` | `7293fa5` | succeeded | 2026-12-10 13:19:34 |
 | `qdggvrcm5VJ6QcIdW_F3P` | `79fcb9f` | succeeded | 2026-12-10 16:35:58 |
 | `xRJkhdQAH-Opf70IcFSbu` | `fcf0598` | succeeded | 2026-12-10 16:46:17 |
+| `AZOEuccJqITSBiUkJxy-J` | `519d37e` | succeeded | 2026-12-12 19:43:41 |
 
 ## 3. Migrations
 
@@ -141,6 +143,28 @@ Fixed in `fcf0598`.
 
 **Next:** the secret was shared in a chat, so it should be rotated once
 the upload path is confirmed working, and later moved to a vault.
+
+### 6c. Emergency part request (500 on the work order page)
+
+`POST /work-orders/5/request-part/` answered 500. Two defects were
+stacked on the emergency path:
+
+1. the request opened the line as PENDING and the emergency branch then
+   asked the issue helper to issue it — and the helper created the line a
+   second time, which broke the `unique_active_pil_per_wo_part`
+   constraint and rolled the whole request back (no line, no stock
+   movement, no cost);
+2. the emergency result was missing a key the view reads, so even with
+   the duplicate fixed the request still ended in a 500.
+
+In production **both** emergency work orders had zero part lines — the
+fingerprint of a path that had never once completed. The fix reuses the
+line, adds the missing key, and reports an already-open request
+honestly instead of claiming a submission that never happened.
+
+Nothing needs repairing: WO 5 has no lines and the stock for the part
+was never touched (the rollback protected it). The technician simply
+retries the request.
 
 ## 7. Open items
 
