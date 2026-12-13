@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load static %}
 {% load mms_extras %}
 {% i18n_json "upload_error_prefix" "Upload error: " "error_prefix" "Error: " %}
 {% block title %}{{ part.name }} ({% if part.sku %}{{ part.sku }}{% endif %}) — Stock{% endblock %}
@@ -268,175 +269,29 @@
         </select>
         <input type="text" id="attachment-note-spare_part-{{ part.pk }}" placeholder={% trans "Note (optional)" %} class="form-control" style="width:200px">
         <button type="button" class="mms-btn mms-btn--primary"
-                onclick="uploadPartAttachment({{ part.pk }})">{% trans "Upload" %}</button>
+                data-action="upload">{% trans "Upload" %}</button>
       </div>
     </div>
   </div>
 </div>
 
+<script src="{% static 'js/mms-attachments.js' %}" defer></script>
 <script>
-(function() {
-const i18nEl = document.getElementById('i18n-json');
-const T = i18nEl ? JSON.parse(i18nEl.textContent) : {};
-function getCookie(name) {
-    let value = null;
-    document.cookie.split(';').forEach(cookie => {
-        const c = cookie.trim();
-        if (c.startsWith(name + '=')) {
-            value = decodeURIComponent(c.substring(name.length + 1));
-        }
-    });
-    return value;
-}
-
-async function loadPartAttachments(partId) {
-    const containerId = 'attachment-list-spare_part-' + partId;
-    const container = document.getElementById(containerId);
-    if (!container) return;
-    try {
-        const response = await fetch('/attachments/spare_part/' + partId + '/', {
-            credentials: 'same-origin',
-        });
-        const data = await response.json();
-        if (data.attachments && data.attachments.length > 0) {
-            container.innerHTML = data.attachments.map(att => `
-                <div class="attachment-item" data-att-id="${att.id}"
-                     style="display:flex;gap:0.75rem;align-items:flex-start;padding:0.5rem;border:1px solid #e5e7eb;border-radius:6px;margin-bottom:0.5rem;${att.is_primary ? 'background:#fef9c3;' : ''}">
-                    ${att.mime_type && att.mime_type.startsWith('image/')
-                        ? `<a href="${att.url}" target="_blank" rel="noopener" title="{% trans 'Click to view full size in new tab' %}" style="flex-shrink:0;display:inline-block;">
-                               <img src="${att.thumbnail_url || att.url}" alt="${att.filename}"
-                                    style="width:80px;height:80px;object-fit:cover;border-radius:4px;cursor:zoom-in;display:block;">
-                             </a>`
-                        : `<div style="width:80px;height:80px;display:flex;align-items:center;justify-content:center;background:#f3f4f6;border-radius:4px;flex-shrink:0;font-size:0.8em;color:#666">{% trans "${att.filename.split('.').pop().toUpperCase()}" %}</div>`
-                    }
-                    <div style="flex:1;min-width:0">
-                        <div style="font-weight:600;word-break:break-all">{% trans "${att.filename}" %}</div>
-                        <div style="font-size:0.8em;color:#6b7280">
-                            ${att.category || 'PRODUCT'} ·
-                            ${(att.size / 1024).toFixed(1)} KB ·
-                            ${att.uploaded_by} ·
-                            ${new Date(att.uploaded_at).toLocaleString()}
-                        </div>
-                        ${att.note ? `<div style="font-size:0.85em;color:#6b7280;margin-top:0.25rem">{% trans "${att.note}" %}</div>` : ''}
-                        <div style="margin-top:0.4rem;display:flex;gap:0.4rem;flex-wrap:wrap">
-                            ${att.is_primary
-                                ? `<span class="mms-badge mms-badge--success">{% trans "★ Primary" %}</span>`
-                                : `<button type="button" class="mms-btn mms-btn--ghost" style="font-size:0.8em;padding:0.2rem 0.5rem"
-                                         onclick="setPartPrimary(${att.id}, ${partId})">{% trans "Set as Primary" %}</button>`
-                            }
-                            <button type="button" class="mms-btn mms-btn--ghost" style="font-size:0.8em;padding:0.2rem 0.5rem;color:#dc2626"
-                                    onclick="deletePartAttachment(${att.id}, ${partId})">{% trans "Delete" %}</button>
-                        </div>
-                    </div>
-                </div>
-            `).join('');
-        } else {
-            container.innerHTML = '<p class="text-muted mb-0" style="color:#6b7280">{% trans "No attachments yet. Upload an image to set as the primary part photo." %}</p>';
-        }
-    } catch (e) {
-        console.error('Failed to load attachments:', e);
-        container.innerHTML = '<p class="text-muted" style="color:#dc2626">{% trans "Failed to load attachments." %}</p>';
-    }
-}
-
-async function uploadPartAttachment(partId) {
-    const fileInput = document.getElementById('attachment-file-input-spare_part-' + partId);
-    const isPrimaryInput = document.getElementById('attachment-is-primary-spare_part-' + partId);
-    const categorySelect = document.getElementById('attachment-category-spare_part-' + partId);
-    const noteInput = document.getElementById('attachment-note-spare_part-' + partId);
-
-    if (!fileInput.files.length) {
-        alert('{% trans 'Please select a file first.' %}');
-        return;
-    }
-
-    const formData = new FormData();
-    formData.append('entity_type', 'spare_part');
-    formData.append('entity_id', partId);
-    formData.append('file', fileInput.files[0]);
-    formData.append('is_primary', isPrimaryInput.checked ? 'true' : 'false');
-    formData.append('category', categorySelect.value);
-    if (noteInput.value) formData.append('note', noteInput.value);
-
-    const csrf = getCookie('csrftoken');
-
-    try {
-        const response = await fetch('/attachments/upload/', {
-            method: 'POST',
-            body: formData,
-            headers: { 'X-CSRFToken': csrf },
-            credentials: 'same-origin',
-        });
-        if (!response.ok) {
-            const text = await response.text();
-            let msg = `Request failed (${response.status})`;
-            try { const err = JSON.parse(text); msg = err.error || msg; } catch (_) {}
-            alert(msg);
-            return;
-        }
-        fileInput.value = '';
-        noteInput.value = '';
-        await loadPartAttachments(partId);
-    } catch (e) {
-        alert((T.upload_error_prefix || 'Upload error: ') + e.message);
-    }
-}
-
-async function setPartPrimary(attId, partId) {
-    const csrf = getCookie('csrftoken');
-    try {
-        const response = await fetch('/attachments/' + attId + '/set-primary/', {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf, 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-        });
-        if (!response.ok) {
-            const text = await response.text();
-            let msg = `Request failed (${response.status})`;
-            try { const err = JSON.parse(text); msg = err.error || msg; } catch (_) {}
-            alert(msg);
-            return;
-        }
-        await loadPartAttachments(partId);
-    } catch (e) {
-        alert((T.error_prefix || 'Error: ') + e.message);
-    }
-}
-
-async function deletePartAttachment(attId, partId) {
-    if (!confirm('{% trans 'Delete this attachment?' %}')) return;
-    const csrf = getCookie('csrftoken');
-    try {
-        const response = await fetch('/attachments/' + attId + '/delete/', {
-            method: 'POST',
-            headers: { 'X-CSRFToken': csrf },
-            credentials: 'same-origin',
-        });
-        if (!response.ok) {
-            const text = await response.text();
-            let msg = `Request failed (${response.status})`;
-            try { const err = JSON.parse(text); msg = err.error || msg; } catch (_) {}
-            alert(msg);
-            return;
-        }
-    } catch (e) {
-        alert((T.error_prefix || 'Error: ') + e.message);
-    }
-}
-
-// Auto-load attachments on page load
-loadPartAttachments({{ part.pk }});
-
-// The three buttons below call these functions from an inline onclick
-// attribute, which can only reach globals. Everything in this file lives
-// inside the closure above, so without these the upload, set-primary and
-// delete buttons did nothing at all — the product image could never be
-// uploaded from the part page.
-window.uploadPartAttachment = uploadPartAttachment;
-window.setPartPrimary = setPartPrimary;
-window.deletePartAttachment = deletePartAttachment;
-})();
-
+document.addEventListener('DOMContentLoaded', function () {
+  var i18nEl = document.getElementById('i18n-json');
+  window.MmsAttachments.mount({
+    root: '#attachment-list-spare_part-{{ part.pk }}',
+    entityType: 'spare_part',
+    entityId: {{ part.pk }},
+    fileInput: '#attachment-file-input-spare_part-{{ part.pk }}',
+    primaryInput: '#attachment-is-primary-spare_part-{{ part.pk }}',
+    categoryInput: '#attachment-category-spare_part-{{ part.pk }}',
+    noteInput: '#attachment-note-spare_part-{{ part.pk }}',
+    uploadButton: 'button[data-action="upload"]',
+    uploadOnChange: false,
+    i18n: i18nEl ? JSON.parse(i18nEl.textContent) : {}
+  });
+});
 </script>
 
 {% if part.description %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load static %}
 {% load mms_extras %}
 {% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
 {% load mms_extras %}
@@ -163,8 +164,7 @@
             <input type="file" 
                    id="attachment-file-input-purchase_order-{{ po.pk }}"
                    accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
-                   class="d-none" multiple
-                   onchange="handleAttachmentSelect(this)">
+                   class="d-none" multiple>
             <button type="button" class="mms-btn mms-btn--ghost"
                     onclick="document.getElementById('attachment-file-input-purchase_order-{{ po.pk }}').click()">
                 + Add Photo / File
@@ -177,85 +177,19 @@
 .attachment-item img { max-width: 200px; max-height: 150px; object-fit: cover; }
 </style>
 
+<script src="{% static 'js/mms-attachments.js' %}" defer></script>
 <script>
-const i18nEl = document.getElementById('i18n-json');
-const T = i18nEl ? JSON.parse(i18nEl.textContent) : {};
-async function loadAttachments(entityType, entityId, containerId) {
-    try {
-        const response = await fetch(`/attachments/${entityType}/${entityId}/`);
-        const data = await response.json();
-        const container = document.getElementById(containerId);
-        if (!container) return;
-        if (data.attachments && data.attachments.length > 0) {
-            container.innerHTML = data.attachments.map(att => `
-                <div class="attachment-item mb-2 p-2 border rounded">
-                    ${att.mime_type && att.mime_type.startsWith('image/') 
-                        ? `<img src="${att.thumbnail_url || att.url}" alt="${att.filename}" style="max-width:200px; max-height:150px; object-fit:cover;" class="mb-2">` 
-                        : `<div class="mb-2"><i class="bi bi-file-earmark"></i>{% trans "${att.filename}" %}</div>`
-                    }
-                    <div class="small text-muted">{% trans "${att.filename} (${formatFileSize(att.size)}) — ${att.uploaded_by}" %}</div>
-                    {% if perms.maintenance.delete_attachment %}
-                    <button type="button" class="btn btn-sm btn-outline-danger mt-1" onclick="deleteAttachment(${att.id}, '${containerId}', '${entityType}', ${entityId})">{% trans "Delete" %}</button>
-                    {% endif %}
-                </div>
-            `).join('');
-        } else {
-            container.innerHTML = '<p class="text-muted mb-0">{% trans "No attachments yet." %}</p>';
-        }
-    } catch (e) { console.error('Failed to load attachments:', e); }
-}
-
-async function handleAttachmentSelect(input) {
-    const files = input.files;
-    if (!files.length) return;
-    const entityType = 'purchase_order';
-    const entityId = {{ po.pk }};
-    for (const file of files) {
-        await uploadAttachment(file, entityType, entityId);
-    }
-    loadAttachments(entityType, entityId, `attachment-list-${entityType}-${entityId}`);
-    input.value = '';
-}
-
-async function uploadAttachment(file, entityType, entityId) {
-    const formData = new FormData();
-    formData.append('entity_type', entityType);
-    formData.append('entity_id', entityId);
-    formData.append('file', file);
-    const response = await fetch('/attachments/upload/', {
-        method: 'POST',
-        body: formData,
-        headers: { 'X-CSRFToken': getCSRFToken() }
-    });
-    if (!response.ok) {
-        const err = await response.json();
-        alert((T.upload_failed_prefix || 'Upload failed: ') + (err.error || (T.unknown_error || 'Unknown error')));
-    }
-    return response.json();
-}
-
-async function deleteAttachment(attId, containerId, entityType, entityId) {
-    if (!confirm('{% trans 'Delete this attachment?' %}')) return;
-    await fetch(`/attachments/${attId}/delete/`, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCSRFToken() }
-    });
-    loadAttachments(entityType, entityId, containerId);
-}
-
-function formatFileSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-}
-
-function getCSRFToken() {
-    return document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
-           document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    loadAttachments('purchase_order', {{ po.pk }}, 'attachment-list-purchase_order-{{ po.pk }}');
+document.addEventListener('DOMContentLoaded', function () {
+  var i18nEl = document.getElementById('i18n-json');
+  window.MmsAttachments.mount({
+    root: '#attachment-list-purchase_order-{{ po.pk }}',
+    entityType: 'purchase_order',
+    entityId: {{ po.pk }},
+    fileInput: '#attachment-file-input-purchase_order-{{ po.pk }}',
+    withSetPrimary: false,
+    canDelete: {% if perms.maintenance.delete_attachment %}true{% else %}false{% endif %},
+    i18n: i18nEl ? JSON.parse(i18nEl.textContent) : {}
+  });
 });
 </script>
 {% endblock %}

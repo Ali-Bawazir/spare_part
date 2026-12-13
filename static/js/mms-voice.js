@@ -105,6 +105,9 @@
        click recorded twice. Every lookup is therefore scoped to the
        panel the recorder lives in. */
     var root = cfg.root ? document.querySelector(cfg.root) : document;
+    // The panel is not on every page (the work order page only shows it
+    // when the work order has a part request form) — no panel, no recorder.
+    if (!root) return null;
 
     function el(sel) {
       if (!sel) return null;

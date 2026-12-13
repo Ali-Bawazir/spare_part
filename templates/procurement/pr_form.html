@@ -84,17 +84,10 @@
     <div class="mms-card-body">
         <p class="text-muted mb-0">{% trans "Attachments can be added after saving the purchase request." %}</p>
         <div class="attachment-list" id="attachment-list-purchase_request-0"></div>
-        <div class="mt-2">
-            <input type="file" 
-                   id="attachment-file-input-purchase_request-0"
-                   accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
-                   class="d-none" multiple
-                   onchange="handleAttachmentSelect(this)">
-            <button type="button" class="mms-btn mms-btn--ghost"
-                    onclick="document.getElementById('attachment-file-input-purchase_request-0').click()">
-                + Add Photo / File
-            </button>
-        </div>
+        {# The request does not exist yet, so there is nothing to attach to.
+           The dead file input called a function that was never defined on
+           this page, so the button did nothing. Attachments are added on
+           the request page once it is saved. #}
     </div>
 </div>
 {% if not locked_asset %}

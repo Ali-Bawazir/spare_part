@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load mms_extras %}
 {% load i18n %}
+{% load static %}
 {% block title %}Adjust quantity — {{ part.name }}{% endblock %}
 {% block page_heading %}Adjust inventory — {{ part.name }}{% endblock %}
 {% block content %}
@@ -107,8 +108,7 @@
     <div class="mt-2">
       <input type="file" id="attachment-file-input-spare_part-{{ part.pk }}"
              accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
-             class="d-none" multiple
-             onchange="handleAttachmentSelect(this)">
+             class="d-none" multiple>
       <button type="button" class="btn btn-sm btn-outline-primary"
               onclick="document.getElementById('attachment-file-input-spare_part-{{ part.pk }}').click()">
         <i class="bi bi-paperclip"></i> Add Evidence Photo
@@ -117,112 +117,19 @@
   </div>
 </div>
 
+<script src="{% static 'js/mms-attachments.js' %}" defer></script>
 <script>
-async function loadAttachments(entityType, entityId, containerId) {
-    try {
-        const response = await fetch(`/attachments/${entityType}/${entityId}/`, {
-            credentials: 'same-origin'
-        });
-        const data = await response.json();
-        const container = document.getElementById(containerId);
-        if (!container) return;
-        if (data.attachments && data.attachments.length > 0) {
-            container.innerHTML = data.attachments.map(att => `
-                <div class="attachment-item mb-2 p-2 border rounded" data-att-id="${att.id}">
-                    ${att.mime_type && att.mime_type.startsWith('image/')
-                        ? `<img src="${att.thumbnail_url || att.url}" alt="${att.filename}"
-                             style="max-width:200px; max-height:150px; object-fit:cover;"
-                             class="mb-2">`
-                        : `<div class="file-icon mb-2"><i class="bi bi-file-earmark"></i>{% trans "${att.filename}" %}</div>`
-                    }
-                    <div class="small text-muted">{% trans "${att.filename} (${formatFileSize(att.size)})" %}</div>
-                    <div class="small text-muted">{% trans "${att.uploaded_by} - ${att.uploaded_at}" %}</div>
-                    ${att.note ? `<div class="small">{% trans "${att.note}" %}</div>` : ''}
-                    <button type="button" class="btn btn-sm btn-outline-danger mt-1"
-                            onclick="deleteAttachment(${att.id}, '${containerId}', '${entityType}', ${entityId})">
-                        Delete
-                    </button>
-                </div>
-            `).join('');
-        } else {
-            container.innerHTML = '<p class="text-muted mb-0">{% trans "No attachments yet." %}</p>';
-        }
-    } catch (e) {
-        console.error('Failed to load attachments:', e);
-    }
-}
-
-async function handleAttachmentSelect(input) {
-    const files = input.files;
-    if (!files.length) return;
-    const parts = input.id.replace('attachment-file-input-', '').split('-');
-    const entityType = parts.slice(0, -1).join('-');
-    const entityId = parts[parts.length - 1];
-    for (const file of files) {
-        await uploadAttachment(file, entityType, entityId);
-    }
-    loadAttachments(entityType, entityId, `attachment-list-${entityType}-${entityId}`);
-    input.value = '';
-}
-
-async function uploadAttachment(file, entityType, entityId) {
-    const formData = new FormData();
-    formData.append('entity_type', entityType);
-    formData.append('entity_id', entityId);
-    formData.append('file', file);
-    const response = await fetch('/attachments/upload/', {
-        method: 'POST',
-        body: formData,
-        credentials: 'same-origin',
-        headers: { 'X-CSRFToken': getCSRFToken() }
-    });
-    if (!response.ok) {
-        const text = await response.text();
-        let msg = `Upload failed (${response.status})`;
-        try { const err = JSON.parse(text); msg = err.error || msg; } catch (_) {}
-        alert(msg);
-    }
-    return response.json();
-}
-
-async function deleteAttachment(attId, containerId, entityType, entityId) {
-    if (!confirm('{% trans 'Delete this attachment?' %}')) return;
-    const response = await fetch(`/attachments/${attId}/delete/`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'X-CSRFToken': getCSRFToken() }
-    });
-    if (response.ok) {
-        loadAttachments(entityType, entityId, containerId);
-    }
-}
-
-function formatFileSize(bytes) {
-    if (bytes < 1024) return bytes + ' B';
-    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-}
-
-function getCSRFToken() {
-    let value = null;
-    document.cookie.split(';').forEach(cookie => {
-        const c = cookie.trim();
-        if (c.startsWith('csrftoken=')) {
-            value = decodeURIComponent(c.substring('csrftoken='.length));
-        }
-    });
-    return value || '';
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-  loadAttachments('spare_part', {{ part.pk }}, 'attachment-list-spare_part-{{ part.pk }}');
-  var reasonSel = document.getElementById('reason');
-  var otherRow = document.getElementById('reason_other_row');
-  if (reasonSel && otherRow) {
-    reasonSel.addEventListener('change', function() {
-      otherRow.style.display = reasonSel.value === 'other' ? '' : 'none';
-    });
-  }
+document.addEventListener('DOMContentLoaded', function () {
+  var i18nEl = document.getElementById('i18n-json');
+  window.MmsAttachments.mount({
+    root: '#attachment-list-spare_part-{{ part.pk }}',
+    entityType: 'spare_part',
+    entityId: {{ part.pk }},
+    fileInput: '#attachment-file-input-spare_part-{{ part.pk }}',
+    withSetPrimary: false,
+    canDelete: {% if perms.maintenance.delete_attachment %}true{% else %}false{% endif %},
+    i18n: i18nEl ? JSON.parse(i18nEl.textContent) : {}
+  });
 });
 </script>
 {% endblock %}

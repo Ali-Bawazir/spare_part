@@ -676,3 +676,99 @@ code, kbd, samp, pre, .mms-num, .mms-mono {
 .mms-state--warn { background: var(--mms-signal-warn-soft); color: var(--mms-signal-warn); }
 .mms-state--danger { background: var(--mms-signal-danger-soft); color: var(--mms-signal-danger); }
 .mms-state--ok { background: var(--mms-signal-ok-soft); color: var(--mms-signal-ok); }
+
+/* --------------------------------------------------------------------------
+   8. Attachments
+   --------------------------------------------------------------------------
+   The list is drawn by static/js/mms-attachments.js, so the styles live
+   here with the rest of the system instead of inline in the templates.
+   -------------------------------------------------------------------------- */
+.attachment-item {
+  display: flex;
+  gap: var(--mms-space-3);
+  align-items: flex-start;
+  padding: var(--mms-space-2);
+  border: 1px solid var(--mms-border);
+  border-radius: var(--mms-radius);
+  background: var(--mms-surface);
+  margin-block-end: var(--mms-space-2);
+}
+.attachment-item:has(.mms-attachment-primary) {
+  background: #fef9c3;
+  border-color: #fde68a;
+}
+
+.mms-attachment-thumb {
+  flex: 0 0 auto;
+  display: inline-block;
+}
+.mms-attachment-thumb img {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.mms-attachment-video {
+  width: 10rem;
+  max-height: 7.5rem;
+  border-radius: 4px;
+  background: #000;
+}
+
+.mms-attachment-file {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 4px;
+  background: var(--mms-surface-sunken);
+  color: var(--mms-text-muted);
+  font-size: var(--mms-text-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mms-attachment-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.mms-attachment-name {
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.mms-attachment-meta {
+  margin-block-start: 0.15rem;
+  font-size: var(--mms-text-xs);
+  color: var(--mms-text-muted);
+}
+
+.mms-attachment-primary {
+  margin-inline-end: 0.35rem;
+  color: #854d0e;
+}
+
+.mms-attachment-note {
+  margin-block-start: 0.25rem;
+  font-size: var(--mms-text-sm);
+  color: var(--mms-text-muted);
+}
+
+.mms-attachment-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-block-start: 0.4rem;
+}
+
+.mms-btn--danger-ghost {
+  color: var(--mms-signal-danger);
+}
+
+.mms-attachment-error {
+  color: var(--mms-signal-danger);
+}

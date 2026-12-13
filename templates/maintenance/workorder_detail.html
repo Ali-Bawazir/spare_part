@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load static %}
 {% load mms_extras %}
 {% i18n_json "last_received_prefix" "Last received: " "per_unit_suffix" " / unit (" "date_separator" ", " %}
 {% block title %}WO-{{ wo.number }}{% endblock %}
@@ -656,66 +657,26 @@ document.addEventListener('DOMContentLoaded', function() {
     partSelect.addEventListener('change', updateHint);
     updateHint();
   }
-
-  const listEl = document.getElementById('attachment-list');
-  if (!listEl) return;
-
-  const entity = listEl.dataset.entity;
-  const id = listEl.dataset.id;
-
-  // Load attachments
-  fetch(`/attachments/${entity}/${id}/`)
-    .then(r => r.json())
-    .then(data => {
-      if (!data.attachments.length) {
-        listEl.innerHTML = '<p class="mms-empty">{% trans "No attachments yet." %}</p>';
-        return;
-      }
-      listEl.innerHTML = data.attachments.map(a => {
-        const isAudio = a.mime_type && a.mime_type.startsWith('audio/');
-        const player = isAudio
-          ? `<audio controls style="width:100%;max-width:400px;margin-top:4px"><source src="${a.url}" type="${a.mime_type}"></audio>`
-          : '';
-        return `
-        <div class="mms-attachment-item" style="flex-direction:column;align-items:flex-start;gap:4px">
-          <div class="mms-attachment-info" style="width:100%">
-            <a href="${a.url}" target="_blank">{% trans "${a.filename}" %}</a>
-            <span class="mms-meta">{% trans "${(a.size/1024).toFixed(1)} KB" %}</span>
-            <span class="mms-meta">{% trans "${a.uploaded_by} · ${new Date(a.uploaded_at).toLocaleDateString()}" %}</span>
-          </div>
-          ${player}
-          ${listEl.dataset.permUpload === 'true' ? `<button class="btn btn-sm btn-danger" onclick="deleteAtt(${a.id})">×</button>` : ''}
-        </div>
-        `;
-      }).join('');
-    });
-
-  // Upload form
-  const form = document.getElementById('attachment-upload-form');
-  if (form) {
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      const fd = new FormData(form);
-      fetch(form.action, { method: 'POST', body: fd, headers: {'X-CSRFToken': fd.get('csrfmiddlewaretoken')} })
-        .then(r => r.json())
-        .then(data => {
-          if (data.id) {
-            listEl.querySelector('.mms-empty')?.remove();
-            location.reload();
-          }
-        });
-    });
-  }
 });
-
-function deleteAtt(id) {
-  if (!confirm('{% trans 'Delete this attachment?' %}')) return;
-  fetch(`/attachments/${id}/delete/`, { method: 'POST', headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''} })
-    .then(r => r.json())
-    .then(() => location.reload());
-}
 </script>
-
+<script src="{% static 'js/mms-attachments.js' %}" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var listEl = document.getElementById('attachment-list');
+  if (!listEl) return;
+  var i18nEl = document.getElementById('i18n-json');
+  window.MmsAttachments.mount({
+    root: '#attachment-list',
+    entityType: listEl.dataset.entity,
+    entityId: listEl.dataset.id,
+    uploadForm: '#attachment-upload-form',
+    editable: true,
+    withSetPrimary: false,
+    canDelete: listEl.dataset.permUpload === 'true',
+    i18n: i18nEl ? JSON.parse(i18nEl.textContent) : {}
+  });
+});
+</script>
 {% include "maintenance/_asset_tree.html" %}
 {% include "maintenance/_part_request_js.html" %}
 {% endblock %}
