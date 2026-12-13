@@ -34,6 +34,7 @@
 | `79fcb9f` | feat(storage): a self-check for the media store |
 | `fcf0598` | fix(upload): the product image button on the part page did nothing |
 | `519d37e` | fix(parts): an emergency part request must not fail with a 500 |
+| `2231b71` | refactor(upload): one attachment manager for the whole app |
 
 ## 2. Deployments
 
@@ -49,6 +50,7 @@
 | `qdggvrcm5VJ6QcIdW_F3P` | `79fcb9f` | succeeded | 2026-12-10 16:35:58 |
 | `xRJkhdQAH-Opf70IcFSbu` | `fcf0598` | succeeded | 2026-12-10 16:46:17 |
 | `AZOEuccJqITSBiUkJxy-J` | `519d37e` | succeeded | 2026-12-12 19:43:41 |
+| `2yDpj0-ovMRSfYh2hDAOh` | `2231b71` | succeeded | 2026-12-13 13:30:53 |
 
 ## 3. Migrations
 
@@ -165,6 +167,21 @@ honestly instead of claiming a submission that never happened.
 Nothing needs repairing: WO 5 has no lines and the stock for the part
 was never touched (the rollback protected it). The technician simply
 retries the request.
+
+## 6d. One attachment manager (E8b)
+
+The uploader existed in five implementations — the reusable partial, the
+spare part page, the purchase request / order / goods receipt pages, the
+part adjustment page and the work order / repair officer pages. They had
+drifted: the spare part copy hid its functions inside a closure (so its
+upload button did nothing), and the purchase request form called a
+function that was never defined on that page.
+
+All five now use `static/js/mms-attachments.js` with the profile they
+need (full / simple / form). Every endpoint, payload and permission is
+unchanged, and the pages that had no "set as primary" button still have
+none. Verified in a real browser across all five profiles — upload, set
+as primary, delete — with no page errors.
 
 ## 7. Open items
 
