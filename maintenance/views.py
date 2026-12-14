@@ -22,6 +22,10 @@ from decimal import Decimal
 
 log = logging.getLogger(__name__)
 
+# How many files may be attached to one record. Enforced on every upload
+# path (the issue form included).
+MAX_ATTACHMENTS_PER_ENTITY = 10
+
 STALE_THRESHOLDS = {
     "critical": td(hours=1),
     "high": td(hours=4),
@@ -391,7 +395,10 @@ def dashboard(request):
     for priority, threshold in STALE_THRESHOLDS.items():
         stale_qs = MaintenanceIssue.objects.filter(
             status=MaintenanceIssue.Status.NEW,
-            priority=priority.upper(),
+            # The stored priorities are lower case ("critical"); comparing
+            # them with .upper() meant the counters never matched an issue
+            # and the dashboard showed no stale work at all.
+            priority__iexact=priority,
             created_at__lt=now - threshold,
             is_archived=False,
         )
@@ -1104,56 +1111,89 @@ def issue_create(request):
             # to CRITICAL (form's clean() already did this; save it now).
             if issue.is_emergency and not issue.priority:
                 issue.priority = MaintenanceIssue.Priority.CRITICAL
-            issue.save()
-            log_audit(
-                actor=request.user, action="issue_created",
-                entity="MaintenanceIssue", object_id=issue.pk,
-                payload={"is_emergency": issue.is_emergency},
-            )
-            from .notifications import notify_new_issue
-
-            notify_new_issue(issue)
-            if issue.is_emergency:
-                try:
-                    from .notifications import notify_emergency_issue_reported
-                    notify_emergency_issue_reported(issue)
-                except ImportError:
-                    pass
-                messages.warning(
-                    request,
-                    _("Emergency issue reported. Manager has been paged."),
-                )
-            else:
-                messages.success(request, _("Issue reported."))
-
+            elif not (issue.priority or "").strip():
+                # An issue without a priority is invisible to the counters
+                # that look for stale work, so a plain report starts at
+                # MEDIUM. A manager can raise it when it is validated.
+                issue.priority = MaintenanceIssue.Priority.MEDIUM
+            # The issue and its photos are written together. The issue used
+            # to be committed first and the photos afterwards, so a storage
+            # failure left an issue behind and answered 500 — the operator
+            # retried and reported the same thing twice.
             files = request.FILES.getlist("issue_photos")
-            if files:
-                from .models import Attachment
-                from mms.utils.uploads import (
-                    UploadPreparationError,
-                    prepare_upload,
-                    validate_uploaded_file,
+            with transaction.atomic():
+                issue.save()
+                log_audit(
+                    actor=request.user, action="issue_created",
+                    entity="MaintenanceIssue", object_id=issue.pk,
+                    payload={"is_emergency": issue.is_emergency},
                 )
-                for f in files:
-                    content_type = getattr(f, 'content_type', '') or ''
-                    ok, msg = validate_uploaded_file(f, content_type=content_type)
-                    if not ok:
-                        messages.warning(request, msg)
-                        continue
+                from .notifications import notify_new_issue
+
+                notify_new_issue(issue)
+                if issue.is_emergency:
                     try:
-                        f, content_type = prepare_upload(f, content_type=content_type)
-                    except UploadPreparationError as exc:
-                        messages.warning(request, str(exc))
-                        continue
-                    att = Attachment.objects.create(
-                        entity_type='maintenance_issue',
-                        entity_id=issue.pk,
-                        file=f,
-                        filename=f.name,
-                        size_bytes=f.size or 0,
-                        mime_type=content_type,
-                        uploaded_by=request.user,
+                        from .notifications import notify_emergency_issue_reported
+                        notify_emergency_issue_reported(issue)
+                    except ImportError:
+                        pass
+                    messages.warning(
+                        request,
+                        _("Emergency issue reported. Manager has been paged."),
                     )
+                else:
+                    messages.success(request, _("Issue reported."))
+
+                if files:
+                    from .models import Attachment
+                    from mms.utils.uploads import (
+                        UploadPreparationError,
+                        prepare_upload,
+                        validate_uploaded_file,
+                    )
+                    stored = 0
+                    for f in files:
+                        # The same limit the other upload path enforces.
+                        if stored >= MAX_ATTACHMENTS_PER_ENTITY:
+                            messages.warning(
+                                request,
+                                _("Only %(limit)d files can be attached to an issue; the rest were skipped.") % {
+                                    "limit": MAX_ATTACHMENTS_PER_ENTITY,
+                                },
+                            )
+                            break
+                        content_type = getattr(f, 'content_type', '') or ''
+                        ok, msg = validate_uploaded_file(f, content_type=content_type)
+                        if not ok:
+                            messages.warning(request, msg)
+                            continue
+                        try:
+                            f, content_type = prepare_upload(f, content_type=content_type)
+                        except UploadPreparationError as exc:
+                            messages.warning(request, str(exc))
+                            continue
+                        try:
+                            att = Attachment.objects.create(
+                                entity_type='maintenance_issue',
+                                entity_id=issue.pk,
+                                file=f,
+                                filename=f.name,
+                                size_bytes=f.size or 0,
+                                mime_type=content_type,
+                                uploaded_by=request.user,
+                            )
+                        except Exception as exc:
+                            # A storage failure must not take the whole
+                            # report down with it.
+                            log.exception("attachment for issue %s failed", issue.pk)
+                            messages.warning(
+                                request,
+                                _("A file could not be saved (%(error)s); the issue was reported without it.") % {
+                                    "error": exc.__class__.__name__,
+                                },
+                            )
+                            continue
+                        stored += 1
 
             # v4.9 B2: link pending voice attachment to this issue
             pending_voice_id = request.POST.get("voice_attachment_id", "").strip()
@@ -5487,7 +5527,6 @@ def repair_manager_accept(request, pk):
     )
 
 
-MAX_ATTACHMENTS_PER_ENTITY = 10
 
 
 @login_required

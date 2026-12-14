@@ -1,10 +1,14 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% load mms_extras %}
-{% i18n_json "select_failure_mode" "— Select failure mode —" "submitting" "Submitting..." "submit" "Submit" %}
 {% block title %}Report issue{% endblock %}
 {% block page_heading %}{% trans "Report machine issue" %}{% endblock %}
 {% block content %}
+{# The translation bundle has to sit inside a block: in a template that
+   extends base.html everything outside a block is thrown away, so the
+   bundle never reached the page and the page read the voice recorder's
+   bundle instead (or none at all). #}
+{% i18n_json "select_failure_mode" "— Select failure mode —" "submitting" "Submitting..." "submit" "Submit" %}
 <div class="mms-actions" style="margin-bottom:1rem">
   <a class="mms-btn mms-btn--ghost mms-btn--sm" href="{% url 'qr_scan' %}?next={% url 'issue_create' %}&param=qr&label=machine+QR">{% trans "Scan machine QR" %}</a>
   {% if perm_machine_manage %}
@@ -182,6 +186,26 @@
                             previewContainer.appendChild(div);
                         };
                         reader.readAsDataURL(file);
+                    } else {
+                        // A file the browser cannot show (a PDF, a document)
+                        // used to be listed nowhere: the operator picked it,
+                        // saw no tile, and had no idea it was still on its
+                        // way. It now gets a tile with its name and a
+                        // remove button.
+                        const div = document.createElement('div');
+                        div.className = 'photo-preview-item';
+                        const label = document.createElement('span');
+                        label.className = 'file-preview-name';
+                        label.textContent = file.name;
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'remove-photo';
+                        button.dataset.index = String(index);
+                        button.title = '{% trans "Remove" %}';
+                        button.innerHTML = '&times;';
+                        div.appendChild(label);
+                        div.appendChild(button);
+                        previewContainer.appendChild(div);
                     }
                 });
             } else {

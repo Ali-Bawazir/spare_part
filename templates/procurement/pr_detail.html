@@ -2,11 +2,15 @@
 {% load i18n %}
 {% load static %}
 {% load mms_extras %}
-{% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
 {% load mms_extras %}
 {% block title %}PR #{{ pr.pk }}{% endblock %}
 {% block page_heading %}Purchase Request #{{ pr.pk }}{% endblock %}
 {% block content %}
+{# The translation bundle has to sit inside a block: in a template that
+   extends base.html everything outside a block is thrown away, so the
+   bundle never reached the page and the page read the voice recorder's
+   bundle instead (or none at all). #}
+{% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
 
 <style>
 .mms-detail-grid { display: grid; grid-template-columns: 280px 1fr; gap: 1rem; }

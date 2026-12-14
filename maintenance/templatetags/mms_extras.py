@@ -225,16 +225,22 @@ def qty_no_zeros(value):
 
 
 @register.simple_tag
-def i18n_json(*pairs):
+def i18n_json(*pairs, element_id="i18n-json"):
     """Render a JSON object containing translated strings for use by embedded JS.
 
     Usage:
         {% i18n_json "recording" "● recording" "uploading" "uploading…" ... %}
+        {% i18n_json element_id="i18n-json-voice" "recording" "● recording" ... %}
     Renders:
         <script type="application/json" id="i18n-json">{"recording": "● recording", ...}</script>
 
     The script tag is hidden (no rendering effect) and is read by JS as:
         const T = JSON.parse(document.getElementById('i18n-json').textContent);
+
+    A page that needs two bundles gives the second one its own id
+    (element_id) — two elements with the same id are invalid, and
+    getElementById then hands back whichever came first, so the second
+    bundle was never read.
     """
     import json
     if len(pairs) % 2 != 0:
@@ -243,7 +249,7 @@ def i18n_json(*pairs):
         )
     data = {pairs[i]: gettext(pairs[i + 1]) for i in range(0, len(pairs), 2)}
     return mark_safe(
-        f'<script type="application/json" id="i18n-json">'
+        f'<script type="application/json" id="{element_id}">'
         f'{json.dumps(data, ensure_ascii=False)}'
         f'</script>'
     )

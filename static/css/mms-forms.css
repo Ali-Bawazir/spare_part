@@ -115,3 +115,19 @@
     display: none;
   }
 }
+
+/* A file the browser cannot show (PDF, document) still gets a tile. */
+.photo-preview-item .file-preview-name {
+    display: flex;
+    align-items: center;
+    gap: var(--mms-space-2);
+    padding: var(--mms-space-2);
+    font-size: var(--mms-text-sm);
+    color: var(--mms-text-muted);
+    background: var(--mms-surface-sunken);
+    border: 1px solid var(--mms-border);
+    border-radius: var(--mms-radius);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
