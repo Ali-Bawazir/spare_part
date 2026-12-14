@@ -1021,6 +1021,17 @@ def failure_modes_by_category(request):
     return JsonResponse({"modes": modes})
 
 
+def _is_ajax(request) -> bool:
+    """True when the request comes from the page's fetch() call.
+
+    The issue form is submitted with fetch(); the server answers it with
+    JSON so the page can tell "saved" from "not saved". A plain form post
+    (no JavaScript) keeps the old behaviour: a redirect on success and
+    the form re-rendered with its errors.
+    """
+    return request.headers.get("X-Requested-With") == "XMLHttpRequest"
+
+
 @login_required
 @role_required(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER, User.Role.SUPER_ADMIN, User.Role.TECHNICIAN)
 def issue_create(request):
@@ -1105,14 +1116,27 @@ def issue_create(request):
                 except Attachment.DoesNotExist:
                     pass
 
-            if files:
-                return JsonResponse({"redirect_url": reverse("issue_list")})
+            # The issue form is submitted with fetch(), so the answer has to
+            # say plainly whether the issue was saved. It used to answer a
+            # redirect for the file case and an HTML page (200) for the
+            # invalid case, and the page redirected on every answer — an
+            # invalid issue looked exactly like a saved one.
+            if _is_ajax(request):
+                return JsonResponse({
+                    "ok": True,
+                    "redirect_url": reverse("issue_list"),
+                })
 
             return redirect("issue_list")
         # POST form is invalid — fall through to re-render with errors.
         # Populate resolved ids from POST data so the asset tree still works.
         resolved_machine_id = request.POST.get("machine") or None
         resolved_component_id = request.POST.get("component") or None
+        if _is_ajax(request):
+            return JsonResponse(
+                {"ok": False, "errors": form.errors},
+                status=400,
+            )
     else:
         # Pre-fill from URL params. If component is a level-5 Component, walk
         # the parent chain to find the level-3 Machine (since Issue.machine
