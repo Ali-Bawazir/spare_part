@@ -123,6 +123,9 @@
     {% if pr.status == 'pending' %}
     <a href="{% url 'purchase_order_create_from_pr' pr.pk %}" class="mms-btn mms-btn--primary">{% trans "Create PO from this PR" %}</a>
     {% endif %}
+    {% if perm_procurement_pdf %}
+    <a href="{% url 'purchase_request_pdf' pr.pk %}" class="mms-btn mms-btn--ghost" target="_blank">{% trans "📄 Download PDF" %}</a>
+    {% endif %}
     <a href="{% url 'purchase_list' %}" class="mms-btn mms-btn--ghost">{% trans "← Back to PR List" %}</a>
 </div>
 

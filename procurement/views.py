@@ -1168,6 +1168,133 @@ def _to_decimal(value) -> Decimal:
 
 @login_required
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def purchase_request_pdf(request, pk):
+    """The purchase request as a document.
+
+    What was asked for, who asked for it, and what it became. The
+    maintenance manager can download it as well as the procurement
+    officer.
+    """
+    pr = get_object_or_404(
+        PurchaseRequest.objects.select_related(
+            "part", "created_by", "handled_by", "work_order", "machine",
+            "component", "purchase_order", "purchase_order__supplier",
+        ),
+        pk=pk,
+    )
+
+    from maintenance.pdf_utils import (
+        _field_table,
+        _safe_paragraph,
+        _section,
+        build_document,
+        money,
+        signature_block,
+        site_currency,
+    )
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Spacer
+    from decimal import Decimal
+
+    styles = getSampleStyleSheet()
+    elements = []
+
+    default_site = (
+        Site.objects.filter(is_default=True, is_active=True).first()
+        or Site.objects.filter(is_active=True).first()
+    )
+    site_name = default_site.name if default_site else ""
+
+    reference = f"PR-{pr.pk}"
+    currency = site_currency()
+    notes = []
+
+    # --- the request --------------------------------------------------------
+    elements += _section("Request details")
+    requester = pr.created_by.get_full_name() or pr.created_by.username
+    rows = [
+        ("Request", reference),
+        ("Date", format_date(pr.created_at, "%Y-%m-%d")),
+        ("Requested by", requester),
+        ("Status", pr.get_status_display()),
+    ]
+    if pr.handled_by_id:
+        rows.append((
+            _("Handled by"),
+            pr.handled_by.get_full_name() or pr.handled_by.username,
+        ))
+    if pr.work_order_id:
+        rows.append(("Work order", "WO-%s" % pr.work_order.number))
+    if pr.machine_id:
+        rows.append(("Machine", pr.machine.name))
+    if pr.component_id:
+        rows.append(("Component", pr.component.name))
+    rows.append(("Notes", pr.notes or "—"))
+    elements.append(_field_table(rows))
+
+    # --- what was asked for -------------------------------------------------
+    elements += _section("Requested item")
+    total = None
+    if pr.unit_price is not None:
+        total = (pr.quantity or Decimal("0")) * pr.unit_price
+    item_rows = [
+        ("Part", f"{pr.part.sku} — {pr.part.name}" if pr.part_id else "—"),
+        ("Quantity", f"{pr.quantity} {pr.part.unit if pr.part_id else ''}".strip()),
+    ]
+    if pr.unit_price is not None:
+        item_rows.append(("Unit price", money(pr.unit_price, currency)))
+        item_rows.append(("Total", money(total, currency)))
+    else:
+        item_rows.append(("Unit price", _("not priced yet")))
+    elements.append(_field_table(item_rows))
+
+    # --- what it became -----------------------------------------------------
+    elements += _section("Order")
+    po = pr.purchase_order
+    if po is not None:
+        elements.append(_field_table([
+            ("Purchase order", po.po_number),
+            ("Supplier", po.supplier.name if po.supplier_id else "—"),
+            ("Status", po.get_status_display()),
+            ("Ordered value", money(po.total_ordered_value, po.currency or currency)),
+            ("Received value", money(po.total_received_value, po.currency or currency)),
+            ("Supplier invoice", (
+                money(po.supplier_invoice_total, po.currency or currency)
+                if po.supplier_invoice_number else _("not recorded")
+            )),
+        ]))
+    elif pr.status in (
+        PurchaseRequest.Status.CONVERTED_TO_PO,
+        PurchaseRequest.Status.PARTIALLY_FULFILLED,
+        PurchaseRequest.Status.FULFILLED,
+    ):
+        elements.append(_field_table([
+            ("Purchase order", _("status says converted, but the order link is missing")),
+        ]))
+    else:
+        elements.append(_field_table([("Purchase order", _("no order yet"))]))
+
+    # --- authorisation ------------------------------------------------------
+    elements += _section("Authorisation")
+    elements.append(Paragraph(f"Requested by: {requester}", styles["Normal"]))
+    elements.append(Spacer(1, 4 * mm))
+    elements.append(signature_block([_("Authorised by"), _("Date")]))
+
+    return build_document(
+        filename=f"{reference}.pdf",
+        doc_type=_("Purchase request"),
+        doc_number=reference,
+        title=_("PURCHASE REQUEST"),
+        elements=elements,
+        reference=reference,
+        site_name=site_name,
+        currency_note=" · ".join(notes),
+    )
+
+
+@login_required
+@role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_pdf(request, pk):
     """The purchase order as a document: what was ordered, what arrived,
     what the supplier invoiced, and what it booked against.

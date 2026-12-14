@@ -56,6 +56,9 @@
             <a class="mms-btn mms-btn--primary mms-btn--sm" href="{% url 'purchase_order_create_from_pr' r.pk %}">{% trans "Create PO" %}</a>
             {% endif %}
           {% endif %}
+          {% if perm_procurement_pdf %}
+            <a class="mms-btn mms-btn--ghost mms-btn--sm" href="{% url 'purchase_request_pdf' r.pk %}" target="_blank">{% trans "PDF" %}</a>
+          {% endif %}
         </td>
       </tr>
       {% empty %}<tr><td colspan="7" class="mms-empty">{% trans "No requests." %}</td></tr>{% endfor %}

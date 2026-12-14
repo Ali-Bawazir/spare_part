@@ -41,6 +41,7 @@ _ALL_KEYS = (
     "view_purchase_orders",
     "procurement_officer_update",
     "procurement_receive",
+    "procurement_pdf",
     "pm_schedule_manage",
     "tools_search",
     "tools_list",
@@ -139,6 +140,14 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
     )
     procurement_officer_update = role_in(User.Role.PROCUREMENT)
     procurement_receive = role_in(User.Role.MANAGER, User.Role.PROCUREMENT)
+    # Downloading the purchase request and the purchase order as a
+    # document. The maintenance manager needs it as much as the
+    # procurement officer.
+    procurement_pdf = role_in(
+        User.Role.MANAGER,
+        User.Role.PROCUREMENT,
+        User.Role.SUPER_ADMIN,
+    )
 
     # --- PM schedules (manager creates) ---
     pm_schedule_manage = role_in(User.Role.MANAGER)
@@ -214,6 +223,7 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
         "view_purchase_orders": view_purchase_orders,
         "procurement_officer_update": procurement_officer_update,
         "procurement_receive": procurement_receive,
+        "procurement_pdf": procurement_pdf,
         "pm_schedule_manage": pm_schedule_manage,
         "tools_search": tools_search,
         "tools_list": tools_list,
