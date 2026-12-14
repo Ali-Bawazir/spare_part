@@ -90,6 +90,26 @@ class IssueCreateContractTests(TestCase):
         self.assertContains(response, "issue-form")
         self.assertEqual(MaintenanceIssue.objects.count(), 0)
 
+    def test_the_emergency_flag_reaches_the_server(self):
+        """The operator ticks "Mark as emergency" — the server has to hear it.
+
+        The page used to build its payload from a hand-written list of
+        field names that did not include is_emergency, so the emergency was
+        dropped: no critical priority, no manager paged.
+        """
+        self.client.force_login(self.operator)
+        response = self._post({"is_emergency": "on"})
+        self.assertEqual(response.status_code, 200)
+        issue = MaintenanceIssue.objects.get()
+        self.assertTrue(issue.is_emergency)
+        self.assertEqual(issue.priority, MaintenanceIssue.Priority.CRITICAL)
+
+    def test_a_normal_issue_is_not_an_emergency(self):
+        self.client.force_login(self.operator)
+        self._post()
+        issue = MaintenanceIssue.objects.get()
+        self.assertFalse(issue.is_emergency)
+
     def test_the_form_still_asks_for_a_machine(self):
         """The machine is the field the whole flow depends on."""
         form = IssueReportForm()

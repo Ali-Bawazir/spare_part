@@ -345,25 +345,18 @@
             submitBtn.disabled = true;
             submitBtn.textContent = T.submitting || 'Submitting...';
 
-            // Build FormData manually to ensure files are properly included
-            const formData = new FormData();
-            
-            // Add CSRF token first
-            const csrfInput = form.querySelector('[name=csrfmiddlewaretoken]');
-            if (csrfInput) {
-                formData.append('csrfmiddlewaretoken', csrfInput.value);
-            }
-            
-            // Add all form fields
-            const fields = ['machine', 'component', 'issue_type', 'failure_mode', 'description', 'voice_attachment_id', 'operator_name'];
-            fields.forEach(function(fieldName) {
-                const field = form.querySelector('[name=' + fieldName + ']');
-                if (field) {
-                    formData.append(fieldName, field.value);
-                }
-            });
-            
-            // Add files from fileArray (our accumulated files)
+            // Build the payload from the form itself. The hand-written list
+            // of field names it used to carry was missing "is_emergency" —
+            // the operator ticked "Mark as emergency" and the server never
+            // heard of it, so the manager was never paged. Taking the
+            // fields from the form also means a field added tomorrow is
+            // sent without touching this code.
+            const formData = new FormData(form);
+
+            // The file input is cleared once a file is picked (the files
+            // live in fileArray), so drop its empty entry and add the
+            // files that were actually chosen.
+            formData.delete('issue_photos');
             fileArray.forEach(function(file) {
                 formData.append('issue_photos', file);
             });
