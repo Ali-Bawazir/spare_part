@@ -259,6 +259,137 @@ Verified in a browser: the mode list follows the category and keeps the
 choice, the file tile appears for a PDF, and the page carries both
 translation bundles.
 
+## 6g. The request and the order are one sequence
+
+`/procurement/` (the requests) and `/procurement/purchase-orders/` (the
+orders) were two islands: an order could not show the request it came
+from, and a request that said it had been converted showed no order.
+Nobody could walk a purchase from one page to the next.
+
+The flow a purchase passes through is now in one place
+(`procurement/flow.py`) and is shown on both sides:
+
+    request -> approval -> order -> receiving -> invoice -> cost
+
+Every step reports what the records actually say:
+
+* **approval** never means "the manager created it" — the app has no
+  approval action, so the step reports the handling state ("waiting
+  for the procurement officer", "handled by ...") or says that nothing
+  is recorded;
+* a request whose status says it was converted but which carries no
+  order link is reported as a broken link, not smoothed over;
+* **receiving**, **invoice** and **cost** are read from the receipt,
+  the supplier invoice and the work order the request belongs to.
+
+**Payment is not a step**: the app keeps no payment records and none
+were invented.
+
+On the pages: both lists carry a switcher (requests | orders | by
+supplier) and the same counters, the request list a **stage** column,
+the order list a **request** column, the request page the flow, and the
+order page the flow plus a card with the requests it came from.
+
+Two capabilities the templates asked for but that did not exist:
+`perm_create_purchase_order` — so the "Create PO" button on a request
+and the "New PO" button had never appeared for anyone — and
+`perm_procurement_pdf` (below).
+
+Commit `565d2f0`. Tests: `procurement/test_procurement_flow.py`, 17.
+
+## 6h. The purchase order as a document
+
+The purchase order PDF was hard to read and hard to trust:
+
+* the section titles were **black on the navy bar** — a Paragraph
+  carries its own colour, so the table style could not make them
+  white. "Order details", "Items", "Authorisation" were unreadable;
+* the table text sat on the grid lines, the bar had padding on one
+  side only, there was no footer, no page number and no white paper
+  (a PDF without a background is transparent and some viewers print it
+  grey);
+* the totals printed as `140.0000` with no currency;
+* there was no name, no mark, and nothing that said which plant the
+  document belonged to;
+* the Arabic of a supplier name came out as boxes whenever
+  `STATIC_ROOT` was empty — every development machine — because the
+  font was only looked for after a `collectstatic`.
+
+There is now one builder for the documents
+(`maintenance/pdf_utils.py`): a header with the company name, the type
+of document, its number and the plant under a rule; a footer with the
+reference, the plant, the currency note and "page 1 of 3"; white
+paper, even margins, padded cells, a shaded label column; and money at
+two decimals with the currency of the document itself.
+
+The **mark** is drawn as vectors — a gear with a bolt in the teal of
+the app — so it is sharp at any zoom and prints cleanly.
+`MMS_PDF_LOGO` takes the company's own file when there is one.
+
+The order document gained what it never had: the ordered and received
+quantity on every line, the ordered / received / invoiced / booked
+summary, the difference between the supplier's invoice and what was
+received, and the work order the receipt booked against — the trail
+from the machine to the money.
+
+Commit `ce3f039`.
+
+## 6i. The maintenance manager can download the request
+
+Only the purchase order had a document. The request — the thing the
+maintenance manager raises and the procurement officer works on — could
+not be printed at all.
+
+`/procurement/pr/<id>/pdf/` now renders the request on the same
+builder: what was asked for and how much of it, who asked for it and
+when, the work order and the machine it belongs to, and the order it
+became — with that order's ordered, received and invoiced values. A
+request whose status says it was converted but which carries no order
+link says so on the document instead of hiding it.
+
+Both documents are open to the maintenance manager, the procurement
+officer and the super admin, and to nobody else.
+
+Commit `36cf759`. Tests: `procurement/test_procurement_pdf.py`, 20.
+
+## 6j. A template comment was printed on the page
+
+Django's `{# #}` comment does not span lines: the lexer stops it at the
+first line break, so a comment written over several lines was rendered
+as text at the top of the page. Seven pages showed their own source
+code above the content.
+
+They are `{% comment %}` blocks now, which do span lines.
+
+Commit `7b4d50d`.
+
+## 6k. The missing link in production, repaired
+
+PR #2 said `converted_to_po` but carried no link to an order. The
+order it became was **PO-2026-0004**: the same supplier, the same
+quantity, the same author, and its invoice reference reads
+"invoice 2". The link was never written.
+
+The new command `manage.py repair_pr_po_links` restores it. It is
+careful, because a wrong link is worse than a missing one: it only
+links an order with no receipt, never takes an order away from
+another request, only considers an order created after the request,
+and links nothing when two orders could be the one. It writes the link
+and nothing else.
+
+It was run in production on 2026-12-14 against a backup
+(`8cc79009-1d9c-4dc2-90d3-e5685842b0f6`): PR #2 now points at
+PO-2026-0004. Its status, quantity, price, the stock and the money
+were not touched.
+
+**One thing for the procurement officer, not for the system:** the
+order carries AIR-CYLINDER-LA-20X25-S (20x25-S) while the request
+asked for AIR-CYLINDER-30X30, both × 2. That may have been a
+deliberate substitution, or the wrong cylinder on the order. The
+command reports the difference; it does not change the order.
+
+Commit `d40caee`. Tests: `procurement/test_repair_pr_po_links.py`, 10.
+
 ## 7. Open items
 
 * **Storage (A) — blocked.** The R2 access-key limit (50) has to be raised
