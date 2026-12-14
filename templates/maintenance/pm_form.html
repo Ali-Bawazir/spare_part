@@ -4,10 +4,12 @@
 {% block title %}PM schedule{% endblock %}
 {% block page_heading %}{% trans "PM schedule" %}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page's JavaScript fell back
-   to English. #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page's JavaScript fell back
+  to English.
+{% endcomment %}
 {% i18n_json "pm_select_machine_hint" "Select a machine above to see its components." "pm_no_components_hint" "No components found for this machine. Leave blank to apply to the whole machine." "pm_components_count_singular" " component available." "pm_components_count_plural" " components available." %}
 <p class="mms-page-lead">{% trans "Define preventive task frequency and next due date for a machine or component." %}</p>
 <div class="mms-card mms-form-stack">

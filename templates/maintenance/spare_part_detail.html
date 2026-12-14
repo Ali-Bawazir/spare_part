@@ -5,10 +5,12 @@
 {% block title %}{{ part.name }} ({% if part.sku %}{{ part.sku }}{% endif %}) — Stock{% endblock %}
 {% block page_heading %}{{ part.name }}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page's JavaScript fell back
-   to English. #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page's JavaScript fell back
+  to English.
+{% endcomment %}
 {% i18n_json "upload_error_prefix" "Upload error: " "error_prefix" "Error: " %}
 
 {# Site selector #}

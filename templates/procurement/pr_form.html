@@ -84,10 +84,12 @@
     <div class="mms-card-body">
         <p class="text-muted mb-0">{% trans "Attachments can be added after saving the purchase request." %}</p>
         <div class="attachment-list" id="attachment-list-purchase_request-0"></div>
-        {# The request does not exist yet, so there is nothing to attach to.
-           The dead file input called a function that was never defined on
-           this page, so the button did nothing. Attachments are added on
-           the request page once it is saved. #}
+        {% comment %}
+  The request does not exist yet, so there is nothing to attach to.
+  The dead file input called a function that was never defined on
+  this page, so the button did nothing. Attachments are added on
+  the request page once it is saved.
+{% endcomment %}
     </div>
 </div>
 {% if not locked_asset %}

@@ -5,10 +5,12 @@
 {% block title %}WO-{{ wo.number }}{% endblock %}
 {% block page_heading %}WO-{{ wo.number }}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page read the voice recorder's
-   bundle instead (or none at all). #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page read the voice recorder's
+  bundle instead (or none at all).
+{% endcomment %}
 {% i18n_json "last_received_prefix" "Last received: " "per_unit_suffix" " / unit (" "date_separator" ", " %}
 {% if perm_view_work_orders %}
 <p class="mms-actions" style="margin:0 0 0.75rem">

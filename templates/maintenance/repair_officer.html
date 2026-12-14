@@ -5,10 +5,12 @@
 {% block title %}Repair officer{% endblock %}
 {% block page_heading %}Repair: {{ rwo.title }}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page's JavaScript fell back
-   to English. #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page's JavaScript fell back
+  to English.
+{% endcomment %}
 {% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
 <p class="mms-page-lead">{% trans "Update vendor status, costs, and return workflow." %}</p>
 <div class="mms-card mms-form-stack">

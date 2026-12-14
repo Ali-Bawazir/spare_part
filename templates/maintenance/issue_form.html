@@ -4,10 +4,12 @@
 {% block title %}Report issue{% endblock %}
 {% block page_heading %}{% trans "Report machine issue" %}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page read the voice recorder's
-   bundle instead (or none at all). #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page read the voice recorder's
+  bundle instead (or none at all).
+{% endcomment %}
 {% i18n_json "select_failure_mode" "— Select failure mode —" "submitting" "Submitting..." "submit" "Submit" %}
 <div class="mms-actions" style="margin-bottom:1rem">
   <a class="mms-btn mms-btn--ghost mms-btn--sm" href="{% url 'qr_scan' %}?next={% url 'issue_create' %}&param=qr&label=machine+QR">{% trans "Scan machine QR" %}</a>

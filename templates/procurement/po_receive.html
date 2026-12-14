@@ -6,10 +6,12 @@
 {% block title %}Receive PO {{ po.po_number }}{% endblock %}
 {% block page_heading %}Receive Items — PO {{ po.po_number }}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page's JavaScript fell back
-   to English. #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page's JavaScript fell back
+  to English.
+{% endcomment %}
 {% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
 
 <div class="mms-card" style="margin-bottom:1rem">
