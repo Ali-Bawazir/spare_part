@@ -7,7 +7,7 @@
 
 <div class="mms-card">
     <div class="mms-card-body">
-        <p>{% trans "You are about to" %}<strong>{% trans "close short" %}</strong> PO {{ po.po_number }}.</p>
+        <p>{% trans "You are about to" %} <strong>{% trans "close short" %}</strong> PO {{ po.po_number }}.</p>
         <p>{% trans "Current status:" %}<span class="{{ po.status|po_status_badge_class }}">{{ po.get_status_display }}</span></p>
         <p>{% trans "This will cancel all remaining undelivered quantities for this PO." %}</p>
         

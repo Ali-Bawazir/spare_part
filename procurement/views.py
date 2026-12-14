@@ -1268,7 +1268,6 @@ def supplier_quick_create(request):
 
 
 @login_required
-@require_POST
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_close_short(request, pk):
     """Phase 4 (BUG-5 fix): close a PO as short (cancel remaining quantities).
@@ -1292,23 +1291,39 @@ def purchase_order_close_short(request, pk):
         messages.error(request, _("PO cannot be closed short in current status."))
         return redirect("purchase_order_detail", pk=pk)
     if request.method != "POST":
-        return redirect("purchase_order_detail", pk=pk)
+        # The button on the order page is a link, so the first request is a
+        # GET — show the confirmation page (the lines and what will be
+        # cancelled). The view used to be @require_POST, so the link
+        # answered 405 and the button did nothing at all.
+        return render(request, "procurement/po_close_short.html", {"po": po})
 
     with transaction.atomic():
         po.status = PurchaseOrder.Status.CLOSED_SHORT
         po.save(update_fields=["status", "updated_at"])
+        # What arrived decides what happens to the linked requests: some
+        # received means the request was partly fulfilled, nothing received
+        # means procurement has to order again — the same treatment the
+        # cancel flow gives them.
+        received_total = sum(
+            (item.received_qty or Decimal("0")) for item in po.items.all()
+        )
         for pr in po.purchase_requests.all():
-            # Phase 4 BUG-5: skip terminal/converted PRs. Don't touch
-            # FULFILLED, CANCELLED, or CONVERTED_TO_PO — they belong to
-            # other POs or already completed before this close.
+            # Don't touch requests that are already finished or cancelled.
+            # CONVERTED_TO_PO is NOT skipped: those are the requests that
+            # were converted into *this* order — skipping them left the
+            # work order waiting for procurement that was just cancelled,
+            # with its "Awaiting Procurement" blocker open forever.
             if pr.status in (
                 PurchaseRequest.Status.FULFILLED,
                 PurchaseRequest.Status.CANCELLED,
-                PurchaseRequest.Status.CONVERTED_TO_PO,
             ):
                 continue
-            pr.status = PurchaseRequest.Status.PARTIALLY_FULFILLED
-            pr.save(update_fields=["status"])
+            pr.status = (
+                PurchaseRequest.Status.PARTIALLY_FULFILLED
+                if received_total > 0
+                else PurchaseRequest.Status.PENDING
+            )
+            pr.save(update_fields=["status", "updated_at"])
             # Phase UC-06: tell the SHORTAGE WO Blocker (if any) that this
             # PR's wait ended via PO close-short. Missing this event left
             # the "Awaiting Procurement" panel stuck OPEN.
