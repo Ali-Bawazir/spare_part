@@ -390,6 +390,60 @@ command reports the difference; it does not change the order.
 
 Commit `d40caee`. Tests: `procurement/test_repair_pr_po_links.py`, 10.
 
+## 6l. Every goods receipt answered 500
+
+`/procurement/purchase-orders/<id>/receive/` failed with
+
+    django.db.utils.NotSupportedError: FOR UPDATE cannot be applied to
+    the nullable side of an outer join
+
+The receipt locks the order's lines before it adds anything to the
+stock, so two receipts of the same order cannot both count the same
+quantities. The lock was written as
+
+    PurchaseOrderItem.objects.select_for_update()
+        .filter(...).select_related("part")
+
+The part of a line is a nullable relation, so `select_related` makes a
+LEFT OUTER JOIN — and PostgreSQL refuses to lock the nullable side of
+an outer join. The lock now names the table it locks
+(`select_for_update(of=("self",))`), which is what the receipt needs,
+and leaves the joined part alone.
+
+It came in with `61012dd` (2026-12-09) and went unnoticed: the test
+suite runs on SQLite, which ignores FOR UPDATE entirely, so the query
+passed there and failed in production. The tests now compile the
+query with the PostgreSQL backend — no server needed — and check the
+lock clause; a sweep over the source catches the next one.
+
+Nothing was half-applied by the failed attempts: the transaction
+rolled back, no stock moved. After the fix went live, PO-2026-0005 was
+received on the first try (3 units, the stock movement and the status
+both recorded).
+
+Commit `289194c`. Tests: `procurement/test_locking.py`, 5.
+
+## 6m. The company's own mark
+
+The documents, the sidebar, the sign-in page and the browser icon now
+carry the company's mark — the cube from the artwork, cut out of the
+sheet by `scripts/make_logo_assets.py`, with the paper keyed out so it
+sits on any background. The company name on the documents is
+"Taya Bawazir & Partner Co. For Plastics LTD.", and the documents wear
+the colours of the mark: the navy of the cube for the section bars,
+the cyan for the accents.
+
+One place decides what the mark is (`mms/company.py`), so a change
+shows up everywhere at once.
+
+The mark that came with the project is the default. The manager can
+replace it **without a deployment**: `/company/` takes an image, checks
+that it is an image, stores it, and the old one goes with its file;
+removing it brings the default back. The uploaded mark wins over the
+one in the project, and the drawn mark stays the last resort.
+
+Commit `4815677`. Tests: `procurement/test_company_logo.py`, 11.
+
 ## 7. Open items
 
 * **Storage (A) — blocked.** The R2 access-key limit (50) has to be raised
