@@ -201,6 +201,64 @@ short: the linked request goes back to PENDING when nothing arrived
 (procurement orders again) or PARTIALLY_FULFILLED when something did,
 and the shortage blocker is resolved.
 
+## 6f. The issue report: three commits
+
+The operator reported that "the system is figuring out the issue" — the
+issue form let the report be wrong in ways nobody was told about. Three
+commits, each with its own tests.
+
+**Commit 4 — `988ad9a` (deployment `XMBb0xXWpJ333nakpjwBe`).** The
+failure category came from the form's *instance*; on a fresh form the
+instance is unsaved, so the machine's own category was never
+preselected. The mode dropdown held every mode of every category, so an
+issue could be saved with a mode belonging to another category — and the
+failure-mode report, which counts the issues that have a mode, silently
+ignored them. The modes on offer are now the ones of the chosen category,
+a foreign mode is refused with a message, and the choice survives when
+the list is rebuilt.
+
+**Commit 5 — `29a49ac` (deployment `HSWz4Plt0jF2O-OEmdF9m`).** The cap
+that keeps a receipt inside the ordered quantity read
+`if arrived > remaining and remaining > 0`. On a line that was already
+fully received — nothing left to order — the excess was accepted: the
+line went over its ordered quantity and the stock was over-added. Every
+bucket is now capped by what is still owed, and the damaged and rejected
+inputs are bounded by it in the browser too.
+
+**Commit 6 — `11e911a` (deployment `P_XcCvlXLk9JaZRcBz18z`).** Five
+faults on the issue report:
+
+1. The issue was committed first and its photos afterwards. A storage
+   failure answered 500 and left the issue behind — the operator retried
+   and reported the same thing twice. The issue and its photos are now
+   written together; a photo that cannot be stored is a warning, not a
+   lost report.
+2. The ten-files-per-record limit was enforced on the other upload paths
+   but not here.
+3. An issue without a priority is invisible to the counters that look for
+   stale work, and those counters compared the priority in upper case
+   against the lower case that is stored — so no issue was ever counted
+   as stale. A plain report now starts at MEDIUM and the counters match
+   what is stored.
+4. A file the browser cannot show (a PDF, a document) was listed
+   nowhere. It now gets a tile with its name and a remove button.
+5. The translation bundles never reached the page: in a template that
+   extends `base.html` everything outside a block is thrown away, so the
+   bundle was dropped and the page's JavaScript fell back to English.
+   The bundles now sit inside the content block, and the voice recorder
+   has one of its own.
+
+Tests: `maintenance/test_issue_asset_target.py` (11 → 15),
+`maintenance/test_issue_integrity.py` (5, new),
+`procurement/test_po_receive_bounds.py` (6, new). The suites keep their
+baseline: mms 68, accounts 5, maintenance.tests 18, inventory 77 with
+the same 11 SQLite-only errors, procurement 63 + 6 with the same
+1 failure and 10 SQLite-only errors.
+
+Verified in a browser: the mode list follows the category and keeps the
+choice, the file tile appears for a PDF, and the page carries both
+translation bundles.
+
 ## 7. Open items
 
 * **Storage (A) — blocked.** The R2 access-key limit (50) has to be raised
@@ -211,7 +269,8 @@ and the shortage blocker is resolved.
   QA account (least privilege). Credentials are never written to the
   repository, the logs, the screenshots or this document.
 * **E8b** — the attachment uploader exists in five copies; consolidate into
-  one module without changing storage.
+  one module without changing storage. — **done** (`2231b71`, deployment
+  `2yDpj0-ovMRSfYh2hDAOh`).
 * **E9** — accessibility sweep over the key pages.
 * **Public/private attachments** — design note only, no implementation
   without a separate review.
