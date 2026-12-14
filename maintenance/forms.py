@@ -29,6 +29,17 @@ _SEL = {"class": "form-select"}
 
 
 class IssueReportForm(forms.ModelForm):
+    # The machine is a level-3 asset (a press, a line, a pump). Every other
+    # form in the app filters it that way; this one did not, so the operator
+    # could pick a sub-assembly or a component as the "machine" — the issue
+    # and the work order made from it were then attributed to the wrong node
+    # in every machine-level report.
+    machine = forms.ModelChoiceField(
+        queryset=Machine.objects.filter(is_active=True, asset_level=3),
+        label=_("Machine"),
+        widget=forms.Select(attrs=_SEL),
+        help_text=_("The machine the problem was found on"),
+    )
     issue_type = forms.ModelChoiceField(
         queryset=FailureCategory.objects.filter(is_active=True),
         required=False,

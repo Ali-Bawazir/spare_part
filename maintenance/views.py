@@ -1021,6 +1021,59 @@ def failure_modes_by_category(request):
     return JsonResponse({"modes": modes})
 
 
+def _resolve_asset_target(*, qr_code=None, machine_id=None, component_id=None):
+    """Normalise an asset target to (level-3 machine, level-5 component).
+
+    Three ways in lead to this form — a QR scan, ``?machine=`` and
+    ``?component=`` — and they used to resolve differently: a QR of a
+    component set the *component* as the machine, a sub-assembly selected
+    nothing at all, and a component of the wrong level was posted back as
+    an invalid choice. One place decides now:
+
+    * the machine is always an active level-3 asset,
+    * the component is always an active level-5 asset inside it.
+
+    Returns ``(machine, component)``; either may be None.
+    """
+    from .models import Machine as _M
+
+    machine = None
+    component = None
+
+    def _level3(node):
+        if node is None:
+            return None
+        if node.asset_level == 3:
+            return node
+        ancestors = node.get_ancestor_machines()
+        return ancestors[0] if ancestors else None
+
+    candidate = None
+    if qr_code:
+        candidate = _M.objects.filter(qr_code=qr_code, is_active=True).first()
+    if candidate is None and component_id:
+        candidate = _M.objects.filter(
+            pk=component_id, is_active=True, asset_level=5,
+        ).first()
+    if candidate is None and machine_id:
+        candidate = _M.objects.filter(pk=machine_id, is_active=True).first()
+
+    if candidate is not None:
+        if candidate.asset_level == 5:
+            component = candidate
+            machine = _level3(candidate)
+        else:
+            machine = _level3(candidate)
+
+    if machine is not None and machine.asset_level != 3:
+        machine = None
+    if component is not None and (
+        machine is None or component.asset_level != 5
+    ):
+        component = None
+    return machine, component
+
+
 def _is_ajax(request) -> bool:
     """True when the request comes from the page's fetch() call.
 
@@ -1036,7 +1089,9 @@ def _is_ajax(request) -> bool:
 @role_required(User.Role.OPERATOR, User.Role.SUPERVISOR, User.Role.MANAGER, User.Role.SUPER_ADMIN, User.Role.TECHNICIAN)
 def issue_create(request):
     qr = request.GET.get("qr", "").strip()
-    matched_machine = Machine.objects.filter(qr_code=qr).first() if qr else None
+    matched_machine = None
+    if qr:
+        matched_machine, _qr_component = _resolve_asset_target(qr_code=qr)
     locked_asset = None
     resolved_machine_id = None
     resolved_component_id = None
@@ -1143,31 +1198,25 @@ def issue_create(request):
         # doesn't have a strict level requirement, but we lock at the level-3
         # ancestor for consistency with other forms).
         initial = {}
-        if matched_machine:
-            initial["machine"] = matched_machine.pk
         machine_param = request.GET.get("machine")
         component_param = request.GET.get("component")
-        if component_param:
-            try:
-                comp = Machine.objects.get(pk=int(component_param))
-                resolved_component_id = comp.pk
-                root_machine = comp.get_ancestor_machines()
-                if root_machine:
-                    resolved_machine_id = root_machine[0].pk
-                elif comp.asset_level == 3:
-                    resolved_machine_id = comp.pk
-            except (Machine.DoesNotExist, ValueError, TypeError):
-                pass
-        if machine_param and not resolved_machine_id:
-            try:
-                m = Machine.objects.get(pk=int(machine_param))
-                if m.asset_level == 3:
-                    resolved_machine_id = m.pk
-                elif m.asset_level == 5:
-                    resolved_machine_id = m.pk
-                    resolved_component_id = m.pk
-            except (Machine.DoesNotExist, ValueError, TypeError):
-                pass
+        try:
+            machine_param = int(machine_param) if machine_param else None
+        except (TypeError, ValueError):
+            machine_param = None
+        try:
+            component_param = int(component_param) if component_param else None
+        except (TypeError, ValueError):
+            component_param = None
+        _target_machine, _target_component = _resolve_asset_target(
+            machine_id=machine_param, component_id=component_param,
+        )
+        if matched_machine is not None:
+            _target_machine = matched_machine
+        if _target_machine is not None:
+            resolved_machine_id = _target_machine.pk
+        if _target_component is not None:
+            resolved_component_id = _target_component.pk
         if resolved_machine_id:
             initial["machine"] = resolved_machine_id
         if resolved_component_id:
