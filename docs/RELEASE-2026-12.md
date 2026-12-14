@@ -35,6 +35,7 @@
 | `fcf0598` | fix(upload): the product image button on the part page did nothing |
 | `519d37e` | fix(parts): an emergency part request must not fail with a 500 |
 | `2231b71` | refactor(upload): one attachment manager for the whole app |
+| `5591f30` | fix(procurement): the "Close Short" button on an order did nothing |
 
 ## 2. Deployments
 
@@ -51,6 +52,7 @@
 | `xRJkhdQAH-Opf70IcFSbu` | `fcf0598` | succeeded | 2026-12-10 16:46:17 |
 | `AZOEuccJqITSBiUkJxy-J` | `519d37e` | succeeded | 2026-12-12 19:43:41 |
 | `2yDpj0-ovMRSfYh2hDAOh` | `2231b71` | succeeded | 2026-12-13 13:30:53 |
+| `7Dl-wSa22IraVGes64uBC` | `5591f30` | succeeded | 2026-12-14 10:40:06 |
 
 ## 3. Migrations
 
@@ -182,6 +184,22 @@ need (full / simple / form). Every endpoint, payload and permission is
 unchanged, and the pages that had no "set as primary" button still have
 none. Verified in a real browser across all five profiles — upload, set
 as primary, delete — with no page errors.
+
+## 6e. "Close Short" did nothing
+
+The button on the order page is a link, so the first request is a GET —
+and the view was decorated with `@require_POST`, so the link answered
+**405**. The confirmation page existed but was never rendered.
+
+Behind that sat a second fault: the loop over the order's purchase
+requests skipped `CONVERTED_TO_PO` — the exact status of the requests
+converted into *that* order — so no linked request was released and the
+work order's "Awaiting Procurement" blocker stayed open.
+
+Now a GET renders the confirmation page, and confirming closes the order
+short: the linked request goes back to PENDING when nothing arrived
+(procurement orders again) or PARTIALLY_FULFILLED when something did,
+and the shortage blocker is resolved.
 
 ## 7. Open items
 
