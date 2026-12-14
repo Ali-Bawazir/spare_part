@@ -463,6 +463,19 @@ def _recent_month_choices(n: int) -> list[tuple[str, str]]:
 
 @login_required
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def supplier_quick_create(request):
+    """AJAX endpoint: quick-create a supplier and return JSON."""
+    if request.method == "POST":
+        form = SupplierQuickForm(request.POST)
+        if form.is_valid():
+            supplier = form.save()
+            return JsonResponse({"id": supplier.pk, "name": supplier.name, "code": supplier.code})
+        return JsonResponse({"error": form.errors.as_json()}, status=400)
+    return JsonResponse({"error": _("POST required")}, status=405)
+
+
+@login_required
+@role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_by_supplier(request):
     """Always-grouped supplier view. ?period=YYYY-MM honored."""
     request_get = request.GET.copy()
@@ -1156,57 +1169,40 @@ def _to_decimal(value) -> Decimal:
 @login_required
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_pdf(request, pk):
-    """Generate a professional PO PDF for suppliers."""
+    """The purchase order as a document: what was ordered, what arrived,
+    what the supplier invoiced, and what it booked against.
+
+    Every amount carries the currency of the order itself; the currency
+    of the plant is only mentioned in the footer when the two differ.
+    """
     po = get_object_or_404(
         PurchaseOrder.objects.prefetch_related("items", "items__part", "supplier"),
-        pk=pk
+        pk=pk,
     )
 
-    from maintenance.pdf_utils import build_pdf_response, _header_table, _section, _field_table, _safe_paragraph, signature_block
-    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
-    from reportlab.lib.styles import getSampleStyleSheet
+    from maintenance.pdf_utils import (
+        _field_table,
+        _safe_paragraph,
+        _section,
+        build_document,
+        signature_block,
+        money,
+        site_currency,
+    )
     from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
     from decimal import Decimal
 
-    buf, doc = build_pdf_response(f"{po.po_number}.pdf")
     styles = getSampleStyleSheet()
     elements = []
 
-    # Header
-    elements.append(_header_table())
-    elements.append(Spacer(1, 4 * mm))
-    elements.append(Paragraph(f"<b>{_('PURCHASE ORDER')}</b>", styles["Normal"]))
-
-    # PO info
-    elements += _section("Order Details")
-    elements.append(_field_table([
-        ("PO Number", po.po_number),
-        ("Date", format_date(po.created_at, "%Y-%m-%d")),
-        ("Supplier", po.supplier.name if po.supplier else "—"),
-        ("Expected Delivery", po.expected_delivery.strftime("%Y-%m-%d") if po.expected_delivery else "—"),
-        ("Invoice Ref", po.invoice_ref or "—"),
-        ("Notes", po.notes or "—"),
-    ]))
-
-    # Items table
-    elements += _section("Items")
-    item_data = [[
-        Paragraph("<b>SKU</b>", styles["Normal"]),
-        Paragraph("<b>Part Name</b>", styles["Normal"]),
-        Paragraph("<b>Qty</b>", styles["Normal"]),
-        Paragraph("<b>Unit Cost</b>", styles["Normal"]),
-        Paragraph("<b>Total</b>", styles["Normal"]),
-    ]]
-    grand_total = Decimal("0")
-    has_discrepancy = False
-
-    # Build delivery location from the default Site (precedence: explicit default >
-    # first active site > fallback "Main Factory"). Computed once and reused below.
     default_site = (
         Site.objects.filter(is_default=True, is_active=True).first()
         or Site.objects.filter(is_active=True).first()
     )
+    site_name = default_site.name if default_site else ""
     if default_site and default_site.address:
         delivery_location = f"{default_site.name} — {default_site.address}"
     elif default_site:
@@ -1214,80 +1210,161 @@ def purchase_order_pdf(request, pk):
     else:
         delivery_location = "Main Factory"
 
+    # The currency of the order. It is the document's own currency and is
+    # printed as it is; the plant's currency is only mentioned when the
+    # two differ, so nothing is rewritten.
+    currency = (po.currency or "").strip() or site_currency()
+    notes = []
+    if currency != site_currency():
+        notes.append(f"Amounts in {currency} · plant currency {site_currency()}")
+
+    elements += _section("Order details")
+    elements.append(_field_table([
+        ("PO number", po.po_number),
+        ("Date", format_date(po.created_at, "%Y-%m-%d")),
+        ("Supplier", po.supplier.name if po.supplier else "—"),
+        ("Expected delivery", po.expected_delivery.strftime("%Y-%m-%d") if po.expected_delivery else "—"),
+        ("Invoice ref", po.invoice_ref or "—"),
+        ("Currency", currency),
+        ("Status", po.get_status_display()),
+        ("Created by", po.created_by.get_full_name() or po.created_by.username),
+        ("Notes", po.notes or "—"),
+    ]))
+
+    # --- the lines ---------------------------------------------------------
+    elements += _section("Items")
+    header = [
+        Paragraph("<b>SKU</b>", styles["Normal"]),
+        Paragraph("<b>Part</b>", styles["Normal"]),
+        Paragraph("<b>Ordered</b>", styles["Normal"]),
+        Paragraph("<b>Received</b>", styles["Normal"]),
+        Paragraph("<b>Unit cost</b>", styles["Normal"]),
+        Paragraph("<b>Total</b>", styles["Normal"]),
+    ]
+    item_data = [header]
+    grand_total = Decimal("0")
+    received_total = Decimal("0")
+    has_discrepancy = False
+
     for item in po.items.all():
-        # Prefer actual invoiced price if set, fallback to negotiated price.
         unit_cost = item.actual_unit_price if item.actual_unit_price is not None else item.negotiated_unit_price
         total = item.ordered_qty * unit_cost
         grand_total += total
+        received_total += item.received_qty * unit_cost
         if item.actual_unit_price is not None and item.actual_unit_price != item.negotiated_unit_price:
             has_discrepancy = True
             cost_cell = Paragraph(
-                f"{unit_cost:.4f} <font color='#b91c1c' size='8'>(was {item.negotiated_unit_price:.4f})</font>",
+                f"{money(item.actual_unit_price)} <font color='#b91c1c' size='8'>(was {money(item.negotiated_unit_price)})</font>",
                 styles["Normal"],
             )
         else:
-            cost_cell = f"{unit_cost:.4f}"
+            cost_cell = money(unit_cost)
         item_data.append([
-            item.part.sku,
-            _safe_paragraph(item.part.name, styles["Normal"]),
+            item.part.sku if item.part_id else "—",
+            _safe_paragraph(item.part.name if item.part_id else "—", styles["Normal"]),
             f"{item.ordered_qty:.3f}",
+            f"{item.received_qty:.3f}",
             cost_cell,
-            f"{total:.4f}",
+            money(total),
         ])
-    item_data.append(["", "", "", "Grand Total", f"{grand_total:.4f}"])
+    item_data.append(["", "", "", "", "Total ordered", money(grand_total)])
 
-    col_widths = [110, 170, 50, 60, 90]  # SKU +50, Part Name -30, Total +20 (more room for "87.5000")
-    item_table = Table(item_data, colWidths=col_widths, repeatRows=1)
+    item_table = Table(
+        item_data,
+        colWidths=[32 * mm, 54 * mm, 20 * mm, 21 * mm, 26 * mm, 25 * mm],
+        repeatRows=1,
+    )
     item_table.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -2), 0.5, colors.grey),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0047AB")),
+        ("GRID", (0, 0), (-1, -2), 0.4, colors.HexColor("#d5dce2")),
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a5f")),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("FONTSIZE", (0, 0), (-1, 0), 10),
+        ("FONTSIZE", (0, 0), (-1, 0), 8.6),
+        ("FONTSIZE", (0, 1), (-1, -1), 8.6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
-        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#E8E8E8")),
-        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-        ("FONTSIZE", (0, -1), (-1, -1), 10),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#eef1f4")),
+        ("FONTNAME", (4, -1), (-1, -1), "Helvetica-Bold"),
     ]))
     elements.append(item_table)
 
     if has_discrepancy:
-        elements.append(Spacer(1, 3 * mm))
+        elements.append(Spacer(1, 2.5 * mm))
         elements.append(Paragraph(
             "<font color='#b91c1c'><b>Note:</b></font> prices reflect actual invoiced amounts; "
             "negotiated price shown in parentheses where different.",
             styles["Normal"],
         ))
 
-    # Delivery & Notes
-    elements += _section("Delivery & Notes")
-    elements.append(Paragraph(f"Delivery Location: {delivery_location}", styles["Normal"]))
-    elements.append(Spacer(1, 3 * mm))
+    # --- what was ordered, received, invoiced, booked ------------------------
+    elements += _section("Ordered · received · invoiced · booked")
+    invoiced = po.supplier_invoice_total
+    summary_rows = [
+        ("Ordered value", f"{money(po.total_ordered_value, currency)}"),
+        ("Received value", f"{money(po.total_received_value, currency)}"),
+    ]
+    if invoiced:
+        summary_rows.append((
+            "Supplier invoice",
+            f"{po.supplier_invoice_number} · {money(invoiced, currency)}",
+        ))
+        variance = Decimal(invoiced) - po.total_received_value
+        summary_rows.append((
+            _("Difference against the receipt"),
+            f"{money(variance, currency)}",
+        ))
+    else:
+        summary_rows.append(("Supplier invoice", _("not recorded")))
+
+    # The work order the receipt booked against — the trail from the
+    # machine to the money.
+    work_orders = []
+    for pr in po.purchase_requests.all():
+        if pr.work_order_id and pr.work_order:
+            work_orders.append((pr.work_order, pr.machine))
+    if work_orders:
+        wo, machine = work_orders[0]
+        summary_rows.append((
+            _("Booked against"),
+            "WO-%(wo)s%(machine)s" % {
+                "wo": wo.number,
+                "machine": f" · {machine.name}" if machine else "",
+            },
+        ))
+    else:
+        summary_rows.append(("Booked against", _("no work order linked")))
+    elements.append(_field_table(summary_rows))
+
+    # --- delivery -----------------------------------------------------------
+    elements += _section("Delivery & notes")
+    elements.append(Paragraph(f"Delivery location: {delivery_location}", styles["Normal"]))
+    elements.append(Spacer(1, 2 * mm))
     if po.notes:
         elements.append(Paragraph("Notes:", styles["Normal"]))
         elements.append(_safe_paragraph(po.notes, styles["Normal"]))
     else:
         elements.append(Paragraph("Notes: —", styles["Normal"]))
 
-    # Signature
+    # --- authorisation ------------------------------------------------------
     elements += _section("Authorisation")
-    elements.append(Paragraph("Maintenance Supply Officer:", styles["Normal"]))
-    elements.append(Spacer(1, 6 * mm))
-    elements.append(signature_block())
+    elements.append(Spacer(1, 4 * mm))
+    elements.append(signature_block([_("Authorised by"), _("Date")]))
 
-    doc.build(elements)
-    pdf_bytes = buf.getvalue()
-    buf.close()
-    response = HttpResponse(pdf_bytes, content_type="application/pdf")
-    response["Content-Disposition"] = f'inline; filename="PO-{po.po_number}.pdf"'
-    return response
+    return build_document(
+        filename=f"PO-{po.po_number}.pdf",
+        doc_type=_("Purchase order"),
+        doc_number=po.po_number,
+        title=_("PURCHASE ORDER"),
+        elements=elements,
+        reference=f"PO-{po.po_number}",
+        site_name=site_name,
+        currency_note=" · ".join(notes),
+    )
 
-
-@login_required
-@role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
-def supplier_quick_create(request):
     """AJAX endpoint: quick-create a supplier and return JSON."""
     if request.method == "POST":
         form = SupplierQuickForm(request.POST)

@@ -47,6 +47,12 @@ def _register_arabic_font() -> bool:
         static_root = str(settings.STATIC_ROOT) if settings.STATIC_ROOT else ""
         if static_root:
             candidates.append(os.path.join(static_root, "fonts", "arabic", "NotoSansArabic-Regular.ttf"))
+        # The source tree as well: STATIC_ROOT only exists after a
+        # collectstatic, so on a development machine the Arabic text
+        # came out as boxes.
+        base_dir = str(getattr(settings, "BASE_DIR", "") or "")
+        if base_dir:
+            candidates.append(os.path.join(base_dir, "static", "fonts", "arabic", "NotoSansArabic-Regular.ttf"))
     except Exception:
         pass
 
@@ -167,21 +173,32 @@ def _header_table(brand: str = _("Bawazir Maintenance")) -> Table:
 
 
 def _section(title: str) -> list:
+    """A titled band.
+
+    The title used to be black on the navy bar: a Paragraph carries its
+    own colour, so the table style could not make it white. The style
+    below does.
+    """
+    styles = getSampleStyleSheet()
+    section_style = ParagraphStyle(
+        "MmsSection", parent=styles["Normal"],
+        fontName="Helvetica-Bold", fontSize=9.5,
+        textColor=colors.white, leading=12,
+    )
     return [
         Spacer(1, 4 * mm),
         Table(
-            [[Paragraph(f"<b>{title}</b>", getSampleStyleSheet()["Normal"])]],
+            [[Paragraph(str(title), section_style)]],
             colWidths=[170 * mm],
             style=TableStyle([
                 ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#1e3a5f")),
-                ("TEXTCOLOR", (0, 0), (-1, -1), colors.white),
-                ("FONTSIZE", (0, 0), (-1, -1), 10),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
             ]),
         ),
-        Spacer(1, 2 * mm),
+        Spacer(1, 2.5 * mm),
     ]
 
 
@@ -198,26 +215,351 @@ def _field_table(rows: list[tuple[str, str]]) -> Table:
         ])
     t = Table(
         processed,
-        colWidths=[55 * mm, 115 * mm],
+        colWidths=[52 * mm, 118 * mm],
         style=TableStyle([
             ("FONTSIZE", (0, 0), (-1, -1), 9),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("TOPPADDING", (0, 0), (-1, -1), 2),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.lightgrey),
+            # The text used to sit on the grid lines.
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#d5dce2")),
+            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f7f9fb")),
         ]),
     )
     return t
 
 
-def signature_block() -> Table:
+def signature_block(labels: Optional[list] = None) -> Table:
+    """Two signature lines, each with a name under it."""
+    labels = labels or [_("Signature"), _("Date")]
+    styles = getSampleStyleSheet()
+    small = ParagraphStyle("MmsSigLabel", parent=styles["Normal"], fontSize=8,
+                            textColor=colors.HexColor("#5b6873"))
+    cells = []
+    for _ in range(2):
+        cells.append([Paragraph("", styles["Normal"]),
+                      Paragraph("", styles["Normal"])])
+    row_labels = []
+    for label in labels[:2]:
+        row_labels.append(Paragraph(str(label), small))
+    while len(row_labels) < 2:
+        row_labels.append(Paragraph("", small))
     return Table(
-        [["", ""], ["", ""], ["", ""]],
-        colWidths=[80 * mm, 80 * mm],
+        [cells[0], row_labels],
+        colWidths=[85 * mm, 85 * mm],
         style=TableStyle([
-            ("LINEABOVE", (0, 2), (-1, 2), 1, colors.black),
-            ("TOPPADDING", (0, 2), (-1, 2), 20),
-            ("FONTSIZE", (0, 0), (-1, -1), 9),
-            ("ALIGN", (0, 2), (-1, 2), "CENTER"),
+            ("LINEABOVE", (0, 0), (-1, 0), 0.8, colors.HexColor("#12181c")),
+            ("TOPPADDING", (0, 0), (-1, 0), 22),
+            ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+            ("TOPPADDING", (0, 1), (-1, 1), 1),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
         ]),
     )
+
+
+# ---------------------------------------------------------------------------
+# The document frame: a header with the company mark, a footer with the
+# page numbers, and the type of document on every page.
+#
+# The mark is drawn as vectors rather than as a picture: a drawing stays
+# sharp at any zoom and prints cleanly, and the company's own file can
+# be put in later through MMS_PDF_LOGO without touching the code.
+# ---------------------------------------------------------------------------
+
+BRAND_TEAL = "#0f6e6b"
+BRAND_INK = "#12181c"
+BRAND_MUTED = "#5b6873"
+BRAND_RULE = "#d5dce2"
+BRAND_PAPER = "#ffffff"
+
+
+def company_name() -> str:
+    from django.conf import settings
+    return getattr(settings, "MMS_COMPANY_NAME", "Bawazir Maintenance")
+
+
+def company_tagline() -> str:
+    from django.conf import settings
+    return getattr(settings, "MMS_COMPANY_TAGLINE", "Maintenance & Spare Parts Management")
+
+
+def site_currency() -> str:
+    """The currency of the plant. A document prints its own."""
+    from django.conf import settings
+    return getattr(settings, "MMS_SITE_CURRENCY", "SAR")
+
+
+def money(value, currency: Optional[str] = None) -> str:
+    """Format an amount: two decimals, more only when the price has more.
+
+    A purchase order used to print "140.0000"; "140.00" is what a
+    reader expects, and a negotiated price with four decimals keeps
+    them.
+    """
+    from decimal import Decimal, InvalidOperation
+
+    if value is None:
+        value = Decimal("0")
+    if isinstance(value, str):
+        try:
+            value = Decimal(value)
+        except (InvalidOperation, ValueError):
+            value = Decimal("0")
+    value = Decimal(value)
+    quantized = value.quantize(Decimal("0.01"))
+    if quantized == value:
+        text = f"{quantized:,.2f}"
+    else:
+        text = f"{value:,.4f}".rstrip("0")
+        if text.endswith("."):
+            text += "00"
+    if currency:
+        text = f"{text} {currency}"
+    return text
+
+
+def logo_drawing(size: float = 46, gear_color: str = BRAND_TEAL,
+                 bolt_color: str = "#ffffff"):
+    """The company mark: a gear with a bolt, drawn as vectors.
+
+    On the teal plate of the header the gear is white and the bolt
+    teal; on white paper it is the other way round.
+    """
+    import math
+
+    from reportlab.graphics.shapes import Circle, Drawing, Polygon
+
+    d = Drawing(size, size)
+    cx = cy = size / 2.0
+    body_r = size * 0.29
+    tooth_r = size * 0.082
+
+    d.add(Circle(cx, cy, body_r, fillColor=colors.HexColor(gear_color), strokeColor=None))
+    for i in range(8):
+        angle = math.radians(i * 45)
+        d.add(Circle(
+            cx + math.cos(angle) * body_r * 0.94,
+            cy + math.sin(angle) * body_r * 0.94,
+            tooth_r,
+            fillColor=colors.HexColor(gear_color),
+            strokeColor=None,
+        ))
+
+    # The bolt in the middle.
+    w = size * 0.30
+    h = size * 0.48
+    x0 = cx - w / 2.0
+    y0 = cy - h / 2.0
+    d.add(Polygon(
+        [
+            x0 + w * 0.58, y0 + h,
+            x0 + w * 0.08, y0 + h * 0.52,
+            x0 + w * 0.42, y0 + h * 0.52,
+            x0 + w * 0.30, y0,
+            x0 + w * 0.96, y0 + h * 0.56,
+            x0 + w * 0.54, y0 + h * 0.56,
+        ],
+        fillColor=colors.HexColor(bolt_color),
+        strokeColor=None,
+    ))
+    return d
+
+
+def _logo_flowable(size: float = 46):
+    """The mark, or the company's own file when one is configured."""
+    from django.conf import settings
+    path = (getattr(settings, "MMS_PDF_LOGO", "") or "").strip()
+    if path:
+        try:
+            from reportlab.platypus import Image
+            img = Image(path)
+            ratio = size / max(img.imageWidth, 1)
+            img.drawWidth = img.imageWidth * ratio
+            img.drawHeight = img.imageHeight * ratio
+            img.hAlign = "LEFT"
+            return img
+        except Exception as exc:
+            logger.warning("The configured logo %s could not be used: %s", path, exc)
+    return logo_drawing(size)
+
+
+def _make_canvas_class():
+    """A canvas that knows how many pages the document has.
+
+    The footer carries "page 2 of 5", and the total is only known once
+    the document is finished — so the pages are kept and the footer is
+    drawn at the end.
+    """
+    from reportlab.pdfgen import canvas as _canvas
+
+    class NumberedCanvas(_canvas.Canvas):
+        def __init__(self, *args, **kwargs):
+            self._footer = kwargs.pop("footer", None)
+            super().__init__(*args, **kwargs)
+            self._saved_page_states = []
+
+        def showPage(self):
+            self._saved_page_states.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            total = len(self._saved_page_states)
+            for state in self._saved_page_states:
+                self.__dict__.update(state)
+                if self._footer:
+                    self._footer(self, total)
+                super().showPage()
+            super().save()
+
+    return NumberedCanvas
+
+
+def _paint_page_start(canvas, doc, *, doc_type, doc_number, site_name):
+    """The white paper and the header band, drawn when the page starts.
+
+    The paper has to be painted first: a PDF without a background is
+    transparent, and some viewers print it grey. The header goes on the
+    page before the content, not after it — a footer painted at the end
+    would cover the content instead.
+    """
+    width, height = doc.pagesize
+    canvas.saveState()
+
+    canvas.setFillColor(colors.HexColor(BRAND_PAPER))
+    canvas.rect(0, 0, width, height, stroke=0, fill=1)
+
+    left = doc.leftMargin
+    right = width - doc.rightMargin
+    band_top = height - 11 * mm
+
+    # --- the mark ----------------------------------------------------------
+    plate = 12.5 * mm
+    plate_y = band_top - plate
+    canvas.setFillColor(colors.HexColor(BRAND_TEAL))
+    canvas.roundRect(left, plate_y, plate, plate, 2.5 * mm, stroke=0, fill=1)
+
+    mark = logo_drawing(plate * 0.80, gear_color="#ffffff", bolt_color=BRAND_TEAL)
+    # The transform is (scale, skew, scale, translate x, translate y).
+    mark.transform = (0.80, 0, 0, 0.80, left + plate * 0.10, plate_y + plate * 0.10)
+    mark.drawOn(canvas, 0, 0)
+
+    # --- the company -------------------------------------------------------
+    text_x = left + plate + 5 * mm
+    canvas.setFillColor(colors.HexColor(BRAND_INK))
+    canvas.setFont("Helvetica-Bold", 13)
+    canvas.drawString(text_x, band_top - 5.0 * mm, company_name())
+    canvas.setFillColor(colors.HexColor(BRAND_MUTED))
+    canvas.setFont("Helvetica", 7.6)
+    canvas.drawString(text_x, band_top - 9.0 * mm, company_tagline())
+
+    # --- the document ------------------------------------------------------
+    canvas.setFillColor(colors.HexColor(BRAND_INK))
+    canvas.setFont("Helvetica-Bold", 12.5)
+    canvas.drawRightString(right, band_top - 5.0 * mm, doc_type)
+    canvas.setFillColor(colors.HexColor(BRAND_MUTED))
+    canvas.setFont("Helvetica", 8.4)
+    canvas.drawRightString(right, band_top - 9.0 * mm, doc_number)
+    if site_name:
+        canvas.setFont("Helvetica", 8.4)
+        canvas.drawRightString(right, band_top - 12.8 * mm, site_name)
+
+    # The rule under the band.
+    canvas.setStrokeColor(colors.HexColor(BRAND_RULE))
+    canvas.setLineWidth(0.9)
+    canvas.line(left, band_top - 16.0 * mm, right, band_top - 16.0 * mm)
+    canvas.restoreState()
+
+
+def _draw_page_footer(canvas, doc, total, *, reference, doc_number,
+                       site_name, currency_note):
+    """The footer, drawn when the page is finished."""
+    width = doc.pagesize[0]
+    canvas.saveState()
+    left = doc.leftMargin
+    right = width - doc.rightMargin
+    foot = doc.bottomMargin - 6 * mm
+    canvas.setStrokeColor(colors.HexColor(BRAND_RULE))
+    canvas.setLineWidth(0.6)
+    canvas.line(left, foot + 4.2 * mm, right, foot + 4.2 * mm)
+
+    canvas.setFillColor(colors.HexColor(BRAND_MUTED))
+    canvas.setFont("Helvetica", 7.2)
+    left_text = reference or doc_number
+    if site_name:
+        left_text = f"{left_text} · {site_name}"
+    canvas.drawString(left, foot, left_text)
+    if currency_note:
+        canvas.drawCentredString(width / 2.0, foot, currency_note)
+    canvas.drawRightString(right, foot, f"Page {canvas.getPageNumber()} of {total}")
+    canvas.restoreState()
+
+
+def build_document(*, filename, doc_type, doc_number, elements,
+                   reference="", site_name="", currency_note="", title=None):
+    """Build a document and return it as an HTTP response.
+
+    The same header, footer, mark and rules for every document, so the
+    purchase order and the purchase request read as two pages of the
+    same book.
+    """
+    from django.http import HttpResponse
+
+    # The document is built here rather than through build_pdf_response,
+    # because the page template carries the header: a second template
+    # would be ignored (the first one wins) and the header with it.
+    buf = BytesIO()
+    doc = BaseDocTemplate(
+        buf,
+        pagesize=A4,
+        # The header band takes the top of the page; the content starts
+        # below it.
+        topMargin=32 * mm,
+        bottomMargin=18 * mm,
+        leftMargin=16 * mm,
+        rightMargin=16 * mm,
+        title=filename,
+    )
+    frame = Frame(
+        doc.leftMargin,
+        doc.bottomMargin,
+        doc.width,
+        doc.height,
+        id="main",
+    )
+
+    def page_start(canvas, doc):
+        _paint_page_start(
+            canvas, doc,
+            doc_type=doc_type, doc_number=doc_number, site_name=site_name,
+        )
+
+    doc.addPageTemplates([PageTemplate(id="main", frames=[frame], onPage=page_start)])
+
+    if title:
+        styles = getSampleStyleSheet()
+        title_style = ParagraphStyle(
+            "MmsDocTitle", parent=styles["Normal"],
+            fontName="Helvetica-Bold", fontSize=14,
+            textColor=colors.HexColor(BRAND_INK),
+            spaceAfter=1.5 * mm, leading=17,
+        )
+        elements = [Paragraph(title, title_style), Spacer(1, 2.5 * mm)] + list(elements)
+
+    def footer(canvas, total):
+        _draw_page_footer(
+            canvas, doc, total,
+            reference=reference, doc_number=doc_number,
+            site_name=site_name, currency_note=currency_note,
+        )
+
+    canvas_class = _make_canvas_class()
+    doc.build(
+        list(elements),
+        canvasmaker=lambda *a, **kw: canvas_class(*a, footer=footer, **kw),
+    )
+
+    response = HttpResponse(buf.getvalue(), content_type="application/pdf")
+    response["Content-Disposition"] = f'inline; filename="{filename}"'
+    return response

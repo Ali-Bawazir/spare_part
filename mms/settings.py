@@ -65,6 +65,20 @@ LOGIN_URL = "/accounts/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/accounts/login/"
 
+# --- the documents ---------------------------------------------------------
+# The name and the mark that head every printed document (a purchase
+# order, a purchase request). The mark is drawn as vectors; set
+# MMS_PDF_LOGO to a PNG or JPEG to use the company's own file instead.
+MMS_COMPANY_NAME = os.environ.get("MMS_COMPANY_NAME", "Bawazir Maintenance")
+MMS_COMPANY_TAGLINE = os.environ.get(
+    "MMS_COMPANY_TAGLINE", "Maintenance & Spare Parts Management",
+)
+MMS_PDF_LOGO = os.environ.get("MMS_PDF_LOGO", "")
+# The currency of the plant. A document prints the currency it carries
+# itself; this is only used where a document has none, and it is
+# mentioned in the footer when the two differ.
+MMS_SITE_CURRENCY = os.environ.get("MMS_SITE_CURRENCY", "SAR")
+
 # django-axes — brute-force protection. The axes backend gates every
 # authenticate() call; after 5 failures (per username OR per IP) the
 # account/IP is locked for 15 minutes. A successful login resets the
