@@ -1,0 +1,26 @@
+{% load i18n %}
+{% comment %}
+  The procurement flow, seen from a request or an order.
+  steps: list of {key, label, state, detail, url}
+  state: done | current | waiting | missing | none
+{% endcomment %}
+<div class="mms-flow" role="list" aria-label="{% trans 'Procurement flow' %}">
+  {% for step in steps %}
+  <div class="mms-flow__step mms-flow__step--{{ step.state }}" role="listitem">
+    <div class="mms-flow__head">
+      <span class="mms-flow__dot" aria-hidden="true"></span>
+      {% if step.url %}
+        <a href="{{ step.url }}" class="mms-flow__label">{{ step.label }}</a>
+      {% else %}
+        <span class="mms-flow__label">{{ step.label }}</span>
+      {% endif %}
+      {% if step.state == 'done' %}<span class="mms-badge mms-badge--success mms-badge--xs">{% trans "done" %}</span>
+      {% elif step.state == 'current' %}<span class="mms-badge mms-badge--primary mms-badge--xs">{% trans "current" %}</span>
+      {% elif step.state == 'waiting' %}<span class="mms-badge mms-badge--muted mms-badge--xs">{% trans "waiting" %}</span>
+      {% elif step.state == 'missing' %}<span class="mms-badge mms-badge--danger mms-badge--xs">{% trans "link missing" %}</span>
+      {% endif %}
+    </div>
+    {% if step.detail %}<div class="mms-flow__detail">{{ step.detail }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>

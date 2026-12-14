@@ -6,10 +6,12 @@
 {% block title %}PR #{{ pr.pk }}{% endblock %}
 {% block page_heading %}Purchase Request #{{ pr.pk }}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page read the voice recorder's
-   bundle instead (or none at all). #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page read the voice recorder's
+  bundle instead (or none at all).
+{% endcomment %}
 {% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
 
 <style>
@@ -17,6 +19,11 @@
 @media (max-width: 900px) { .mms-detail-grid { grid-template-columns: 1fr; } }
 .mms-asset-tree { position: sticky; top: 1rem; align-self: start; }
 </style>
+
+{# The steps this request has passed through, with their real state. #}
+<div style="margin-bottom:1rem">
+  {% include "procurement/_procurement_flow.html" with steps=flow_steps %}
+</div>
 
 <div class="mms-detail-grid">
   <div>
@@ -101,6 +108,8 @@
                 {% if pr.purchase_order %}
                     <a href="{% url 'purchase_order_detail' pr.purchase_order.pk %}">{{ pr.purchase_order.po_number }}</a>
                     ({{ pr.purchase_order.get_status_display }})
+                {% elif pr.status == 'converted_to_po' or pr.status == 'partially_fulfilled' or pr.status == 'fulfilled' %}
+                    <span class="mms-badge mms-badge--danger">{% trans "status says converted, but the order link is missing" %}</span>
                 {% else %}
                     —
                 {% endif %}

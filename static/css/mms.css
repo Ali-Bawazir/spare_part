@@ -2420,3 +2420,145 @@ body.mms-nav-locked {
   color: #b91c1c;
   font-size: 0.78rem;
 }
+
+/* ---------------------------------------------------------------------------
+   Procurement flow: the steps a purchase passes through
+   --------------------------------------------------------------------------- */
+
+.mms-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-2);
+  padding: var(--mms-space-3);
+  background: var(--mms-surface);
+  border: 1px solid var(--mms-border);
+  border-radius: var(--mms-radius);
+}
+
+.mms-flow__step {
+  flex: 1 1 150px;
+  min-width: 140px;
+  padding: var(--mms-space-2) var(--mms-space-3);
+  border-inline-start: 3px solid var(--mms-border);
+  background: var(--mms-surface-raised);
+  border-radius: var(--mms-radius);
+}
+
+.mms-flow__head {
+  display: flex;
+  align-items: center;
+  gap: var(--mms-space-2);
+  flex-wrap: wrap;
+}
+
+.mms-flow__dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--mms-border-strong);
+}
+
+.mms-flow__label {
+  font-weight: 600;
+  font-size: var(--mms-text-sm);
+  color: var(--mms-text);
+  text-decoration: none;
+}
+
+a.mms-flow__label:hover {
+  color: var(--mms-accent);
+  text-decoration: underline;
+}
+
+.mms-flow__detail {
+  margin-top: var(--mms-space-1);
+  font-size: var(--mms-text-xs);
+  color: var(--mms-text-muted);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.mms-flow__step--done {
+  border-inline-start-color: var(--mms-signal-ok);
+}
+.mms-flow__step--done .mms-flow__dot {
+  background: var(--mms-signal-ok);
+}
+
+.mms-flow__step--current {
+  border-inline-start-color: var(--mms-accent);
+  background: var(--mms-accent-soft);
+}
+.mms-flow__step--current .mms-flow__dot {
+  background: var(--mms-accent);
+}
+
+.mms-flow__step--waiting .mms-flow__dot {
+  background: var(--mms-signal-warn);
+}
+
+.mms-flow__step--missing {
+  border-inline-start-color: var(--mms-signal-danger);
+  background: var(--mms-signal-danger-soft);
+}
+.mms-flow__step--missing .mms-flow__dot {
+  background: var(--mms-signal-danger);
+}
+
+.mms-badge--xs {
+  padding: 0.05rem 0.35rem;
+  font-size: var(--mms-text-xs);
+  border-radius: var(--mms-radius-pill);
+}
+
+/* The switcher that keeps the request list and the order list together */
+.mms-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-1);
+  margin-bottom: var(--mms-space-3);
+  border-bottom: 1px solid var(--mms-border);
+}
+
+.mms-tab {
+  padding: var(--mms-space-2) var(--mms-space-3);
+  font-size: var(--mms-text-sm);
+  font-weight: 600;
+  color: var(--mms-text-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.mms-tab:hover {
+  color: var(--mms-accent);
+}
+
+.mms-tab.is-active {
+  color: var(--mms-accent);
+  border-bottom-color: var(--mms-accent);
+}
+
+/* The counters above the two supply lists */
+.mms-flow-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mms-space-2);
+  margin-bottom: var(--mms-space-3);
+}
+
+.mms-flow-summary__item {
+  padding: var(--mms-space-2) var(--mms-space-3);
+  background: var(--mms-surface);
+  border: 1px solid var(--mms-border);
+  border-radius: var(--mms-radius);
+  font-size: var(--mms-text-xs);
+  color: var(--mms-text-muted);
+}
+
+.mms-flow-summary__item strong {
+  display: block;
+  font-size: var(--mms-text-lg);
+  color: var(--mms-text);
+  line-height: 1.2;
+}

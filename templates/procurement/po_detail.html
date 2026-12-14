@@ -6,11 +6,21 @@
 {% block title %}PO {{ po.po_number }}{% endblock %}
 {% block page_heading %}PO {{ po.po_number }}{% endblock %}
 {% block content %}
-{# The translation bundle has to sit inside a block: in a template that
-   extends base.html everything outside a block is thrown away, so the
-   bundle never reached the page and the page's JavaScript fell back
-   to English. #}
+{% comment %}
+  The translation bundle has to sit inside a block: in a template that
+  extends base.html everything outside a block is thrown away, so the
+  bundle never reached the page and the page's JavaScript fell back
+  to English.
+{% endcomment %}
 {% i18n_json "upload_failed_prefix" "Upload failed: " "unknown_error" "Unknown error" %}
+
+{% comment %}
+  The steps this order has passed through, and the requests it came
+  from — an order without its request is a dead end.
+{% endcomment %}
+<div style="margin-bottom:1rem">
+  {% include "procurement/_procurement_flow.html" with steps=flow_steps %}
+</div>
 
 <div style="display:grid; grid-template-columns: 2fr 1fr; gap:1rem; margin-bottom:1rem">
     <div class="mms-card">
@@ -62,6 +72,39 @@
             <a href="{% url 'purchase_order_pdf' po.pk %}" class="mms-btn mms-btn--primary" target="_blank" style="margin-bottom:0.5rem">{% trans "📄 Download PDF" %}</a>
             <a href="{% url 'purchase_order_list' %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "← Back" %}</a>
         </div>
+    </div>
+</div>
+
+<!-- The requests this order came from -->
+<div class="mms-card" style="margin-bottom:1rem">
+    <div class="mms-card-header">
+        <h5>{% trans "Linked requests" %}</h5>
+    </div>
+    <div class="mms-card-body">
+        {% if linked_requests %}
+        <table class="mms-table">
+            <thead><tr>
+                <th>{% trans "Request" %}</th>
+                <th>{% trans "Part" %}</th>
+                <th>{% trans "Qty" %}</th>
+                <th>{% trans "Status" %}</th>
+                <th>{% trans "Work order" %}</th>
+            </tr></thead>
+            <tbody>
+            {% for pr in linked_requests %}
+                <tr>
+                    <td><a href="{% url 'pr_detail' pr.pk %}">#{{ pr.id }}</a></td>
+                    <td>{{ pr.part.sku|default:"—" }}</td>
+                    <td>{{ pr.quantity }}</td>
+                    <td><span class="{{ pr.status|pr_status_badge_class }}">{{ pr.get_status_display }}</span></td>
+                    <td>{% if pr.work_order %}<a href="{% url 'work_order_detail' pr.work_order_id %}">WO-{{ pr.work_order.number }}</a>{% else %}—{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted" style="margin:0">{% trans "No purchase request is linked to this order. Link one from the actions below." %}</p>
+        {% endif %}
     </div>
 </div>
 

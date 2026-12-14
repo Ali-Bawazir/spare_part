@@ -5,7 +5,19 @@
 {% block page_heading %}{% trans "Purchase Orders" %}{% endblock %}
 {% block content %}
 
+{% include "procurement/_procurement_tabs.html" with active="orders" %}
+
 <div class="mms-page-lead">{% trans "Track every PO from creation through receiving. Filter by status, jump to detail, or open a new one." %}</div>
+
+{# The same counters sit above the request list. #}
+<div class="mms-flow-summary">
+  <div class="mms-flow-summary__item">{% trans "Draft" %}<strong>{{ flow_summary.draft }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Sent" %}<strong>{{ flow_summary.sent }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Partly received" %}<strong>{{ flow_summary.receiving }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Invoiced" %}<strong>{{ flow_summary.invoiced }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Ordered value" %}<strong>{{ flow_summary.ordered_value|floatformat:2 }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Received value" %}<strong>{{ flow_summary.received_value|floatformat:2 }}</strong></div>
+</div>
 
 {% if request.user.is_superuser or request.user.role == 'manager' or request.user.role == 'procurement' or request.user.role == 'super_admin' or perms.procurement.add_purchaseorder %}
 <div class="mms-actions" style="margin-bottom:1rem">
@@ -133,6 +145,7 @@
     <thead>
         <tr>
             <th>{% trans "PO Number" %}</th>
+            <th>{% trans "Request" %}</th>
             <th>{% trans "Supplier" %}</th>
             <th>{% trans "Invoice" %}</th>
             <th>{% trans "Status" %}</th>
@@ -149,6 +162,13 @@
                 {% if po.reorder_source %}
                 <a href="{% url 'purchase_order_detail' po.reorder_source.pk %}" class="mms-badge mms-badge--muted" title="{% trans 'Reordered from' %} {{ po.reorder_source.po_number }}" style="margin-left:0.25rem">↻ {{ po.reorder_source.po_number }}</a>
                 {% endif %}
+            </td>
+            <td>
+              {% for pr in po.purchase_requests.all %}
+                <a href="{% url 'pr_detail' pr.pk %}" title="{% trans 'Purchase request' %} #{{ pr.pk }}">#{{ pr.id }}</a>{% if not forloop.last %}, {% endif %}
+              {% empty %}
+                <span class="mms-badge mms-badge--muted">{% trans "none" %}</span>
+              {% endfor %}
             </td>
             <td>{{ po.supplier.name|default:"—" }}</td>
             <td>{{ po.supplier_invoice_number|default:"—" }}</td>
@@ -180,7 +200,7 @@
             </td>
         </tr>
     {% empty %}
-        <tr><td colspan="8">
+        <tr><td colspan="9">
             {% if status_filter or period %}
               No purchase orders match the current filters.
             {% else %}

@@ -4,15 +4,27 @@
 {% block title %}Supply — Requests{% endblock %}
 {% block page_heading %}{% trans "Purchase requests" %}{% endblock %}
 {% block content %}
+{% include "procurement/_procurement_tabs.html" with active="requests" %}
+
 {% if perm_create_purchase_request %}
 <div class="mms-actions" style="margin-bottom:1rem">
   <a class="mms-btn mms-btn--primary" href="{% url 'purchase_create' %}">{% trans "New request" %}</a>
 </div>
 {% endif %}
+
+{# Where the requests stand. The same counters sit above the order list. #}
+<div class="mms-flow-summary">
+  <div class="mms-flow-summary__item">{% trans "Pending" %}<strong>{{ flow_summary.pending }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Awaiting an order" %}<strong>{{ flow_summary.awaiting_order }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Awaiting delivery" %}<strong>{{ flow_summary.awaiting_receipt }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Invoiced" %}<strong>{{ flow_summary.invoiced }}</strong></div>
+  <div class="mms-flow-summary__item">{% trans "Cost booked" %}<strong>{{ flow_summary.cost_booked|floatformat:2 }}</strong></div>
+</div>
+
 <div class="mms-card">
   <div class="mms-table-wrap">
     <table class="mms-table">
-      <thead><tr><th>ID</th><th>WO</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th><th>{% trans "Linked PO" %}</th><th></th></tr></thead>
+      <thead><tr><th>ID</th><th>WO</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th><th>{% trans "Stage" %}</th><th>{% trans "Linked PO" %}</th><th></th></tr></thead>
       <tbody>
       {% for r in requests %}
       <tr style="cursor:pointer" onclick="window.location='{% url 'pr_detail' r.pk %}'">
@@ -21,6 +33,12 @@
         <td>{{ r.part.sku }}</td>
         <td>{{ r.quantity }}</td>
         <td><span class="{{ r.status|pr_status_badge_class }}">{{ r.get_status_display }}</span></td>
+
+        <td>
+          {% with stage=stages|dict_get:r.pk %}
+            {% if stage %}<span class="mms-badge mms-badge--muted">{{ stage }}</span>{% else %}—{% endif %}
+          {% endwith %}
+        </td>
 
         <td>
           {% if r.purchase_order %}

@@ -164,8 +164,19 @@ def purchase_request_create(request):
 @login_required
 @role_required(User.Role.MANAGER, User.Role.PROCUREMENT, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN)
 def purchase_list(request):
-    rows = PurchaseRequest.objects.select_related("part", "created_by", "supplier", "work_order", "purchase_order").order_by("-created_at")[:300]
-    return render(request, "procurement/pr_list.html", {"requests": rows})
+    rows = PurchaseRequest.objects.select_related(
+        "part", "created_by", "supplier", "work_order", "purchase_order",
+    ).prefetch_related("purchase_order__items").order_by("-created_at")[:300]
+    # The stage each request has reached, and the counters above the list.
+    from procurement.flow import stage_label, stage_of_pr, summary_for_requests
+
+    stages = {pr.pk: stage_label(stage_of_pr(pr)) for pr in rows}
+    context = {
+        "requests": rows,
+        "stages": stages,
+        "flow_summary": summary_for_requests(rows),
+    }
+    return render(request, "procurement/pr_list.html", context)
 
 
 @login_required
@@ -243,6 +254,8 @@ def purchase_request_detail(request, pk):
         mime_type__startswith='audio',
     ).order_by('-uploaded_at')
 
+    from procurement.flow import flow_for_pr
+
     context = {
         "pr": pr,
         "ancestors": ancestors,
@@ -252,6 +265,8 @@ def purchase_request_detail(request, pk):
         "related_eros": related_eros,
         "related_prs": related_prs,
         "pr_voice_attachments": pr_voice_attachments,
+        # The steps a request has passed through, with their real state.
+        "flow_steps": flow_for_pr(pr),
     }
     if tree_node is not None:
         context["machine"] = tree_node
@@ -359,9 +374,11 @@ def purchase_order_list(request):
     import re
     from django.db.models import Count, Sum
 
+    from procurement.flow import summary_for_orders
+
     qs = PurchaseOrder.objects.select_related(
         "supplier", "created_by", "handled_by"
-    ).prefetch_related("items")
+    ).prefetch_related("items", "purchase_requests")
 
     # Status filter
     status_filter = request.GET.get("status", "").strip()
@@ -405,7 +422,7 @@ def purchase_order_list(request):
         )
         supplier_rows = list(supplier_rows)
         supplier_grand_total = sum((row["total"] or 0) for row in supplier_rows)
-        pos = qs.order_by("-created_at")
+        pos = list(qs.order_by("-created_at"))
         return render(
             request,
             "procurement/po_list.html",
@@ -414,14 +431,15 @@ def purchase_order_list(request):
                 "pos": pos,
                 "supplier_rows": supplier_rows,
                 "supplier_grand_total": supplier_grand_total,
+                "flow_summary": summary_for_orders(pos),
             },
         )
 
-    rows = qs.order_by("-created_at")[:200]
+    rows = list(qs.order_by("-created_at")[:200])
     return render(
         request,
         "procurement/po_list.html",
-        {**base_ctx, "pos": rows},
+        {**base_ctx, "pos": rows, "flow_summary": summary_for_orders(rows)},
     )
 
 
@@ -718,12 +736,18 @@ def purchase_order_detail(request, pk):
             return redirect("purchase_order_detail", pk=pk)
     else:
         form = PurchaseOrderForm(instance=po)
+    from procurement.flow import flow_for_po
+
     return render(request, "procurement/po_detail.html", {
         "po": po,
         "form": form,
         "items_with_inventory": items_with_inventory,
         "sites": sites,
         "selected_site": selected_site,
+        # The steps the order has passed through, and the requests it
+        # came from — an order without its request is a dead end.
+        "flow_steps": flow_for_po(po),
+        "linked_requests": list(po.purchase_requests.all()),
     })
 
 

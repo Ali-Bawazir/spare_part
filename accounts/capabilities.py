@@ -36,6 +36,7 @@ _ALL_KEYS = (
     "issue_consumables",
     "view_consumables",
     "create_purchase_request",
+    "create_purchase_order",
     "view_procurement_requests",
     "view_purchase_orders",
     "procurement_officer_update",
@@ -118,6 +119,14 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
 
     # --- Procurement (web) ---
     create_purchase_request = role_in(User.Role.MANAGER)
+    # Creating an order (and converting a request into one) is open to
+    # the same roles the views accept. The templates asked for this
+    # capability before it existed, so the buttons were never shown.
+    create_purchase_order = role_in(
+        User.Role.PROCUREMENT,
+        User.Role.MANAGER,
+        User.Role.SUPER_ADMIN,
+    )
     view_procurement_requests = role_in(
         User.Role.MANAGER,
         User.Role.PROCUREMENT,
@@ -200,6 +209,7 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
         "issue_consumables": issue_consumables,
         "view_consumables": view_consumables,
         "create_purchase_request": create_purchase_request,
+        "create_purchase_order": create_purchase_order,
         "view_procurement_requests": view_procurement_requests,
         "view_purchase_orders": view_purchase_orders,
         "procurement_officer_update": procurement_officer_update,
