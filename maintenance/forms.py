@@ -88,17 +88,25 @@ class IssueReportForm(forms.ModelForm):
         )
         self.fields["issue_type"].queryset = FailureCategory.objects.filter(is_active=True)
         self.fields["failure_mode"].queryset = FailureMode.objects.filter(is_active=True)
+        # The machine the issue is raised against decides the failure
+        # category (a machine has one), and the category decides the modes
+        # on offer. The machine can arrive three ways: posted with the
+        # form, already on the instance, or preselected by the URL.
+        from .models import Machine as _M
+        bound_machine = None
+        machine_id = None
+        if self.is_bound:
+            machine_id = self.data.get("machine")
+        elif self.instance and self.instance.machine_id:
+            machine_id = self.instance.machine_id
+        elif self.initial.get("machine"):
+            machine_id = self.initial.get("machine")
+        if machine_id:
+            bound_machine = _M.objects.filter(pk=machine_id).first()
+
         # Component: only show components that match the bound machine (if any).
         # The dropdown on the template uses the same recursive descendant logic
         # via /machines/<id>/components/, so we must mirror it here.
-        from .models import Machine as _M
-        bound_machine = None
-        if self.is_bound:
-            bound_machine_id = self.data.get("machine")
-            if bound_machine_id:
-                bound_machine = _M.objects.filter(pk=bound_machine_id).first()
-        elif self.instance and self.instance.machine_id:
-            bound_machine = self.instance.machine
         if bound_machine is not None:
             if bound_machine.asset_level == 5:
                 comps = _M.objects.filter(pk=bound_machine.pk)
@@ -110,11 +118,15 @@ class IssueReportForm(forms.ModelForm):
             self.fields["component"].queryset = comps
         else:
             self.fields["component"].queryset = _M.objects.none()
-        if self.instance and self.instance.machine_id and self.instance.machine.failure_category_id:
-            self.fields["issue_type"].initial = self.instance.machine.failure_category_id
+        if bound_machine is not None and bound_machine.failure_category_id:
+            # The machine's own failure category is the starting point. This
+            # used to read self.instance.machine_id — on a fresh form the
+            # instance is unsaved, so it never fired and the category was
+            # never preselected.
+            self.fields["issue_type"].initial = bound_machine.failure_category_id
             self.fields["failure_mode"].queryset = FailureMode.objects.filter(
                 is_active=True,
-                category_id=self.instance.machine.failure_category_id
+                category_id=bound_machine.failure_category_id
             )
         if lock_asset:
             self.fields["machine"].disabled = True
@@ -123,6 +135,18 @@ class IssueReportForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        category = cleaned.get("issue_type")
+        mode = cleaned.get("failure_mode")
+        if category is not None:
+            # The modes on offer are the ones of the chosen category.
+            self.fields["failure_mode"].queryset = FailureMode.objects.filter(
+                is_active=True, category_id=category.pk,
+            )
+        if category is not None and mode is not None and mode.category_id != category.pk:
+            self.add_error(
+                "failure_mode",
+                _("The failure mode does not belong to the chosen failure category."),
+            )
         if cleaned.get("is_emergency"):
             # Emergency issues default to CRITICAL priority.
             cleaned["priority"] = MaintenanceIssue.Priority.CRITICAL

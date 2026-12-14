@@ -212,6 +212,10 @@
 
     function updateModeSelect(modes) {
         if (!modeSelect) return;
+        // Keep the choice the operator already made when it is still
+        // offered — the list used to be rebuilt from scratch and the
+        // selection was silently dropped on every category change.
+        var previous = modeSelect.value;
         modeSelect.innerHTML = '';
         var blankOpt = document.createElement('option');
         blankOpt.value = '';
@@ -223,6 +227,8 @@
             opt.textContent = m.code + ' — ' + m.name;
             modeSelect.appendChild(opt);
         });
+        var stillOffered = Array.from(modeSelect.options).some(function(o) { return o.value === previous; });
+        modeSelect.value = stillOffered ? previous : '';
     }
 
     // ─── Cascading Machine → Component dropdown ─────────────────────────────

@@ -132,3 +132,68 @@ class IssueFormMachineChoiceTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertFalse(MaintenanceIssue.objects.exists())
+
+
+class FailureCategoryTests(TestCase):
+    """The failure category follows the machine, the mode follows the category.
+
+    The category used to be read from the *instance* — on a fresh form the
+    instance is unsaved, so the machine's own category was never
+    preselected — and the mode list held every mode of every category, so
+    an issue could be saved with a mode that belonged to a different
+    category.
+    """
+
+    def setUp(self):
+        from maintenance.models import FailureCategory, FailureMode
+
+        self.category_a = FailureCategory.objects.create(
+            code="TSTMECH", name="Mechanical", is_active=True,
+        )
+        self.category_b = FailureCategory.objects.create(
+            code="TSTELEC", name="Electrical", is_active=True,
+        )
+        self.mode_a = FailureMode.objects.create(
+            code="TSTMECH-BRG", name="Bearing failure",
+            category=self.category_a, is_active=True,
+        )
+        self.mode_b = FailureMode.objects.create(
+            code="TSTELEC-NS", name="No start",
+            category=self.category_b, is_active=True,
+        )
+        self.machine = Machine.objects.create(
+            name="Press", qr_code="PR-3", asset_level=3, is_active=True,
+            failure_category=self.category_a,
+        )
+        self.operator = User.objects.create_user(
+            username="op_fail", password="pass1234", role=User.Role.OPERATOR,
+        )
+
+    def test_the_machine_category_is_preselected(self):
+        form = IssueReportForm(initial={"machine": self.machine.pk})
+        self.assertEqual(form.fields["issue_type"].initial, self.category_a.pk)
+
+    def test_the_mode_list_follows_the_machine_category(self):
+        form = IssueReportForm(initial={"machine": self.machine.pk})
+        offered = set(form.fields["failure_mode"].queryset.values_list("pk", flat=True))
+        self.assertIn(self.mode_a.pk, offered)
+        self.assertNotIn(self.mode_b.pk, offered)
+
+    def test_a_mode_from_another_category_is_refused(self):
+        form = IssueReportForm(data={
+            "machine": self.machine.pk,
+            "issue_type": self.category_b.pk,
+            "failure_mode": self.mode_a.pk,
+            "description": "Mixed up",
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn("failure_mode", form.errors)
+
+    def test_a_mode_of_the_chosen_category_is_accepted(self):
+        form = IssueReportForm(data={
+            "machine": self.machine.pk,
+            "issue_type": self.category_a.pk,
+            "failure_mode": self.mode_a.pk,
+            "description": "Bearing noise",
+        })
+        self.assertTrue(form.is_valid(), form.errors)
