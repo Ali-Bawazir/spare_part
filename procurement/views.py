@@ -764,6 +764,25 @@ def purchase_order_detail(request, pk):
     })
 
 
+def _locked_po_items(po_id):
+    """The lines of an order, locked for the duration of a receipt.
+
+    ``of=("self",)`` is not a detail: the part of a line is a nullable
+    relation, so ``select_related`` makes a LEFT OUTER JOIN, and
+    PostgreSQL refuses to lock the nullable side of an outer join —
+    "FOR UPDATE cannot be applied to the nullable side of an outer
+    join". Without the restriction every goods receipt answered 500.
+    Naming the table keeps the lock on the lines, which is what the
+    receipt needs, and leaves the joined part alone.
+    """
+    return (
+        PurchaseOrderItem.objects
+        .select_for_update(of=("self",))
+        .filter(purchase_order_id=po_id)
+        .select_related("part")
+    )
+
+
 @login_required
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_receive(request, pk):
@@ -853,11 +872,7 @@ def purchase_order_receive(request, pk):
         # Lock the PO and its lines: two receipts of the same PO running at
         # the same time must not both add the same quantities.
         PurchaseOrder.objects.select_for_update().get(pk=po.pk)
-        items = list(
-            PurchaseOrderItem.objects.select_for_update()
-            .filter(purchase_order_id=po.pk)
-            .select_related("part")
-        )
+        items = list(_locked_po_items(po.pk))
         # Persist supplier invoice ref to the PO (fix invoice-capture bug).
         if supplier_invoice_ref:
             po.supplier_invoice_number = supplier_invoice_ref
