@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% load static %}
+{% block title %}{% trans "Company logo" %}{% endblock %}
+{% block page_heading %}{% trans "Company logo and name" %}{% endblock %}
+{% block content %}
+<div style="display:grid;grid-template-columns:1fr 340px;gap:1rem" class="mms-company-page">
+  <div>
+    <div class="mms-card" style="margin-bottom:1rem">
+      <div class="mms-card-header"><h5>{% trans "The mark" %}</h5></div>
+      <div class="mms-card-body">
+        {% if mark.url %}
+        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+          <img src="{{ mark.url }}" alt="{{ company_name }}"
+               style="max-height:90px;max-width:260px;background:#f7f9fb;border:1px solid #d5dce2;border-radius:8px;padding:10px">
+          <div>
+            <p style="margin:0 0 .25rem"><strong>{{ company_name }}</strong></p>
+            <p class="text-muted" style="margin:0;font-size:.85rem">{{ company_tagline }}</p>
+          </div>
+        </div>
+        <p class="text-muted" style="margin:.75rem 0 0;font-size:.85rem">
+          {% if uploaded %}
+            {% trans "This is the logo that was uploaded; it is used on the purchase orders and requests, in the sidebar, on the sign-in page and as the browser icon." %}
+          {% else %}
+            {% trans "This is the logo that came with the system. Uploading a file replaces it everywhere, without a deployment." %}
+          {% endif %}
+        </p>
+        {% else %}
+        <p class="text-muted" style="margin:0">{% trans "No logo is set." %}</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="mms-card" style="margin-bottom:1rem">
+      <div class="mms-card-header"><h5>{% trans "Replace it" %}</h5></div>
+      <div class="mms-card-body">
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required
+                 style="display:block;margin-bottom:.75rem">
+          <button type="submit" class="mms-btn mms-btn--primary">{% trans "Upload the logo" %}</button>
+        </form>
+        {% if uploaded %}
+        <form method="post" style="margin-top:.75rem" onsubmit="return confirm('{% trans 'Remove the uploaded logo and use the one that came with the system?' %}')">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="remove">
+          <button type="submit" class="mms-btn mms-btn--ghost">{% trans "Remove the uploaded logo" %}</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="mms-card">
+      <div class="mms-card-header"><h5>{% trans "Where it is used" %}</h5></div>
+      <div class="mms-card-body">
+        <ul style="margin:0;padding-left:1.1rem;font-size:.875rem;line-height:1.9">
+          <li>{% trans "The purchase order and the purchase request (the printed documents)" %}</li>
+          <li>{% trans "The sidebar, on every page" %}</li>
+          <li>{% trans "The sign-in page" %}</li>
+          <li>{% trans "The browser icon" %}</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

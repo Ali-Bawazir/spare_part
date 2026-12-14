@@ -1722,6 +1722,7 @@ class Attachment(models.Model):
         CONSUMABLE_ASSIGNMENT = "consumable_assignment"
         PM_SCHEDULE = "pm_schedule"
         MACHINE_LOG = "machine_log"
+        COMPANY_PROFILE = "company_profile"
 
     entity_type = models.CharField(max_length=32, choices=EntityType.choices)
     entity_id = models.PositiveIntegerField()

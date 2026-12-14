@@ -200,3 +200,23 @@ def _nav_cache_key(user, caps) -> str:
         f"mms.nav.badges.v{version}.{user.pk}."
         f"{getattr(user, 'role', '')}.{digest}"
     )
+
+
+def company_logo(request):
+    """The company's mark, for the sidebar, the login page and the favicon.
+
+    The uploaded one wins; the one that came with the project is the
+    fallback. It is asked for once per request and answered from the
+    storage, not from a database query: the mark is read from the
+    object store or from the project files.
+    """
+    from mms.company import company_name, company_tagline, logo, logo_url
+
+    mark = logo("mark")
+    return {
+        "company_logo_url": mark.url,
+        "company_wordmark_url": logo_url("wordmark"),
+        "company_lockup_url": logo_url("lockup"),
+        "company_name": company_name(),
+        "company_tagline": company_tagline(),
+    }

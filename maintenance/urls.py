@@ -113,6 +113,7 @@ urlpatterns = [
     path("kpis/reporters/", views.reporters_report, name="reporters_report"),
     path("repairs/<int:pk>/accept/", views.repair_manager_accept, name="repair_manager_accept"),
     path("attachments/<str:entity_type>/<int:entity_id>/", views.attachment_list, name="attachment_list"),
+    path("company/", views.company_profile, name="company_profile"),
     path("attachments/upload/", views.attachment_upload, name="attachment_upload"),
     path("attachments/upload-pending/", views.attachment_upload_pending, name="attachment_upload_pending"),
     path("attachments/<int:pk>/delete/", views.attachment_delete, name="attachment_delete"),

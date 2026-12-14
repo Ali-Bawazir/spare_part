@@ -30,29 +30,38 @@ from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest
 def pdf_text(content: bytes) -> str:
     """The text of a generated PDF.
 
-    The content stream is ASCII85 + Flate; this decodes it so the test
-    can look for what the reader sees.
+    The streams are ASCII85 + Flate. A document with the company's mark
+    in it holds several — the page content and the picture — so every
+    stream is decoded and the ones that carry text are joined.
     """
-    marker = content.find(b"/ASCII85Decode")
-    if marker == -1:
-        return ""
-    start = content.find(b"stream", marker)
-    if start == -1:
-        return ""
-    start += len(b"stream")
-    while content[start:start + 1] in (b"\r", b"\n"):
-        start += 1
-    end = content.find(b"endstream", start)
-    raw = content[start:end].strip()
-    if raw.endswith(b"~>"):
-        raw = raw[:-2]
-    try:
-        out = zlib.decompress(
-            base64.a85decode(raw, adobe=False, ignorechars=b" \n\r\t")
-        )
-    except Exception:
-        return ""
-    return out.decode("latin-1")
+    pieces = []
+    position = 0
+    while True:
+        marker = content.find(b"/ASCII85Decode", position)
+        if marker == -1:
+            break
+        start = content.find(b"stream", marker)
+        if start == -1:
+            break
+        start += len(b"stream")
+        while content[start:start + 1] in (b"\r", b"\n"):
+            start += 1
+        end = content.find(b"endstream", start)
+        if end == -1:
+            break
+        position = end
+        raw = content[start:end].strip()
+        if raw.endswith(b"~>"):
+            raw = raw[:-2]
+        try:
+            out = zlib.decompress(
+                base64.a85decode(raw, adobe=False, ignorechars=b" \n\r\t")
+            ).decode("latin-1")
+        except Exception:
+            continue
+        if "Tj" in out or "TJ" in out:
+            pieces.append(out)
+    return "\n".join(pieces)
 
 
 class PdfTestCase(TestCase):
@@ -139,7 +148,8 @@ class PurchaseOrderPdfTests(PdfTestCase):
         self.client.force_login(self.manager)
         response = self.client.get(reverse("purchase_order_pdf", kwargs={"pk": po.pk}))
         text = pdf_text(response.content)
-        self.assertIn("Bawazir Maintenance", text)
+        from mms.company import company_name
+        self.assertIn(company_name(), text)
         self.assertIn(po.po_number, text)
         self.assertIn(self.site.name, text)
         self.assertIn("Purchase order", text)
@@ -199,7 +209,7 @@ class SectionStyleTests(TestCase):
         self.assertEqual(paragraphs[0].style.textColor, colors.white)
         background = [cmd for cmd in table._bkgrndcmds if cmd[0] == "BACKGROUND"]
         self.assertTrue(background)
-        self.assertEqual(background[0][3], colors.HexColor("#1e3a5f"))
+        self.assertEqual(background[0][3], colors.HexColor("#2a3f83"))
 
 
 class MoneyTests(TestCase):
@@ -255,7 +265,8 @@ class PurchaseRequestPdfTests(PdfTestCase):
         self.client.force_login(self.manager)
         response = self.client.get(reverse("purchase_request_pdf", kwargs={"pk": pr.pk}))
         text = pdf_text(response.content)
-        self.assertIn("Bawazir Maintenance", text)
+        from mms.company import company_name
+        self.assertIn(company_name(), text)
         self.assertIn(f"PR-{pr.pk}", text)
         self.assertIn("PDF-1", text)
         self.assertIn(self.manager.username, text)

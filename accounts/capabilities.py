@@ -42,6 +42,7 @@ _ALL_KEYS = (
     "procurement_officer_update",
     "procurement_receive",
     "procurement_pdf",
+    "company_profile",
     "pm_schedule_manage",
     "tools_search",
     "tools_list",
@@ -143,6 +144,8 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
     # Downloading the purchase request and the purchase order as a
     # document. The maintenance manager needs it as much as the
     # procurement officer.
+    # The company's mark and name: the manager keeps them current.
+    company_profile = role_in(User.Role.MANAGER, User.Role.SUPER_ADMIN)
     procurement_pdf = role_in(
         User.Role.MANAGER,
         User.Role.PROCUREMENT,
@@ -224,6 +227,7 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
         "procurement_officer_update": procurement_officer_update,
         "procurement_receive": procurement_receive,
         "procurement_pdf": procurement_pdf,
+        "company_profile": company_profile,
         "pm_schedule_manage": pm_schedule_manage,
         "tools_search": tools_search,
         "tools_list": tools_list,

@@ -69,7 +69,9 @@ LOGOUT_REDIRECT_URL = "/accounts/login/"
 # The name and the mark that head every printed document (a purchase
 # order, a purchase request). The mark is drawn as vectors; set
 # MMS_PDF_LOGO to a PNG or JPEG to use the company's own file instead.
-MMS_COMPANY_NAME = os.environ.get("MMS_COMPANY_NAME", "Bawazir Maintenance")
+MMS_COMPANY_NAME = os.environ.get(
+    "MMS_COMPANY_NAME", "Taya Bawazir & Partner Co. For Plastics LTD.",
+)
 MMS_COMPANY_TAGLINE = os.environ.get(
     "MMS_COMPANY_TAGLINE", "Maintenance & Spare Parts Management",
 )
@@ -142,6 +144,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
                 "maintenance.context_processors.mms_nav",
+                "maintenance.context_processors.company_logo",
             ],
         },
     },
@@ -353,6 +356,12 @@ else:
 # files live at <MEDIA_ROOT_PREFIX>/<entity_type>/<id>/<filename> so a
 # future entity needs no upload-path code change.
 MEDIA_ROOT_PREFIX = os.environ.get("MMS_MEDIA_ROOT_PREFIX", "attachments")
+
+# Without a bucket the files live on disk and are served from /media/
+# (the development route in mms/urls.py). With a bucket the address
+# comes from the CDN and this is not used.
+if not _MEDIA_BUCKET:
+    MEDIA_URL = "/media/"
 
 # File Upload Settings
 FILE_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024  # 100 MB upper bound; per-type limits enforced in views

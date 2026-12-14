@@ -1,5 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
+import re
+
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView
 from django.conf import settings
@@ -61,3 +63,14 @@ urlpatterns = [
     # is expected to run a local web server that serves /media/ from
     # MEDIA_ROOT, or to set MMS_MEDIA_BUCKET for local S3 testing.
 ]
+# In development the uploaded files live on disk and nothing serves
+# them (the CDN does that in production), so a page that shows an
+# uploaded picture would show a broken image. This route is for the
+# development machine only.
+if settings.DEBUG:
+    from django.views.static import serve as _serve_media
+
+    urlpatterns += [
+        re_path(r"^media/(?P<path>.*)$", _serve_media, {"document_root": settings.MEDIA_ROOT}),
+    ]
+

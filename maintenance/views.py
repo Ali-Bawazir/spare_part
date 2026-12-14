@@ -5530,6 +5530,104 @@ def repair_manager_accept(request, pk):
 
 
 @login_required
+@role_required(User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def company_profile(request):
+    """The company's mark.
+
+    The mark that heads the printed documents, the sidebar, the login
+    page and the favicon. The one that came with the project is the
+    default; uploading a file here replaces it everywhere, without a
+    deploy, and removing it brings the default back.
+    """
+    from mms.company import (
+        LOGO_ENTITY_ID,
+        LOGO_ENTITY_TYPE,
+        company_name,
+        company_tagline,
+        logo,
+    )
+    from mms.utils.uploads import (
+        UploadPreparationError,
+        prepare_upload,
+        validate_uploaded_file,
+    )
+    from .models import Attachment
+
+    if request.method == "POST":
+        if request.POST.get("action") == "remove":
+            removed = 0
+            for attachment in Attachment.objects.filter(
+                entity_type=LOGO_ENTITY_TYPE, entity_id=LOGO_ENTITY_ID,
+            ):
+                if attachment.file:
+                    try:
+                        attachment.file.delete(save=False)
+                    except Exception:
+                        pass
+                attachment.delete()
+                removed += 1
+            if removed:
+                messages.success(request, _("The company logo was removed."))
+            return redirect("company_profile")
+
+        uploaded = request.FILES.get("logo")
+        if uploaded is None:
+            messages.error(request, _("Choose a file to upload."))
+            return redirect("company_profile")
+
+        content_type = getattr(uploaded, "content_type", "") or ""
+        ok, message = validate_uploaded_file(uploaded, content_type=content_type)
+        if not ok:
+            messages.error(request, message)
+            return redirect("company_profile")
+        if not content_type.startswith("image/"):
+            # The mark is drawn on the documents, so it has to be a
+            # picture — a PDF would be accepted by the general rule.
+            messages.error(request, _("The logo must be an image (PNG, JPEG or WEBP)."))
+            return redirect("company_profile")
+        try:
+            uploaded, content_type = prepare_upload(uploaded, content_type=content_type)
+        except UploadPreparationError as exc:
+            messages.error(request, str(exc))
+            return redirect("company_profile")
+
+        # One mark at a time: the old one goes, with its file.
+        for attachment in Attachment.objects.filter(
+            entity_type=LOGO_ENTITY_TYPE, entity_id=LOGO_ENTITY_ID,
+        ):
+            if attachment.file:
+                try:
+                    attachment.file.delete(save=False)
+                except Exception:
+                    pass
+            attachment.delete()
+
+        attachment = Attachment.objects.create(
+            entity_type=LOGO_ENTITY_TYPE,
+            entity_id=LOGO_ENTITY_ID,
+            file=uploaded,
+            filename=uploaded.name,
+            size_bytes=uploaded.size or 0,
+            mime_type=content_type,
+            uploaded_by=request.user,
+            is_primary=True,
+        )
+        attachment.width = getattr(uploaded, "width", 0) or 0
+        attachment.height = getattr(uploaded, "height", 0) or 0
+        attachment.save(update_fields=["width", "height"])
+        messages.success(request, _("The company logo was updated."))
+        return redirect("company_profile")
+
+    mark = logo("mark")
+    return render(request, "maintenance/company_profile.html", {
+        "mark": mark,
+        "uploaded": mark.source == "uploaded",
+        "company_name": company_name(),
+        "company_tagline": company_tagline(),
+    })
+
+
+@login_required
 @require_POST
 def attachment_upload(request):
     """Handle file upload for any entity.

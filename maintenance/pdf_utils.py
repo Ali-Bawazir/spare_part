@@ -191,7 +191,7 @@ def _section(title: str) -> list:
             [[Paragraph(str(title), section_style)]],
             colWidths=[170 * mm],
             style=TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#1e3a5f")),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#2a3f83")),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 6),
                 ("TOPPADDING", (0, 0), (-1, -1), 3.5),
@@ -268,8 +268,8 @@ def signature_block(labels: Optional[list] = None) -> Table:
 # be put in later through MMS_PDF_LOGO without touching the code.
 # ---------------------------------------------------------------------------
 
-BRAND_TEAL = "#0f6e6b"
-BRAND_INK = "#12181c"
+BRAND_TEAL = "#57b8d4"   # the cyan of the company's mark
+BRAND_INK = "#2a3f83"   # the navy of the company's mark
 BRAND_MUTED = "#5b6873"
 BRAND_RULE = "#d5dce2"
 BRAND_PAPER = "#ffffff"
@@ -385,6 +385,25 @@ def _logo_flowable(size: float = 46):
     return logo_drawing(size)
 
 
+def _company_logo():
+    """The company's mark, ready for the page.
+
+    The small print variant when the mark comes with the project (the
+    PDF embeds the bitmap as it is, so a big file makes a big
+    document); the uploaded one whatever its size.
+    """
+    from mms.company import print_logo
+
+    try:
+        mark = print_logo()
+        if mark.is_empty:
+            return None
+        return mark
+    except Exception as exc:  # a missing logo must not break a document
+        logger.warning("The company logo could not be used: %s", exc)
+        return None
+
+
 def _make_canvas_class():
     """A canvas that knows how many pages the document has.
 
@@ -435,18 +454,39 @@ def _paint_page_start(canvas, doc, *, doc_type, doc_number, site_name):
     band_top = height - 11 * mm
 
     # --- the mark ----------------------------------------------------------
-    plate = 12.5 * mm
-    plate_y = band_top - plate
-    canvas.setFillColor(colors.HexColor(BRAND_TEAL))
-    canvas.roundRect(left, plate_y, plate, plate, 2.5 * mm, stroke=0, fill=1)
+    mark_height = 12.5 * mm
+    mark_width = mark_height
+    mark_bottom = band_top - mark_height
 
-    mark = logo_drawing(plate * 0.80, gear_color="#ffffff", bolt_color=BRAND_TEAL)
-    # The transform is (scale, skew, scale, translate x, translate y).
-    mark.transform = (0.80, 0, 0, 0.80, left + plate * 0.10, plate_y + plate * 0.10)
-    mark.drawOn(canvas, 0, 0)
+    logo = _company_logo()
+    if logo is not None:
+        # The company's own mark, drawn from the file.
+        from reportlab.lib.utils import ImageReader
+
+        reader = ImageReader(BytesIO(logo.data))
+        image_width, image_height = reader.getSize()
+        if image_height:
+            mark_width = mark_height * image_width / image_height
+        canvas.drawImage(
+            reader, left, mark_bottom, width=mark_width, height=mark_height,
+            preserveAspectRatio=True, anchor="sw", mask="auto",
+        )
+    else:
+        # No mark on file: the drawn one, on a plate of the brand teal.
+        plate = 12.5 * mm
+        mark_width = plate
+        canvas.setFillColor(colors.HexColor(BRAND_TEAL))
+        canvas.roundRect(left, band_top - plate, plate, plate, 2.5 * mm, stroke=0, fill=1)
+        mark = logo_drawing(plate * 0.80, gear_color="#ffffff", bolt_color=BRAND_TEAL)
+        # The transform is (scale, skew, scale, translate x, translate y).
+        mark.transform = (
+            0.80, 0, 0, 0.80,
+            left + plate * 0.10, band_top - plate + plate * 0.10,
+        )
+        mark.drawOn(canvas, 0, 0)
 
     # --- the company -------------------------------------------------------
-    text_x = left + plate + 5 * mm
+    text_x = left + mark_width + 4 * mm
     canvas.setFillColor(colors.HexColor(BRAND_INK))
     canvas.setFont("Helvetica-Bold", 13)
     canvas.drawString(text_x, band_top - 5.0 * mm, company_name())

@@ -12,6 +12,7 @@
   Sans Arabic + IBM Plex Mono). No third-party request on the critical
   path, and the Arabic script has a proper typeface of its own.
 {% endcomment %}
+  {% if company_logo_url %}<link rel="icon" type="image/png" href="{{ company_logo_url }}">{% endif %}
   <link rel="stylesheet" href="{% static 'css/mms-tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/mms.css' %}">
   {% comment %}
@@ -29,6 +30,7 @@
 <div class="mms-app" id="mms-app">
   <aside class="mms-sidebar" id="mms-sidebar">
     <div class="mms-brand">
+      {% if company_logo_url %}<img class="mms-brand-mark" src="{{ company_logo_url }}" alt="{{ company_name }}" width="34" height="34">{% endif %}
       <div class="mms-brand-title">{% trans "Bawazir MMS" %}</div>
       <div class="mms-brand-sub">{% trans "Maintenance & spare parts" %}</div>
     </div>
@@ -95,6 +97,12 @@
       {% if user.role == 'manager' or user.role == 'procurement' or user.role == 'super_admin' %}
       <a href="{% url 'supplier_analytics' %}" class="mms-nav-link{% if current_url_name == 'supplier_analytics' %} is-active{% endif %}">
         <span>{% trans "Supplier analytics" %}</span>
+      </a>
+      {% endif %}
+      {% if perm_company_profile %}
+      <div class="mms-nav-section" data-section="company">{% trans "Company" %}</div>
+      <a href="{% url 'company_profile' %}" class="mms-nav-link{% if current_url_name == 'company_profile' %} is-active{% endif %}">
+        <span>{% trans "Logo and name" %}</span>
       </a>
       {% endif %}
       {% endif %}

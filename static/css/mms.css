@@ -57,6 +57,13 @@ body.mms-body {
   border-bottom: 1px solid #e2e8f0;
 }
 
+.mms-brand-mark {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 0.45rem;
+}
+
 .mms-brand-title {
   font-weight: 800;
   font-size: 1.2rem;
@@ -1206,6 +1213,13 @@ body.mms-nav-locked {
 }
 
 .mms-login-brand { text-align: center; margin-bottom: 1.5rem; }
+
+.mms-login-mark {
+  display: block;
+  margin: 0 auto 1rem;
+  max-width: 260px;
+  height: auto;
+}
 
 .mms-login-brand h1 {
   margin: 0;

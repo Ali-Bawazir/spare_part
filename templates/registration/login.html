@@ -7,12 +7,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% trans "Sign in — Bawazir MMS" %}</title>
   {# The typefaces are served from this app — no third-party request. #}
+  {% if company_logo_url %}<link rel="icon" type="image/png" href="{{ company_logo_url }}">{% endif %}
   <link rel="stylesheet" href="{% static 'css/mms-tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/mms.css' %}">
 </head>
 <body class="mms-login-body" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}">
   <div class="mms-login-card">
     <div class="mms-login-brand">
+      {% if company_wordmark_url %}<img class="mms-login-mark" src="{{ company_wordmark_url }}" alt="{{ company_name }}">{% endif %}
       <h1>{% trans "Bawazir MMS" %}</h1>
       <p>{% trans "Factory maintenance &amp; spare parts" %}</p>
     </div>

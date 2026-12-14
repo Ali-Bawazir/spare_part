@@ -56,3 +56,6 @@ node_modules/screenshots/
 .scratch/
 screenshots/
 .devtools-screenshots/
+
+# The artwork the logo was cut from (a screenshot of the sheet)
+Screenshot *.png
