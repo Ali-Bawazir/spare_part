@@ -844,7 +844,14 @@ def purchase_order_receive(request, pk):
                         continue  # nothing to do for this line
 
                     remaining = item.ordered_qty - item.received_qty
-                    if arrived > remaining and remaining > 0:
+                    if remaining < 0:
+                        remaining = Decimal("0")
+                    if arrived > remaining:
+                        # Everything is capped by what is still owed — also
+                        # when the line is already fully received. The old
+                        # condition ("and remaining > 0") let a line that
+                        # was complete receive more than it was ordered for,
+                        # and the stock was over-added.
                         messages.warning(
                             request,
                             _("%(sku)s: receiving %(arrived)s exceeds remaining %(remaining)s — capped.") % {
