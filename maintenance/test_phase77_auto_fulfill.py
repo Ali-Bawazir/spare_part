@@ -28,7 +28,8 @@ from maintenance.models import (
     CostTransaction, Site, WorkOrder, WorkOrderCost, Machine,
 )
 from procurement.models import (
-    PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier,
+    PurchaseOrder, PurchaseOrderAllocation, PurchaseOrderItem,
+    PurchaseRequest, Supplier,
 )
 
 
@@ -94,12 +95,20 @@ def _create_po(supplier, prs, part, qty, manager, unit_price=Decimal("12.00")):
         supplier=supplier, status=PurchaseOrder.Status.SENT,
         created_by=manager,
     )
-    for pr in prs:
-        po.purchase_requests.add(pr)
-    PurchaseOrderItem.objects.create(
+    item = PurchaseOrderItem.objects.create(
         purchase_order=po, part=part, ordered_qty=qty,
         negotiated_unit_price=unit_price,
     )
+    # The allocations say where the quantity is meant to go; the auto
+    # issue follows them.
+    for pr in prs:
+        PurchaseOrderAllocation.objects.create(
+            purchase_order_item=item,
+            purpose=PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST,
+            purchase_request=pr,
+            work_order=pr.work_order,
+            quantity_allocated=pr.quantity,
+        )
     return po
 
 
@@ -113,6 +122,11 @@ def _set_received(po, good_qty):
         inv = item.part.inventory_items.first()
         inv.quantity_available += good_qty
         inv.save()
+        # What arrived is recorded against each destination.
+        for allocation in item.allocations.all():
+            allocation.quantity_received = good_qty
+            allocation.sync_status()
+            allocation.save(update_fields=["quantity_received", "status", "updated_at"])
     if all(item.received_qty >= item.ordered_qty for item in po.items.all()):
         po.status = PurchaseOrder.Status.RECEIVED
     else:

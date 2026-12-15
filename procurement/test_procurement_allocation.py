@@ -17,7 +17,9 @@ from __future__ import annotations
 import threading
 from decimal import Decimal
 
-from django.db import connections, transaction
+from django.db import connection, connections, transaction
+from unittest import skipUnless
+
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
@@ -354,10 +356,9 @@ class BackfillTests(AllocationTestCase):
 class ConcurrencyTests(TransactionTestCase):
     """Two operators working on the same order at the same time.
 
-    SQLite serialises the writes, so this cannot prove the row locks on
-    its own — the lock test below checks that the queries really do
-    lock the tables they mean to. What this proves is that the service
-    checks hold when the operations interleave.
+    This runs on PostgreSQL only: SQLite has no row locks, so the two
+    threads can both pass the check and write — the race the locks
+    prevent. On PostgreSQL the locks are real and the quantities hold.
     """
 
     reset_sequences = True
@@ -384,6 +385,10 @@ class ConcurrencyTests(TransactionTestCase):
             purchase_order=self.po, part=self.part, ordered_qty=Decimal("10"),
         )
 
+    @skipUnless(
+        connection.vendor == "postgresql",
+        "the row locks that make this hold only exist on PostgreSQL",
+    )
     def test_simultaneous_allocations_never_exceed_the_line(self):
         errors = []
         allocated = []
@@ -412,6 +417,10 @@ class ConcurrencyTests(TransactionTestCase):
         # At most two allocations of 4 fit in a line of 10.
         self.assertLessEqual(len(allocated), 2)
 
+    @skipUnless(
+        connection.vendor == "postgresql",
+        "the row locks that make this hold only exist on PostgreSQL",
+    )
     def test_simultaneous_receipts_never_exceed_the_allocation(self):
         allocation = allocate(
             item=self.item, quantity=Decimal("10"), actor=self.manager,

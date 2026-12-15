@@ -812,9 +812,12 @@ def purchase_order_receive(request, pk):
         of the receipt, so two users receiving the same PO at the same time
         cannot both add the same quantities.
     """
+    from procurement.allocation import apply_receipt
+    from procurement.models import PurchaseOrderAllocation
+
     po = get_object_or_404(
         PurchaseOrder.objects.prefetch_related(
-            "items", "items__part", "purchase_requests"
+            "items", "items__part", "purchase_requests", "items__allocations"
         ),
         pk=pk,
     )
@@ -840,10 +843,22 @@ def purchase_order_receive(request, pk):
         form_tokens = dict(request.session.get("po_receive_form_tokens") or {})
         form_tokens[str(pk)] = receive_token
         request.session["po_receive_form_tokens"] = form_tokens
+        # The receipt is recorded against the allocations: each line
+        # shows where its quantity is meant to go.
+        from procurement.models import PurchaseOrderAllocation
+
+        lines = []
+        for item in po.items.all():
+            allocations = list(
+                item.allocations
+                .exclude(status=PurchaseOrderAllocation.Status.CANCELLED)
+                .select_related("work_order", "purchase_request")
+            )
+            lines.append({"item": item, "allocations": allocations})
         return render(
             request,
             "procurement/po_receive.html",
-            {"po": po, "receive_token": receive_token},
+            {"po": po, "receive_token": receive_token, "lines": lines},
         )
 
     # Idempotency: a token that was already processed for this PO means the
@@ -882,9 +897,34 @@ def purchase_order_receive(request, pk):
             # cleanly; the receipt as a whole stays atomic (see below).
             try:
                 with transaction.atomic():
-                    good = _to_decimal(request.POST.get(f"good_qty_{item.pk}")) or Decimal("0")
-                    damaged = _to_decimal(request.POST.get(f"damaged_qty_{item.pk}")) or Decimal("0")
-                    rejected = _to_decimal(request.POST.get(f"rejected_qty_{item.pk}")) or Decimal("0")
+                    allocations = list(
+                        item.allocations
+                        .exclude(status=PurchaseOrderAllocation.Status.CANCELLED)
+                        .select_related("work_order", "purchase_request")
+                    )
+                    if allocations:
+                        # The quantities are recorded against each
+                        # destination, so the line's received total is the
+                        # sum of its allocations' receipts.
+                        good = sum(
+                            (_to_decimal(request.POST.get(f"good_qty_{a.pk}")) or Decimal("0"))
+                            for a in allocations
+                        )
+                        damaged = sum(
+                            (_to_decimal(request.POST.get(f"damaged_qty_{a.pk}")) or Decimal("0"))
+                            for a in allocations
+                        )
+                        rejected = sum(
+                            (_to_decimal(request.POST.get(f"rejected_qty_{a.pk}")) or Decimal("0"))
+                            for a in allocations
+                        )
+                    else:
+                        # A line with no allocation (an order made before
+                        # the allocations existed) is received as a whole
+                        # into the stock.
+                        good = _to_decimal(request.POST.get(f"good_qty_{item.pk}")) or Decimal("0")
+                        damaged = _to_decimal(request.POST.get(f"damaged_qty_{item.pk}")) or Decimal("0")
+                        rejected = _to_decimal(request.POST.get(f"rejected_qty_{item.pk}")) or Decimal("0")
                     actual_price = _to_decimal(request.POST.get(f"actual_unit_price_{item.pk}"))
 
                     # What physically arrived at the warehouse (excludes rejected units
@@ -939,6 +979,20 @@ def purchase_order_receive(request, pk):
                     # negotiated_unit_price). With update_fields=, Django skips
                     # the model's save() and total_price would stay stale.
                     item.save()
+
+                    # What arrived is recorded against each destination.
+                    for allocation in allocations:
+                        arrived_here = (
+                            (_to_decimal(request.POST.get(f"good_qty_{allocation.pk}")) or Decimal("0"))
+                            + (_to_decimal(request.POST.get(f"damaged_qty_{allocation.pk}")) or Decimal("0"))
+                        )
+                        if arrived_here <= 0:
+                            continue
+                        apply_receipt(
+                            allocation=allocation,
+                            quantity=arrived_here,
+                            actor=request.user,
+                        )
 
                     # Stock in good units (to available)
                     if good > 0:
@@ -997,14 +1051,22 @@ def purchase_order_receive(request, pk):
                         except Exception as e:
                             logger.warning("reallocate_for_part(%s) failed: %s", item.part.sku, e)
 
-                    # Per-line notification (legacy path — still works)
+                    # Per-line notification: one for each destination the
+                    # quantity was meant for, with the quantity that was
+                    # received for it.
                     from maintenance.notifications import notify_wo_part_received
-                    for pr in po.purchase_requests.all():
-                        if pr.work_order_id and good > 0:
+                    for allocation in allocations:
+                        work_order = allocation.work_order
+                        if work_order is None and allocation.purchase_request_id:
+                            work_order = allocation.purchase_request.work_order
+                        good_here = _to_decimal(
+                            request.POST.get(f"good_qty_{allocation.pk}")
+                        ) or Decimal("0")
+                        if work_order is not None and good_here > 0:
                             notify_wo_part_received(
-                                work_order=pr.work_order,
+                                work_order=work_order,
                                 part=item.part,
-                                qty=good,
+                                qty=good_here,
                                 po=po,
                                 actor=request.user,
                             )
@@ -1050,13 +1112,32 @@ def purchase_order_receive(request, pk):
             po.status = PurchaseOrder.Status.PARTIAL_RECEIVED
         po.save(update_fields=["status", "received_at", "updated_at"])
 
-        # Update PR statuses
-        for pr in po.purchase_requests.all():
-            pr.status = (
-                PurchaseRequest.Status.FULFILLED
-                if po.status == PurchaseOrder.Status.RECEIVED
-                else PurchaseRequest.Status.PARTIALLY_FULFILLED
+        # Update the request statuses. A request is fulfilled by what
+        # was received **for it** — its own allocations — not by the
+        # order's state: one order can serve several requests, and a
+        # request can be fulfilled by several orders.
+        from procurement.allocation import allocated_for_request
+
+        requests_with_allocations = PurchaseRequest.objects.filter(
+            po_allocations__purchase_order_item__purchase_order=po,
+        ).distinct()
+        for pr in requests_with_allocations:
+            allocations = list(
+                pr.po_allocations.exclude(
+                    status=PurchaseOrderAllocation.Status.CANCELLED,
+                )
             )
+            if not allocations:
+                continue
+            received_for_pr = sum(
+                (a.quantity_received or Decimal("0")) for a in allocations
+            )
+            if received_for_pr <= 0:
+                pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
+            elif received_for_pr >= (pr.quantity or Decimal("0")):
+                pr.status = PurchaseRequest.Status.FULFILLED
+            else:
+                pr.status = PurchaseRequest.Status.PARTIALLY_FULFILLED
             pr.save(update_fields=["status"])
 
         # Phase 7.7: auto-fulfill open PartIssueLines on WOs the linked

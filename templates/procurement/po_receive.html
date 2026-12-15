@@ -61,6 +61,7 @@
                     <tr>
                         <th>{% trans "Part" %}</th>
                         <th>{% trans "SKU" %}</th>
+                        <th>{% trans "Going to" %}</th>
                         <th>{% trans "Ordered" %}</th>
                         <th>{% trans "Already Received" %}</th>
                         <th>{% trans "Remaining" %}</th>
@@ -72,77 +73,93 @@
                     </tr>
                 </thead>
                 <tbody>
-                {% for item in po.items.all %}
+                {% for line in lines %}
+                    {% for allocation in line.allocations %}
                     <tr>
-                        <td>{{ item.part.name }}</td>
-                        <td>{{ item.part.sku }}</td>
-                        <td>{{ item.ordered_qty }}</td>
-                        <td>{{ item.received_qty }}</td>
-                        <td>{{ item.remaining_qty }}</td>
+                        <td>{{ line.item.part.name }}</td>
+                        <td>{{ line.item.part.sku }}</td>
                         <td>
-                            <label class="mms-sr-only" for="good_qty_{{ item.pk }}">
-                                {% trans "Good quantity" %} — {{ item.part.sku }}
+                            {% if allocation.purpose == 'work_order' %}
+                                <a href="{% url 'work_order_detail' allocation.work_order_id %}">WO-{{ allocation.work_order.number }}</a>
+                            {% elif allocation.purpose == 'purchase_request' %}
+                                <a href="{% url 'pr_detail' allocation.purchase_request_id %}">{% trans "Request" %} #{{ allocation.purchase_request_id }}</a>
+                                {% if allocation.work_order_id %}
+                                    <br><small>WO-{{ allocation.work_order.number }}</small>
+                                {% endif %}
+                            {% else %}
+                                <span class="mms-badge mms-badge--muted">{% trans "General stock" %}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ allocation.quantity_allocated }}</td>
+                        <td>{{ allocation.quantity_received }}</td>
+                        <td>{{ allocation.quantity_outstanding }}</td>
+                        <td>
+                            <label class="mms-sr-only" for="good_qty_{{ allocation.pk }}">
+                                {% trans "Good quantity" %} — {{ line.item.part.sku }} — {{ allocation.destination_label }}
                             </label>
                             <input type="number"
-                                   id="good_qty_{{ item.pk }}"
-                                   name="good_qty_{{ item.pk }}"
+                                   id="good_qty_{{ allocation.pk }}"
+                                   name="good_qty_{{ allocation.pk }}"
                                    min="0"
-                                   max="{{ item.remaining_qty }}"
+                                   max="{{ allocation.quantity_outstanding }}"
                                    step="0.001"
                                    class="form-control mms-num"
                                    style="width:90px"
                                    placeholder="0"
-                                   aria-describedby="good_qty_hint_{{ item.pk }}"
-                                   data-line-pk="{{ item.pk }}">
-                            <span id="good_qty_hint_{{ item.pk }}" class="mms-sr-only">
-                                {% trans "Units received in good condition, added to the available stock." %}
+                                   aria-describedby="good_qty_hint_{{ allocation.pk }}"
+                                   data-allocation-pk="{{ allocation.pk }}">
+                            <span id="good_qty_hint_{{ allocation.pk }}" class="mms-sr-only">
+                                {% trans "Units received in good condition for this destination." %}
                             </span>
                         </td>
                         <td>
-                            <label class="mms-sr-only" for="damaged_qty_{{ item.pk }}">
-                                {% trans "Damaged quantity" %} — {{ item.part.sku }}
+                            <label class="mms-sr-only" for="damaged_qty_{{ allocation.pk }}">
+                                {% trans "Damaged quantity" %} — {{ line.item.part.sku }} — {{ allocation.destination_label }}
                             </label>
                             <input type="number"
-                                   id="damaged_qty_{{ item.pk }}"
-                                   name="damaged_qty_{{ item.pk }}"
+                                   id="damaged_qty_{{ allocation.pk }}"
+                                   name="damaged_qty_{{ allocation.pk }}"
                                    min="0"
-                                   max="{{ item.remaining_qty }}"
-
+                                   max="{{ allocation.quantity_outstanding }}"
                                    step="0.001"
                                    class="form-control mms-num"
                                    style="width:90px"
                                    placeholder="0">
                         </td>
                         <td>
-                            <label class="mms-sr-only" for="rejected_qty_{{ item.pk }}">
-                                {% trans "Rejected quantity" %} — {{ item.part.sku }}
+                            <label class="mms-sr-only" for="rejected_qty_{{ allocation.pk }}">
+                                {% trans "Rejected quantity" %} — {{ line.item.part.sku }} — {{ allocation.destination_label }}
                             </label>
                             <input type="number"
-                                   id="rejected_qty_{{ item.pk }}"
-                                   name="rejected_qty_{{ item.pk }}"
+                                   id="rejected_qty_{{ allocation.pk }}"
+                                   name="rejected_qty_{{ allocation.pk }}"
                                    min="0"
-                                   max="{{ item.remaining_qty }}"
-
+                                   max="{{ allocation.quantity_outstanding }}"
                                    step="0.001"
                                    class="form-control mms-num"
                                    style="width:90px"
                                    placeholder="0">
                         </td>
                         <td>
-                            <label class="mms-sr-only" for="actual_unit_price_{{ item.pk }}">
-                                {% trans "Actual unit price" %} — {{ item.part.sku }}
+                            {% if forloop.first %}
+                            <label class="mms-sr-only" for="actual_unit_price_{{ line.item.pk }}">
+                                {% trans "Actual unit price" %} — {{ line.item.part.sku }}
                             </label>
                             <input type="number"
-                                   id="actual_unit_price_{{ item.pk }}"
-                                   name="actual_unit_price_{{ item.pk }}"
+                                   id="actual_unit_price_{{ line.item.pk }}"
+                                   name="actual_unit_price_{{ line.item.pk }}"
                                    min="0"
                                    step="0.0001"
                                    class="form-control mms-num"
                                    style="width:110px"
-                                   placeholder="{{ item.negotiated_unit_price }}">
+                                   placeholder="{{ line.item.negotiated_unit_price }}">
+                            {% else %}
+                            <small class="text-muted">{% trans "as above" %}</small>
+                            {% endif %}
                         </td>
-                        <td>{{ item.negotiated_unit_price }}</td>
+                        <td>{{ line.item.negotiated_unit_price }}</td>
                     </tr>
+                    {% endfor %}
                 {% endfor %}
                 </tbody>
             </table>
@@ -155,6 +172,7 @@
 
     <p class="text-muted" style="margin-top:0.75rem">
         <em>
+            Every row is one destination — a work order, a request or general stock — so what arrived is recorded against the place it was meant for.
             Enter received quantities in the three buckets: <strong>{% trans "Good" %}</strong> (added to usable stock),
             <strong>{% trans "Damaged" %}</strong> (routed to quarantine for return-to-supplier or write-off),
             <strong>{% trans "Rejected" %}</strong> (counted at inspection but not received; no inventory change).

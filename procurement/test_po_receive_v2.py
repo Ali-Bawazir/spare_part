@@ -104,6 +104,22 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             quantity=Decimal("10"), status=PurchaseRequest.Status.CONVERTED_TO_PO,
             created_by=self.procurement, purchase_order=self.po,
         )
+        # The allocation says where the quantity of the line is meant to
+        # go; a receipt fulfils the request through it.
+        from procurement.models import PurchaseOrderAllocation
+
+        self.allocation_a = PurchaseOrderAllocation.objects.create(
+            purchase_order_item=self.item_a,
+            purpose=PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST,
+            purchase_request=self.pr,
+            work_order=self.wo,
+            quantity_allocated=Decimal("10"),
+        )
+        self.allocation_b = PurchaseOrderAllocation.objects.create(
+            purchase_order_item=self.item_b,
+            purpose=PurchaseOrderAllocation.Purpose.STOCK,
+            quantity_allocated=Decimal("5"),
+        )
 
         self.url = reverse("purchase_order_receive", kwargs={"pk": self.po.pk})
 
@@ -125,7 +141,7 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             # Pass through to the real allocate so we exercise the real code path
             mock_pas.reallocate_for_part = mock_realloc
             response = self.client.post(self.url, {
-                f"good_qty_{self.item_a.pk}": "5",
+                f"good_qty_{self.allocation_a.pk}": "5",
                 "supplier_invoice_ref": "",
             })
         self.assertEqual(response.status_code, 302)
@@ -174,8 +190,8 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             "procurement.views.PartAllocationService.reallocate_for_part"
         ):
             response = self.client.post(self.url, {
-                f"good_qty_{self.item_a.pk}": "3",
-                f"damaged_qty_{self.item_a.pk}": "2",
+                f"good_qty_{self.allocation_a.pk}": "3",
+                f"damaged_qty_{self.allocation_a.pk}": "2",
             })
         self.assertEqual(response.status_code, 302)
 
@@ -219,7 +235,7 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             "procurement.views.PartAllocationService.reallocate_for_part"
         ):
             response = self.client.post(self.url, {
-                f"rejected_qty_{self.item_a.pk}": "2",
+                f"rejected_qty_{self.allocation_a.pk}": "2",
             })
         self.assertEqual(response.status_code, 302)
 
@@ -255,9 +271,9 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             "procurement.views.PartAllocationService.reallocate_for_part"
         ):
             response = self.client.post(self.url, {
-                f"good_qty_{self.item_a.pk}": "2",
-                f"damaged_qty_{self.item_a.pk}": "1",
-                f"rejected_qty_{self.item_a.pk}": "3",
+                f"good_qty_{self.allocation_a.pk}": "2",
+                f"damaged_qty_{self.allocation_a.pk}": "1",
+                f"rejected_qty_{self.allocation_a.pk}": "3",
                 f"actual_unit_price_{self.item_a.pk}": "10.00",
                 "supplier_invoice_ref": "INV-REJ",
             })
@@ -304,7 +320,7 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             wraps=PartAllocationService.reallocate_for_part,
         ) as mock_realloc:
             response = self.client.post(self.url, {
-                f"good_qty_{self.item_a.pk}": "5",
+                f"good_qty_{self.allocation_a.pk}": "5",
             })
         self.assertEqual(response.status_code, 302)
         # Called for the part whose stock changed
@@ -333,7 +349,7 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             "procurement.views.PartAllocationService.reallocate_for_part"
         ):
             response = self.client.post(self.url, {
-                f"good_qty_{self.item_a.pk}": "5",
+                f"good_qty_{self.allocation_a.pk}": "5",
                 f"actual_unit_price_{self.item_a.pk}": "12.50",
                 "supplier_invoice_ref": "INV-001",
             })
@@ -378,8 +394,8 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             response = self.client.post(
                 self.url,
                 {
-                    f"good_qty_{self.item_a.pk}": "5",
-                    f"good_qty_{self.item_b.pk}": "3",
+                    f"good_qty_{self.allocation_a.pk}": "5",
+                    f"good_qty_{self.allocation_b.pk}": "3",
                 },
             )
 
@@ -424,7 +440,7 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             "procurement.views.PartAllocationService.reallocate_for_part"
         ):
             response = self.client.post(self.url, {
-                f"good_qty_{self.item_a.pk}": "5",
+                f"good_qty_{self.allocation_a.pk}": "5",
             })
         self.assertEqual(response.status_code, 302)
         mock_summary.assert_called_once()

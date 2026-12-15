@@ -2773,84 +2773,102 @@ def auto_fulfill_wo_lines_from_po(*, po, actor) -> dict:
 
     summary = {"enabled": True, "actions": []}
 
-    # Iterate over PRs that are explicitly linked to a WO.
-    # Stock-only PRs (work_order_id IS NULL) are never auto-issued.
-    linked_prs = list(po.purchase_requests.exclude(work_order__isnull=True).select_related("work_order", "part"))
-    if not linked_prs:
+    # The allocations say where the received quantity is meant to go.
+    # Only what has arrived **and** is allocated to a work order is
+    # issued to it, and never more than that work order's remaining
+    # allocation: the general-stock part of the order stays in the
+    # warehouse, and nothing is charged to a work order that did not
+    # ask for it.
+    candidates = []
+    for item in po.items.prefetch_related(
+        "allocations", "allocations__purchase_request",
+    ).all():
+        for allocation in item.allocations.all():
+            if allocation.status == "cancelled":
+                continue
+            work_order = allocation.work_order
+            if work_order is None and allocation.purchase_request_id:
+                work_order = allocation.purchase_request.work_order
+            if work_order is None:
+                # General stock: never issued to a work order.
+                continue
+            candidates.append((item, allocation, work_order))
+
+    if not candidates:
         return summary
 
-    # For each PO line item, find matching PRs (by part) and process.
-    po_items = list(po.items.select_related("part").all())
-    for item in po_items:
-        # Find PRs for this part on the linked WOs.
-        matching_prs = [pr for pr in linked_prs if pr.part_id == item.part_id]
-        if not matching_prs:
+    for item, allocation, wo in candidates:
+        # Find open PartIssueLines on that WO for that part.
+        open_lines = list(
+            PartIssueLine.objects.filter(
+                work_order=wo,
+                part=item.part,
+                status__in=[
+                    PartIssueLine.Status.APPROVED,
+                    PartIssueLine.Status.ALLOCATED,
+                ],
+            ).order_by("pk")
+        )
+        if not open_lines:
             continue
 
-        for pr in matching_prs:
-            wo = pr.work_order
-            # Find open PartIssueLines on this WO for this part.
-            open_lines = list(
-                PartIssueLine.objects.filter(
-                    work_order=wo,
-                    part=item.part,
-                    status__in=[
-                        PartIssueLine.Status.APPROVED,
-                        PartIssueLine.Status.ALLOCATED,
-                    ],
-                ).order_by("pk")
-            )
-            if not open_lines:
+        # What may be issued for this destination: what has arrived for
+        # it and has not been issued yet. Distribute among the open lines
+        # by FIFO (oldest first).
+        received_qty = allocation.quantity_received_not_issued
+        for line in open_lines:
+            if received_qty <= 0:
+                break
+            remaining = (line.approved_qty or Decimal("0")) - (line.issued_qty or Decimal("0"))
+            if remaining <= 0:
                 continue
-
-            # Total qty to auto-issue = min(received, sum of line remainings).
-            # Distribute among open lines by FIFO (oldest first).
-            received_qty = item.received_qty
-            for line in open_lines:
-                if received_qty <= 0:
-                    break
-                remaining = (line.approved_qty or Decimal("0")) - (line.issued_qty or Decimal("0"))
-                if remaining <= 0:
-                    continue
-                issue_qty = min(received_qty, remaining)
-                try:
-                    result = execute_warehouse_issue(
-                        line=line, qty=issue_qty, actor=actor,
-                    )
-                    received_qty -= issue_qty
-                    summary["actions"].append({
-                        "type": "auto_issued",
+            issue_qty = min(received_qty, remaining)
+            try:
+                result = execute_warehouse_issue(
+                    line=line, qty=issue_qty, actor=actor,
+                )
+                received_qty -= issue_qty
+                # The allocation remembers what it has issued, so a
+                # second receipt cannot issue the same units again.
+                allocation.quantity_issued = (
+                    allocation.quantity_issued or Decimal("0")
+                ) + issue_qty
+                allocation.save(update_fields=["quantity_issued", "updated_at"])
+                summary["actions"].append({
+                    "type": "auto_issued",
+                    "po_number": po.po_number,
+                    "allocation_pk": allocation.pk,
+                    "pr_pk": allocation.purchase_request_id,
+                    "line_pk": line.pk,
+                    "wo": wo.number,
+                    "part": item.part.sku,
+                    "qty": str(issue_qty),
+                    "stock_after": result.get("stock_after"),
+                })
+                log_audit(
+                    actor=actor, action="part_auto_issued_from_po",
+                    entity="PartIssueLine", object_id=str(line.pk),
+                    payload={
                         "po_number": po.po_number,
-                        "pr_pk": pr.pk,
-                        "line_pk": line.pk,
-                        "wo": wo.number,
-                        "part": item.part.sku,
+                        "po_pk": po.pk,
+                        "allocation_pk": allocation.pk,
+                        "pr_pk": allocation.purchase_request_id,
                         "qty": str(issue_qty),
-                        "stock_after": result.get("stock_after"),
-                    })
-                    log_audit(
-                        actor=actor, action="part_auto_issued_from_po",
-                        entity="PartIssueLine", object_id=str(line.pk),
-                        payload={
-                            "po_number": po.po_number,
-                            "po_pk": po.pk,
-                            "pr_pk": pr.pk,
-                            "qty": str(issue_qty),
-                            "wo": wo.number,
-                        },
-                    )
-                    # Try to mark related PartShortageReport fulfilled.
-                    _try_auto_fulfill_shortage(line=line, actor=actor)
-                except Exception as e:
-                    import logging
-                    logging.getLogger(__name__).warning(
-                        f"Auto-fulfill failed for line {line.pk} from PO {po.po_number}: {e}"
-                    )
-                    summary["actions"].append({
-                        "type": "auto_issue_failed",
-                        "line_pk": line.pk,
-                        "error": str(e),
-                    })
+                        "wo": wo.number,
+                    },
+                )
+                # Try to mark related PartShortageReport fulfilled.
+                _try_auto_fulfill_shortage(line=line, actor=actor)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(
+                    f"Auto-fulfill failed for line {line.pk} from PO {po.po_number}: {e}"
+                )
+                summary["actions"].append({
+                    "type": "auto_issue_failed",
+                    "line_pk": line.pk,
+                    "error": str(e),
+                })
 
     return summary
 

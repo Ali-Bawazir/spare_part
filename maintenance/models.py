@@ -1380,20 +1380,36 @@ class WorkOrderCost(models.Model):
     # the SQL aggregate.
     @property
     def procurement_cost(self) -> Decimal:
+        """What was received for this work order.
+
+        The allocations decide: a work order is charged only for the
+        quantity that was received *for it*, and the part of an order
+        that was meant for general stock — or for another work order —
+        is charged to nobody. The material cost (what was issued and
+        used) stays where it was, in the cost ledger.
+        """
         if hasattr(self, "_cached_procurement_cost"):
             return self._cached_procurement_cost
 
         from django.db.models import F, Sum, DecimalField
-        from procurement.models import PurchaseOrderItem
+        from procurement.models import PurchaseOrderAllocation
 
         result = (
-            PurchaseOrderItem.objects
+            PurchaseOrderAllocation.objects
             .filter(
-                purchase_order__purchase_requests__work_order_id=self.work_order_id,
-                received_qty__gt=0,
+                Q(work_order_id=self.work_order_id)
+                | Q(purchase_request__work_order_id=self.work_order_id),
+                quantity_received__gt=0,
+                status__in=[
+                    PurchaseOrderAllocation.Status.OPEN,
+                    PurchaseOrderAllocation.Status.PARTIALLY_RECEIVED,
+                    PurchaseOrderAllocation.Status.RECEIVED,
+                ],
             )
             .annotate(
-                line_total=F("received_qty") * F("actual_unit_price"),
+                line_total=F("quantity_received") * F(
+                    "purchase_order_item__actual_unit_price",
+                ),
             )
             .aggregate(
                 total=Sum("line_total", output_field=DecimalField(max_digits=14, decimal_places=2))

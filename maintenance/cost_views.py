@@ -182,17 +182,27 @@ class ComponentCost:
 def _procurement_total_for_wos(wo_ids, since) -> Decimal:
     if not wo_ids:
         return Decimal("0")
-    from django.db.models import F, Sum, DecimalField
-    from procurement.models import PurchaseOrderItem
+    from django.db.models import F, Sum, DecimalField, Q
+    from procurement.models import PurchaseOrderAllocation
     result = (
-        PurchaseOrderItem.objects
+        PurchaseOrderAllocation.objects
         .filter(
-            purchase_order__purchase_requests__work_order_id__in=wo_ids,
-            received_qty__gt=0,
-            purchase_order__purchase_requests__work_order__updated_at__gte=since,
+            Q(work_order_id__in=wo_ids) | Q(purchase_request__work_order_id__in=wo_ids),
+            quantity_received__gt=0,
+            status__in=[
+                PurchaseOrderAllocation.Status.OPEN,
+                PurchaseOrderAllocation.Status.PARTIALLY_RECEIVED,
+                PurchaseOrderAllocation.Status.RECEIVED,
+            ],
+        )
+        .filter(
+            Q(work_order__updated_at__gte=since)
+            | Q(purchase_request__work_order__updated_at__gte=since),
         )
         .annotate(
-            line_total=F("received_qty") * F("actual_unit_price"),
+            line_total=F("quantity_received") * F(
+                "purchase_order_item__actual_unit_price",
+            ),
         )
         .aggregate(
             total=Sum("line_total", output_field=DecimalField(max_digits=14, decimal_places=2))
