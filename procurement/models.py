@@ -450,3 +450,152 @@ class PurchaseOrderItem(models.Model):
         if self.ordered_qty and price:
             self.total_price = self.ordered_qty * price
         super().save(*args, **kwargs)
+
+
+class PurchaseOrderAllocation(models.Model):
+    """Where part of an order line's quantity is meant to go.
+
+    A purchase order can serve several purposes at once: one or more work
+    orders, several purchase requests, or general warehouse replenishment.
+    The line carries the ordered quantity; the allocations say how much of
+    it is meant for each destination, and how much has arrived and been
+    issued against it.
+
+    The three quantities are kept apart on purpose:
+
+    * ``quantity_allocated`` — the supplier's commitment, per destination;
+    * ``quantity_received`` — what physically arrived;
+    * ``quantity_issued`` — what was transferred to a work order.
+
+    Rows are never deleted. A change that cannot be made by moving
+    outstanding quantity is a reversal or a transfer, so the history and
+    the financial records stay intact.
+    """
+
+    class Purpose(models.TextChoices):
+        WORK_ORDER = "work_order", _("Work order")
+        PURCHASE_REQUEST = "purchase_request", _("Purchase request")
+        STOCK = "stock", _("General stock")
+
+    class Status(models.TextChoices):
+        OPEN = "open", _("Open")
+        PARTIALLY_RECEIVED = "partially_received", _("Partially received")
+        RECEIVED = "received", _("Received")
+        CANCELLED = "cancelled", _("Cancelled")
+
+    purchase_order_item = models.ForeignKey(
+        PurchaseOrderItem,
+        on_delete=models.CASCADE,
+        related_name="allocations",
+    )
+    purpose = models.CharField(max_length=20, choices=Purpose.choices)
+    work_order = models.ForeignKey(
+        "maintenance.WorkOrder",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="po_allocations",
+    )
+    purchase_request = models.ForeignKey(
+        PurchaseRequest,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="po_allocations",
+    )
+    quantity_allocated = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
+    quantity_received = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
+    quantity_issued = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+    note = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="po_allocations_created",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["purchase_order_item_id", "id"]
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(quantity_allocated__gte=0),
+                name="po_allocation_allocated_not_negative",
+            ),
+            models.CheckConstraint(
+                check=models.Q(quantity_received__gte=0),
+                name="po_allocation_received_not_negative",
+            ),
+            models.CheckConstraint(
+                check=models.Q(quantity_issued__gte=0),
+                name="po_allocation_issued_not_negative",
+            ),
+            models.CheckConstraint(
+                check=models.Q(quantity_received__lte=models.F("quantity_allocated")),
+                name="po_allocation_received_within_allocated",
+            ),
+            models.CheckConstraint(
+                check=models.Q(quantity_issued__lte=models.F("quantity_received")),
+                name="po_allocation_issued_within_received",
+            ),
+            # The purpose has to match the destination it names.
+            models.CheckConstraint(
+                check=(
+                    models.Q(purpose="work_order", work_order__isnull=False, purchase_request__isnull=True)
+                    | models.Q(purpose="purchase_request", purchase_request__isnull=False)
+                    | models.Q(purpose="stock", work_order__isnull=True, purchase_request__isnull=True)
+                ),
+                name="po_allocation_purpose_matches_destination",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["purchase_order_item"]),
+            models.Index(fields=["work_order"]),
+            models.Index(fields=["purchase_request"]),
+        ]
+
+    def __str__(self):
+        return f"Allocation {self.pk} — {self.get_purpose_display()} {self.quantity_allocated}"
+
+    @property
+    def quantity_outstanding(self) -> Decimal:
+        """What has been ordered for this destination but has not arrived."""
+        return max(
+            Decimal("0"),
+            (self.quantity_allocated or Decimal("0")) - (self.quantity_received or Decimal("0")),
+        )
+
+    @property
+    def quantity_received_not_issued(self) -> Decimal:
+        """What has arrived and is still in the warehouse."""
+        return max(
+            Decimal("0"),
+            (self.quantity_received or Decimal("0")) - (self.quantity_issued or Decimal("0")),
+        )
+
+    @property
+    def is_active(self) -> bool:
+        return self.status != self.Status.CANCELLED
+
+    @property
+    def destination_label(self) -> str:
+        if self.purpose == self.Purpose.WORK_ORDER and self.work_order_id:
+            return f"WO-{self.work_order.number}"
+        if self.purpose == self.Purpose.PURCHASE_REQUEST and self.purchase_request_id:
+            return f"PR #{self.purchase_request_id}"
+        return _("General stock")
+
+    def sync_status(self) -> None:
+        """Keep the status in step with the quantities."""
+        if self.status == self.Status.CANCELLED:
+            return
+        received = self.quantity_received or Decimal("0")
+        if received <= 0:
+            self.status = self.Status.OPEN
+        elif received >= (self.quantity_allocated or Decimal("0")):
+            self.status = self.Status.RECEIVED
+        else:
+            self.status = self.Status.PARTIALLY_RECEIVED
