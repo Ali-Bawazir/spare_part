@@ -22,14 +22,28 @@ production data — the data repair is a separate, explicitly approved step
 
 ## 2. Deploy
 
-Push the reviewed commits to `main`, then run the deployment from the
-platform. The container's entrypoint applies the migrations itself —
-serialised by a PostgreSQL advisory lock (`entrypoint.sh`), so several
-instances booting at once cannot race each other.
+**The push is the deployment.** Pushing to `main` starts the automatic
+build and deploy; the container's entrypoint applies the migrations
+itself — serialised by a PostgreSQL advisory lock (`entrypoint.sh`), so
+several instances booting at once cannot race each other.
 
 ```bash
 git push origin main
 ```
+
+This matters when the change carries a migration: the migration runs in
+production **without anyone asking for it**, in the same push. Two
+consequences worth remembering:
+
+* a push that includes a migration is a **production data change** —
+  take the backup first (§1), and do not treat it as a code-only
+  change;
+* if a deployment is not wanted yet, the push is not the way to stage
+  it — the commits can sit on a branch, or the change can be pushed
+  with the migration removed and the migration added in a later push.
+
+A manual deployment (`deploy_app`) is a separate act and needs its own
+approval; it is not needed when the automatic one has run.
 
 ## 3. Verify the deploy
 

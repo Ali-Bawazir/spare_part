@@ -1044,6 +1044,30 @@ def purchase_order_receive(request, pk):
         messages.error(request, _("No default site configured."))
         return redirect("purchase_order_detail", pk=pk)
 
+    # Pre-flight: what is asked for must fit what was allocated. A
+    # quantity beyond the allocation is the warehouse's mistake, not a
+    # broken system: it is answered with a message and nothing is
+    # written.
+    from procurement.models import PurchaseOrderAllocation as _Allocation
+
+    for _item in po.items.all():
+        for _allocation in _item.allocations.exclude(
+            status=_Allocation.Status.CANCELLED,
+        ):
+            _good = _to_decimal(request.POST.get(f"good_qty_{_allocation.pk}")) or Decimal("0")
+            _damaged = _to_decimal(request.POST.get(f"damaged_qty_{_allocation.pk}")) or Decimal("0")
+            if _good + _damaged > (_allocation.quantity_allocated or Decimal("0")):
+                messages.error(
+                    request,
+                    _("%(sku)s: %(qty)s was entered for %(where)s, which has only %(left)s allocated.") % {
+                        "sku": _item.part.sku if _item.part_id else "",
+                        "qty": _good + _damaged,
+                        "where": _allocation.destination_label,
+                        "left": _allocation.quantity_allocated,
+                    },
+                )
+                return redirect("purchase_order_detail", pk=pk)
+
     supplier_invoice_ref = (request.POST.get("supplier_invoice_ref") or "").strip()
     line_changes: list[dict] = []  # for the summary notification
     line_errors: list[str] = []  # per-line problems that did not stop the rest

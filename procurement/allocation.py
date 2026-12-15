@@ -327,10 +327,14 @@ def transfer_received(
             }
         )
 
+    # The source gives up the quantity entirely — what was promised and
+    # what arrived — so the line's total does not grow.
+    keep_allocated = (locked.quantity_allocated or ZERO) - quantity
     keep = (locked.quantity_received or ZERO) - quantity
+    locked.quantity_allocated = keep_allocated
     locked.quantity_received = keep
     locked.sync_status()
-    locked.save(update_fields=["quantity_received", "status", "updated_at"])
+    locked.save(update_fields=["quantity_allocated", "quantity_received", "status", "updated_at"])
 
     target = allocate(
         item=locked.purchase_order_item,
@@ -365,11 +369,15 @@ def transfer_received(
 def reverse_issued(*, allocation: PurchaseOrderAllocation, quantity: Decimal, actor=None, reason: str = "") -> PurchaseOrderAllocation:
     """Correct quantity that was already issued to a work order.
 
-    The issue is reversed through the existing paths: the stock returns
-    to the warehouse and the work order's material cost is reversed by
-    the cost ledger. Nothing is deleted.
+    The correction goes through the same paths as the issue, so nothing
+    is rewritten: the stock returns to the warehouse as a movement of its
+    own, the work order's material cost is reversed by a row in the cost
+    ledger, and the issue line's issued quantity is reduced. The rows
+    that were written stay.
     """
-    quantity = Decimal(quantity)
+    from decimal import Decimal as _Decimal
+
+    quantity = _Decimal(quantity)
     locked = PurchaseOrderAllocation.objects.select_for_update(of=("self",)).get(pk=allocation.pk)
     if quantity <= 0:
         raise AllocationError(_("The quantity to reverse must be more than zero."))
@@ -377,6 +385,21 @@ def reverse_issued(*, allocation: PurchaseOrderAllocation, quantity: Decimal, ac
         raise AllocationError(
             _("Only %(issued)s was issued against this allocation.") % {"issued": locked.quantity_issued}
         )
+
+    item = locked.purchase_order_item
+    work_order = locked.work_order
+    if work_order is None and locked.purchase_request_id:
+        work_order = locked.purchase_request.work_order
+
+    if work_order is not None:
+        _reverse_issued_lines(
+            work_order=work_order,
+            part=item.part,
+            quantity=quantity,
+            actor=actor,
+            reason=reason,
+        )
+
     locked.quantity_issued = (locked.quantity_issued or ZERO) - quantity
     locked.save(update_fields=["quantity_issued", "updated_at"])
     log_audit(
@@ -385,12 +408,98 @@ def reverse_issued(*, allocation: PurchaseOrderAllocation, quantity: Decimal, ac
         entity="PurchaseOrderAllocation",
         object_id=str(locked.pk),
         payload={
-            "po_number": locked.purchase_order_item.purchase_order.po_number,
+            "po_number": item.purchase_order.po_number,
             "quantity": str(quantity),
             "reason": reason,
         },
     )
     return locked
+
+
+def _reverse_issued_lines(*, work_order, part, quantity, actor, reason) -> None:
+    """Take the units back from the work order: the stock, the cost, the line."""
+    from decimal import Decimal as _Decimal
+
+    from inventory.models import Inventory, PartIssueLine, StockMovement
+    from maintenance.cost_ledger import CostLedgerService
+    from maintenance.models import CostTransaction
+
+    remaining = _Decimal(quantity)
+    lines = PartIssueLine.objects.select_for_update().filter(
+        work_order=work_order,
+        part=part,
+        issued_qty__gt=0,
+    ).order_by("-pk")
+
+    for line in lines:
+        if remaining <= 0:
+            break
+        take = min(remaining, line.issued_qty or ZERO)
+        if take <= 0:
+            continue
+        line.issued_qty = (line.issued_qty or ZERO) - take
+        line.save(update_fields=["issued_qty"])
+        remaining -= take
+
+        # The stock goes back to the warehouse, as a movement of its own.
+        inventory = Inventory.objects.select_for_update().filter(
+            part=part, site=work_order.site,
+        ).first() if getattr(work_order, "site_id", None) else None
+        if inventory is None:
+            from maintenance.models import Site
+
+            site = Site.objects.filter(is_default=True).first()
+            inventory = Inventory.objects.select_for_update().filter(
+                part=part, site=site,
+            ).first()
+        if inventory is not None:
+            before = inventory.quantity_available
+            inventory.quantity_available = before + take
+            inventory.save(update_fields=["quantity_available"])
+            StockMovement.objects.create(
+                part=part,
+                site=inventory.site,
+                movement_type=StockMovement.MovementType.ADJUSTMENT,
+                quantity=take,
+                quantity_before=before,
+                quantity_after=inventory.quantity_available,
+                work_order=work_order,
+                performed_by=actor,
+                unit_cost=line.unit_cost,
+                note=_("Returned to the warehouse from WO-%(wo)s") % {"wo": work_order.number},
+                reference={
+                    "reason": reason,
+                    "reversal_of": "part_issue_line",
+                    "line_id": line.pk,
+                },
+            )
+
+        # The cost ledger records the reversal: a row that supersedes the
+        # charge, so the net total of the work order is right again.
+        latest = (
+            CostTransaction.objects
+            .filter(source_type="part_issue_line", source_id=str(line.pk), is_reversal=False)
+            .order_by("-pk")
+            .first()
+        )
+        if latest is not None:
+            CostTransaction.objects.create(
+                amount=-latest.amount,
+                category=latest.category,
+                currency=latest.currency,
+                quantity=take,
+                unit_cost=latest.unit_cost,
+                work_order=work_order,
+                machine=latest.machine,
+                component=latest.component,
+                source_type="part_issue_line",
+                source_id=str(line.pk),
+                is_reversal=True,
+                supersedes=latest,
+                actor=actor,
+                memo=reason or _("Reversed: the parts were issued to the wrong work order."),
+            )
+            CostLedgerService._refresh_wo_cache(work_order.pk)
 
 
 @transaction.atomic
