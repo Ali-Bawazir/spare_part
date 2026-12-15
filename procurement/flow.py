@@ -59,11 +59,38 @@ def _money(value: Decimal) -> str:
     return f"{value:,.2f}"
 
 
+def orders_of_request(pr: PurchaseRequest) -> list[PurchaseOrder]:
+    """The orders a request was allocated on.
+
+    A request can be fulfilled by several orders, and an order can serve
+    several requests — the allocations say which is which.
+    """
+    orders: list[PurchaseOrder] = []
+    try:
+        allocations = pr.po_allocations.select_related(
+            "purchase_order_item__purchase_order",
+        )
+    except Exception:
+        allocations = []
+    for allocation in allocations:
+        if allocation.status == "cancelled":
+            continue
+        po = allocation.purchase_order_item.purchase_order
+        if po is not None and all(existing.pk != po.pk for existing in orders):
+            orders.append(po)
+    if not orders:
+        po = getattr(pr, "purchase_order", None)
+        if po is not None:
+            orders.append(po)
+    return orders
+
+
 def _po_of(pr: PurchaseRequest) -> Optional[PurchaseOrder]:
-    """The order a request points at, loaded with its lines."""
-    po = getattr(pr, "purchase_order", None)
-    if po is None:
+    """The first order a request points at, loaded with its lines."""
+    orders = orders_of_request(pr)
+    if not orders:
         return None
+    po = orders[0]
     # The list views prefetch the relation; a single object may not have
     # its lines cached, and touching .items there would be a query per
     # step.
@@ -111,9 +138,16 @@ def flow_for_pr(pr: PurchaseRequest) -> list[dict]:
     else:
         steps.append(_step("approval", NONE, _("not recorded")))
 
-    # 3. The order.
-    po = _po_of(pr)
-    if po is not None:
+    # 3. The order (or orders).
+    orders = orders_of_request(pr)
+    po = orders[0] if orders else None
+    if len(orders) > 1:
+        steps.append(_step(
+            "order", DONE,
+            ", ".join(o.po_number for o in orders),
+            reverse("purchase_order_detail", kwargs={"pk": orders[0].pk}),
+        ))
+    elif po is not None:
         steps.append(_step(
             "order", DONE,
             "%(po)s · %(supplier)s" % {

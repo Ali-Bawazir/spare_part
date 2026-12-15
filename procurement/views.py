@@ -254,7 +254,8 @@ def purchase_request_detail(request, pk):
         mime_type__startswith='audio',
     ).order_by('-uploaded_at')
 
-    from procurement.flow import flow_for_pr
+    from procurement.flow import flow_for_pr, orders_of_request
+    from procurement.models import PurchaseOrderAllocation
 
     context = {
         "pr": pr,
@@ -267,6 +268,13 @@ def purchase_request_detail(request, pk):
         "pr_voice_attachments": pr_voice_attachments,
         # The steps a request has passed through, with their real state.
         "flow_steps": flow_for_pr(pr),
+        # The orders it was allocated on, and the allocations themselves.
+        "orders": orders_of_request(pr),
+        "request_allocations": list(
+            pr.po_allocations.select_related(
+                "purchase_order_item__purchase_order",
+            ).order_by("id")
+        ),
     }
     if tree_node is not None:
         context["machine"] = tree_node
@@ -501,7 +509,9 @@ def purchase_order_supplier_csv(request, supplier_id):
 
     supplier = get_object_or_404(Supplier, pk=supplier_id)
 
-    qs = PurchaseOrder.objects.filter(supplier=supplier).prefetch_related("items__part")
+    qs = PurchaseOrder.objects.filter(supplier=supplier).prefetch_related(
+        "items__part", "items__allocations",
+    )
     period = request.GET.get("period", "").strip()
     if re.match(r"^\d{4}-\d{2}$", period):
         year, month = map(int, period.split("-"))
@@ -529,6 +539,7 @@ def purchase_order_supplier_csv(request, supplier_id):
         "Expected Delivery", "Notes",
         "Part SKU", "Part Name", "Ordered Qty", "Received Qty",
         "Negotiated Unit Price", "Actual Unit Price", "Line Total",
+        "Going to", "Allocated Qty", "Allocated Received", "Allocated Issued",
     ])
     for po in qs:
         for item in po.items.all():
@@ -537,21 +548,32 @@ def purchase_order_supplier_csv(request, supplier_id):
             # meaningless without a part reference.
             if item.part_id is None:
                 continue
-            writer.writerow([
-                po.po_number,
-                po.get_status_display(),
-                po.created_at.date().isoformat(),
-                po.supplier_invoice_number or "",
-                po.expected_delivery.isoformat() if po.expected_delivery else "",
-                (po.notes or "").replace("\n", " "),
-                item.part.sku,
-                item.part.name,
-                str(item.ordered_qty),
-                str(item.received_qty),
-                str(item.negotiated_unit_price or ""),
-                str(item.actual_unit_price or ""),
-                str(item.total_price or ""),
-            ])
+            # A line may be split over several destinations, so the
+            # export has one row per allocation.
+            allocations = [
+                a for a in item.allocations.all()
+                if a.status != "cancelled"
+            ] or [None]
+            for allocation in allocations:
+                writer.writerow([
+                    po.po_number,
+                    po.get_status_display(),
+                    po.created_at.date().isoformat(),
+                    po.supplier_invoice_number or "",
+                    po.expected_delivery.isoformat() if po.expected_delivery else "",
+                    (po.notes or "").replace("\n", " "),
+                    item.part.sku,
+                    item.part.name,
+                    str(item.ordered_qty),
+                    str(item.received_qty),
+                    str(item.negotiated_unit_price or ""),
+                    str(item.actual_unit_price or ""),
+                    str(item.total_price or ""),
+                    allocation.destination_label if allocation else "",
+                    str(allocation.quantity_allocated) if allocation else "",
+                    str(allocation.quantity_received) if allocation else "",
+                    str(allocation.quantity_issued) if allocation else "",
+                ])
     return response
 
 
@@ -559,6 +581,7 @@ def purchase_order_supplier_csv(request, supplier_id):
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_create(request):
     """Create a new purchase order with inline line items and optional multi-PR merge."""
+    from procurement.allocation import AllocationError, allocated_total, allocate
     from procurement.forms import POItemFormSet
     from procurement.models import PurchaseRequest
 
@@ -619,6 +642,41 @@ def purchase_order_create(request):
             for inst in formset.deleted_objects:
                 inst.delete()
 
+            # The destinations of each line: the work order the line was
+            # ordered for, the requests merged into it, and whatever is
+            # left over — which is general stock.
+            from procurement.allocation import allocate
+            from procurement.models import PurchaseOrderAllocation
+
+            def _allocate_line(line, *, work_order=None, purchase_request=None,
+                               quantity=None, note=""):
+                if quantity is None:
+                    quantity = (line.ordered_qty or Decimal("0")) - allocated_total(line)
+                if quantity <= 0:
+                    return None
+                try:
+                    return allocate(
+                        item=line,
+                        quantity=quantity,
+                        work_order=work_order,
+                        purchase_request=purchase_request,
+                        actor=request.user,
+                        note=note,
+                    )
+                except AllocationError as exc:
+                    messages.warning(request, str(exc))
+                    return None
+
+            # The work order each line was ordered for (the line form's
+            # "Going to").
+            for item_form in formset.forms:
+                line = item_form.instance
+                if not line or not line.pk:
+                    continue
+                work_order = item_form.cleaned_data.get("work_order")
+                if work_order is not None:
+                    _allocate_line(line, work_order=work_order, note="ordered for")
+
             # Handle PR selections
             selected_pr_ids = request.POST.getlist("selected_prs")
             if selected_pr_ids:
@@ -647,6 +705,18 @@ def purchase_order_create(request):
                     pr.purchase_order = po
                     pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
                     pr.save(update_fields=["purchase_order", "status"])
+                    _allocate_line(
+                        existing or new_line,
+                        purchase_request=pr,
+                        work_order=pr.work_order,
+                        quantity=pr.quantity,
+                        note="from request",
+                    )
+
+            # Whatever is left of a line is general stock: it is never
+            # charged to a work order.
+            for line in po.items.all():
+                _allocate_line(line, note="general stock")
 
             messages.success(request, _("Purchase order %(po)s created.") % {"po": po.po_number})
             return redirect("purchase_order_detail", pk=po.pk)
@@ -660,6 +730,9 @@ def purchase_order_create(request):
         "form": form,
         "formset": formset,
         "po": None,
+        # The form shows which request it was created from; without it
+        # the page could not be rendered at all.
+        "pr": None,
         "page_heading": _("New purchase order"),
         "pending_prs": pending_prs,
         "stock_data_json": stock_data_json,
@@ -700,6 +773,85 @@ def purchase_order_create_from_pr(request, pr_pk):
         "pr": pr,
         "pending_prs": [],
     })
+
+
+@login_required
+@role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
+@require_POST
+def purchase_order_allocation_action(request, allocation_pk):
+    """Change what a destination was promised.
+
+    Three kinds of change, kept apart:
+
+    * **outstanding** quantity may be moved to another destination;
+    * quantity that has **arrived** moves by a transfer, which reverses
+      the old allocation and creates a new one — the inventory
+      transaction is not rewritten;
+    * quantity already **issued** is never moved; it is reversed
+      explicitly, through the stock and the cost ledger.
+
+    Every change is audited with its reason.
+    """
+    from decimal import Decimal as _Decimal
+
+    from procurement.allocation import (
+        AllocationError,
+        adjust,
+        cancel,
+        reallocate_outstanding,
+        transfer_received,
+    )
+    from procurement.models import PurchaseOrderAllocation
+
+    allocation = get_object_or_404(
+        PurchaseOrderAllocation.objects.select_related(
+            "purchase_order_item__purchase_order",
+            "work_order",
+            "purchase_request",
+        ),
+        pk=allocation_pk,
+    )
+    po = allocation.purchase_order_item.purchase_order
+
+    action = (request.POST.get("action") or "").strip()
+    quantity = _to_decimal(request.POST.get("quantity"))
+    reason = (request.POST.get("reason") or "").strip()
+    work_order = None
+    work_order_id = request.POST.get("work_order")
+    if work_order_id and work_order_id.isdigit():
+        from maintenance.models import WorkOrder
+
+        work_order = WorkOrder.objects.filter(pk=int(work_order_id)).first()
+
+    try:
+        if action == "adjust":
+            adjust(
+                allocation=allocation, new_quantity=quantity,
+                actor=request.user, reason=reason,
+            )
+            messages.success(request, _("The allocation was adjusted."))
+        elif action == "reallocate":
+            reallocate_outstanding(
+                allocation=allocation, quantity=quantity,
+                to_work_order=work_order,
+                actor=request.user, reason=reason,
+            )
+            messages.success(request, _("The outstanding quantity was moved."))
+        elif action == "transfer":
+            transfer_received(
+                allocation=allocation, quantity=quantity,
+                to_work_order=work_order,
+                actor=request.user, reason=reason,
+            )
+            messages.success(request, _("The received quantity was transferred."))
+        elif action == "cancel":
+            cancel(allocation=allocation, actor=request.user, reason=reason)
+            messages.success(request, _("The allocation was cancelled."))
+        else:
+            messages.error(request, _("Unknown action."))
+    except AllocationError as exc:
+        messages.error(request, str(exc))
+    return redirect("purchase_order_detail", pk=po.pk)
 
 
 @login_required
@@ -750,6 +902,18 @@ def purchase_order_detail(request, pk):
     else:
         form = PurchaseOrderForm(instance=po)
     from procurement.flow import flow_for_po
+    from procurement.models import PurchaseOrderAllocation
+
+    allocations_by_line = []
+    for item in po.items.all():
+        allocations_by_line.append({
+            "item": item,
+            "allocations": list(
+                item.allocations.select_related(
+                    "work_order", "purchase_request",
+                ).order_by("id")
+            ),
+        })
 
     return render(request, "procurement/po_detail.html", {
         "po": po,
@@ -761,6 +925,7 @@ def purchase_order_detail(request, pk):
         # came from — an order without its request is a dead end.
         "flow_steps": flow_for_po(po),
         "linked_requests": list(po.purchase_requests.all()),
+        "allocations_by_line": allocations_by_line,
     })
 
 
@@ -1288,9 +1453,10 @@ def purchase_request_pdf(request, pk):
         signature_block,
         site_currency,
     )
+    from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import Paragraph, Spacer
+    from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
     from decimal import Decimal
 
     styles = getSampleStyleSheet()
@@ -1344,6 +1510,48 @@ def purchase_request_pdf(request, pk):
     else:
         item_rows.append(("Unit price", _("not priced yet")))
     elements.append(_field_table(item_rows))
+
+    # --- where it is going ---------------------------------------------------
+    request_allocations = list(
+        pr.po_allocations.select_related(
+            "purchase_order_item__purchase_order",
+        ).order_by("id")
+    )
+    if request_allocations:
+        elements += _section("Allocations")
+        allocation_data = [[
+            Paragraph("<b>Order</b>", styles["Normal"]),
+            Paragraph("<b>Going to</b>", styles["Normal"]),
+            Paragraph("<b>Allocated</b>", styles["Normal"]),
+            Paragraph("<b>Received</b>", styles["Normal"]),
+        ]]
+        for allocation in request_allocations:
+            allocation_data.append([
+                allocation.purchase_order_item.purchase_order.po_number,
+                allocation.destination_label,
+                money(allocation.quantity_allocated),
+                money(allocation.quantity_received),
+            ])
+        allocation_table = Table(
+            allocation_data,
+            colWidths=[44 * mm, 60 * mm, 37 * mm, 37 * mm],
+            repeatRows=1,
+        )
+        allocation_table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -2), 0.4, colors.HexColor("#d5dce2")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2a3f83")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8.6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        elements.append(allocation_table)
+        elements.append(Spacer(1, 2 * mm))
 
     # --- what it became -----------------------------------------------------
     elements += _section("Order")
@@ -1523,6 +1731,57 @@ def purchase_order_pdf(request, pk):
             styles["Normal"],
         ))
 
+    # --- where the quantity is meant to go -----------------------------------
+    allocation_rows = []
+    for item in po.items.all():
+        for allocation in item.allocations.select_related(
+            "work_order", "purchase_request",
+        ).order_by("id"):
+            allocation_rows.append({
+                "sku": item.part.sku if item.part_id else "—",
+                "destination": allocation.destination_label,
+                "allocated": allocation.quantity_allocated,
+                "received": allocation.quantity_received,
+                "issued": allocation.quantity_issued,
+            })
+    if allocation_rows:
+        elements += _section("Allocations")
+        allocation_data = [[
+            Paragraph("<b>SKU</b>", styles["Normal"]),
+            Paragraph("<b>Going to</b>", styles["Normal"]),
+            Paragraph("<b>Allocated</b>", styles["Normal"]),
+            Paragraph("<b>Received</b>", styles["Normal"]),
+            Paragraph("<b>Issued</b>", styles["Normal"]),
+        ]]
+        for row in allocation_rows:
+            allocation_data.append([
+                row["sku"],
+                row["destination"],
+                money(row["allocated"]),
+                money(row["received"]),
+                money(row["issued"]),
+            ])
+        allocation_table = Table(
+            allocation_data,
+            colWidths=[38 * mm, 62 * mm, 26 * mm, 26 * mm, 26 * mm],
+            repeatRows=1,
+        )
+        allocation_table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -2), 0.4, colors.HexColor("#d5dce2")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2a3f83")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8.6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("ALIGN", (2, 0), (-1, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        elements.append(allocation_table)
+        elements.append(Spacer(1, 2 * mm))
+
     # --- what was ordered, received, invoiced, booked ------------------------
     elements += _section("Ordered · received · invoiced · booked")
     invoiced = po.supplier_invoice_total
@@ -1545,18 +1804,22 @@ def purchase_order_pdf(request, pk):
 
     # The work order the receipt booked against — the trail from the
     # machine to the money.
-    work_orders = []
-    for pr in po.purchase_requests.all():
-        if pr.work_order_id and pr.work_order:
-            work_orders.append((pr.work_order, pr.machine))
-    if work_orders:
-        wo, machine = work_orders[0]
+    booked = []
+    for item in po.items.prefetch_related(
+        "allocations", "allocations__work_order",
+    ).all():
+        for allocation in item.allocations.all():
+            work_order = allocation.work_order
+            if work_order is None:
+                continue
+            if all(existing[0].pk != work_order.pk for existing in booked):
+                booked.append((work_order, item.part))
+    if booked:
         summary_rows.append((
             _("Booked against"),
-            "WO-%(wo)s%(machine)s" % {
-                "wo": wo.number,
-                "machine": f" · {machine.name}" if machine else "",
-            },
+            ", ".join(
+                "WO-%s" % work_order.number for work_order, _ in booked
+            ),
         ))
     else:
         summary_rows.append(("Booked against", _("no work order linked")))
@@ -1587,15 +1850,6 @@ def purchase_order_pdf(request, pk):
         site_name=site_name,
         currency_note=" · ".join(notes),
     )
-
-    """AJAX endpoint: quick-create a supplier and return JSON."""
-    if request.method == "POST":
-        form = SupplierQuickForm(request.POST)
-        if form.is_valid():
-            supplier = form.save()
-            return JsonResponse({"id": supplier.pk, "name": supplier.name, "code": supplier.code})
-        return JsonResponse({"error": form.errors.as_json()}, status=400)
-    return JsonResponse({"error": _("POST required")}, status=405)
 
 
 @login_required
@@ -1789,6 +2043,10 @@ def purchase_order_link_pr(request, pk):
     part is on the PO and its quantity fits the quantity the PO still
     orders for that part. That prevents attaching an unrelated request
     (different part, or a much larger quantity) by accident.
+
+    A request may already be allocated on another order — it can be
+    fulfilled by several orders — so what is checked here is the
+    quantity, not the link.
     """
     po = get_object_or_404(
         PurchaseOrder.objects.prefetch_related("items", "items__part"),
@@ -1819,37 +2077,63 @@ def purchase_order_link_pr(request, pk):
             if pr is None:
                 rejected.append(_("Purchase request #%(pk)s is no longer pending.") % {"pk": pr_id})
                 continue
-            if pr.purchase_order_id is not None:
-                rejected.append(
-                    _("Purchase request #%(pk)s is already linked to %(po)s.") % {
-                        "pk": pr.pk,
-                        "po": pr.purchase_order.po_number,
-                    }
-                )
-                continue
             if pr.part_id not in open_qty_by_part:
                 rejected.append(
                     _("Purchase request #%(pk)s is for a part that is not on this PO.") % {"pk": pr.pk}
                 )
                 continue
-            if (pr.quantity or Decimal("0")) > open_qty_by_part[pr.part_id]:
+            # What is left of the request after what it already has
+            # allocated elsewhere.
+            from procurement.allocation import allocated_for_request
+
+            wanted = (pr.quantity or Decimal("0")) - allocated_for_request(pr)
+            if wanted > open_qty_by_part[pr.part_id]:
                 rejected.append(
                     _("Purchase request #%(pk)s asks for %(qty)s but this PO only orders %(open)s left.") % {
                         "pk": pr.pk,
-                        "qty": pr.quantity,
+                        "qty": wanted,
                         "open": open_qty_by_part[pr.part_id],
                     }
                 )
                 continue
-            pr.purchase_order = po
+            if wanted <= 0:
+                rejected.append(
+                    _("Purchase request #%(pk)s is already fully allocated.") % {"pk": pr.pk}
+                )
+                continue
+
+            # The allocation is what the receipt and the cost follow.
+            from procurement.allocation import allocate
+
+            item = po.items.filter(part=pr.part).first()
+            if item is None:
+                rejected.append(
+                    _("Purchase request #%(pk)s is for a part that is not on this PO.") % {"pk": pr.pk}
+                )
+                continue
+            try:
+                allocate(
+                    item=item, quantity=wanted, purchase_request=pr,
+                    work_order=pr.work_order, actor=request.user,
+                    note="allocated to this order",
+                )
+            except Exception as exc:
+                rejected.append(
+                    _("Purchase request #%(pk)s could not be allocated: %(error)s") % {
+                        "pk": pr.pk, "error": str(exc),
+                    }
+                )
+                continue
+            if pr.purchase_order_id is None:
+                pr.purchase_order = po
             pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
             pr.save(update_fields=["purchase_order", "status", "updated_at"])
-            open_qty_by_part[pr.part_id] -= (pr.quantity or Decimal("0"))
+            open_qty_by_part[pr.part_id] -= wanted
             linked += 1
         if linked:
             messages.success(
                 request,
-                _("Linked %(count)s purchase request(s) to %(po)s.") % {
+                _("Allocated %(count)s purchase request(s) to %(po)s.") % {
                     "count": linked, "po": po.po_number,
                 },
             )

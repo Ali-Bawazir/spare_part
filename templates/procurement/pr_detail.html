@@ -103,6 +103,14 @@
                     —
                 {% endif %}
             </dd>
+            <dt>{% trans "Orders" %}</dt>
+            <dd>
+                {% if orders %}
+                    {% for po in orders %}
+                        <a href="{% url 'purchase_order_detail' po.pk %}">{{ po.po_number }}</a>{% if not forloop.last %}, {% endif %}
+                    {% endfor %}
+                {% else %}—{% endif %}
+            </dd>
             <dt>{% trans "Linked PO" %}</dt>
             <dd>
                 {% if pr.purchase_order %}
@@ -118,6 +126,34 @@
         </dl>
     </div>
 </div>
+
+{% if request_allocations %}
+<div class="mms-card" style="margin-bottom:1rem">
+    <div class="mms-card-header"><h5>{% trans "Allocations" %}</h5></div>
+    <div class="mms-card-body">
+        <table class="mms-table">
+            <thead><tr>
+                <th>{% trans "Order" %}</th>
+                <th>{% trans "Going to" %}</th>
+                <th>{% trans "Allocated" %}</th>
+                <th>{% trans "Received" %}</th>
+                <th>{% trans "Issued" %}</th>
+            </tr></thead>
+            <tbody>
+            {% for allocation in request_allocations %}
+                <tr>
+                    <td><a href="{% url 'purchase_order_detail' allocation.purchase_order_item.purchase_order.pk %}">{{ allocation.purchase_order_item.purchase_order.po_number }}</a></td>
+                    <td>{{ allocation.destination_label }}</td>
+                    <td>{{ allocation.quantity_allocated }}</td>
+                    <td>{{ allocation.quantity_received }}</td>
+                    <td>{{ allocation.quantity_issued }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
 
 <div class="mms-form-actions">
     {% if pr.status == 'pending' %}

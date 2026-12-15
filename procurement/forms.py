@@ -164,6 +164,24 @@ class PurchaseOrderItemForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["negotiated_unit_price"].label = _("Unit price")
+        # Where the quantity of this line is meant to go. A line may
+        # also be split over several destinations — the requests that
+        # are merged into it get their own allocations.
+        from maintenance.models import WorkOrder
+
+        # A sliced queryset cannot be filtered, and the choice field
+        # filters it to validate the answer.
+        self.fields["work_order"] = forms.ModelChoiceField(
+            queryset=WorkOrder.objects.exclude(
+                lifecycle_status=WorkOrder.LifecycleStatus.CLOSED,
+            ).order_by("-created_at"),
+            required=False,
+            label=_("Going to (work order)"),
+            help_text=_(
+                "Leave empty for general stock. The quantity of this line is "
+                "split over the requests merged into it and the rest."
+            ),
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -177,6 +195,7 @@ class PurchaseOrderItemForm(forms.ModelForm):
 POItemFormSet = forms.inlineformset_factory(
     PurchaseOrder,
     PurchaseOrderItem,
+    form=PurchaseOrderItemForm,
     fields=["part", "ordered_qty", "negotiated_unit_price", "line_note"],
     extra=1,
     can_delete=True,

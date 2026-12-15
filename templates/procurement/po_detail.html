@@ -58,7 +58,7 @@
             </form>
             {% endif %}
             {% if not po.is_locked %}
-            <a href="{% url 'purchase_order_link_pr' po.pk %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "Link request" %}</a>
+            <a href="{% url 'purchase_order_link_pr' po.pk %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "Allocate a request" %}</a>
             {% endif %}
             {% if po.status == 'partial' or po.status == 'sent' %}
             <a href="{% url 'purchase_order_close_short' po.pk %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "Close Short" %}</a>
@@ -72,6 +72,65 @@
             <a href="{% url 'purchase_order_pdf' po.pk %}" class="mms-btn mms-btn--primary" target="_blank" style="margin-bottom:0.5rem">{% trans "📄 Download PDF" %}</a>
             <a href="{% url 'purchase_order_list' %}" class="mms-btn mms-btn--ghost" style="margin-bottom:0.5rem">{% trans "← Back" %}</a>
         </div>
+    </div>
+</div>
+
+<!-- Where the quantity of each line is meant to go -->
+<div class="mms-card" style="margin-bottom:1rem">
+    <div class="mms-card-header">
+        <h5>{% trans "Allocations" %}</h5>
+    </div>
+    <div class="mms-card-body">
+        {% for line in allocations_by_line %}
+        <div style="margin-bottom:1rem">
+            <strong>{{ line.item.part.sku }}</strong> — {{ line.item.part.name }}
+            <span class="mms-badge mms-badge--muted">{% trans "ordered" %} {{ line.item.ordered_qty }}</span>
+            {% for allocation in line.allocations %}
+            <div style="margin-top:.5rem;padding:.6rem;border:1px solid #e5e7eb;border-radius:8px">
+                <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center">
+                    {% if allocation.purpose == 'work_order' %}
+                        <a href="{% url 'work_order_detail' allocation.work_order_id %}">WO-{{ allocation.work_order.number }}</a>
+                    {% elif allocation.purpose == 'purchase_request' %}
+                        <a href="{% url 'pr_detail' allocation.purchase_request_id %}">{% trans "Request" %} #{{ allocation.purchase_request_id }}</a>
+                        {% if allocation.work_order_id %}
+                            <a href="{% url 'work_order_detail' allocation.work_order_id %}">WO-{{ allocation.work_order.number }}</a>
+                        {% endif %}
+                    {% else %}
+                        <span class="mms-badge mms-badge--muted">{% trans "General stock" %}</span>
+                    {% endif %}
+                    <span>{% trans "allocated" %} <strong>{{ allocation.quantity_allocated }}</strong></span>
+                    <span>{% trans "received" %} <strong>{{ allocation.quantity_received }}</strong></span>
+                    <span>{% trans "issued" %} <strong>{{ allocation.quantity_issued }}</strong></span>
+                    <span>{% trans "outstanding" %} <strong>{{ allocation.quantity_outstanding }}</strong></span>
+                    {% if allocation.status == 'cancelled' %}
+                        <span class="mms-badge mms-badge--danger">{% trans "cancelled" %}</span>
+                    {% endif %}
+                </div>
+                {% if allocation.status != 'cancelled' %}
+                <details style="margin-top:.4rem">
+                    <summary class="text-muted" style="cursor:pointer;font-size:.8rem">{% trans "Change this allocation" %}</summary>
+                    <form method="post" action="{% url 'purchase_order_allocation_action' allocation.pk %}"
+                          style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.5rem">
+                        {% csrf_token %}
+                        <input type="hidden" name="allocation_pk" value="{{ allocation.pk }}">
+                        <select name="action" class="mms-btn mms-btn--sm" style="font-size:.8rem">
+                            <option value="adjust">{% trans "Change the quantity" %}</option>
+                            <option value="reallocate">{% trans "Move what has not arrived" %}</option>
+                            <option value="transfer">{% trans "Move what has arrived" %}</option>
+                            <option value="cancel">{% trans "Cancel" %}</option>
+                        </select>
+                        <input type="number" name="quantity" step="0.001" min="0" value="{{ allocation.quantity_outstanding }}"
+                               placeholder="{% trans 'quantity' %}" style="width:100px;padding:.3rem;border:1px solid #cbd5e1;border-radius:4px">
+                        <input type="text" name="reason" maxlength="255" placeholder="{% trans 'reason' %}"
+                               style="flex:1;min-width:140px;padding:.3rem;border:1px solid #cbd5e1;border-radius:4px">
+                        <button type="submit" class="mms-btn mms-btn--sm">{% trans "Apply" %}</button>
+                    </form>
+                </details>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endfor %}
     </div>
 </div>
 

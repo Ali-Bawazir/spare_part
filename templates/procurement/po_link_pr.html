@@ -11,7 +11,7 @@
     </div>
     <div class="mms-card-body">
         <p class="mms-form-help">
-            {% trans "A request can only be linked when its part is on this order and the quantity fits the quantity still ordered. Linking lets the receipt send the parts straight to the work order." %}
+            {% trans "A request can only be allocated when its part is on this order and the quantity fits the quantity still ordered. Allocating says where the quantity of this order is meant to go, so the receipt and the cost follow it." %}
         </p>
         <form method="post">
             {% csrf_token %}
@@ -51,7 +51,7 @@
                 </tbody>
             </table>
             <div class="mms-form-actions">
-                <button type="submit" class="mms-btn mms-btn--primary">{% trans "Link selected requests" %}</button>
+                <button type="submit" class="mms-btn mms-btn--primary">{% trans "Allocate the selected requests" %}</button>
                 <a href="{% url 'purchase_order_detail' po.pk %}" class="mms-btn mms-btn--ghost">{% trans "Cancel" %}</a>
             </div>
             {% else %}

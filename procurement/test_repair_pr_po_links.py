@@ -129,9 +129,10 @@ class RepairPrPoLinksTests(TestCase):
         self.assertIsNone(pr.purchase_order_id)
         self.assertIn("could be the one", output)
 
-    def test_a_named_pair_is_linked_even_when_the_part_differs(self):
-        """The order carries another cylinder; the link is still the one
-        the order itself names — and the difference is reported."""
+    def test_a_named_pair_whose_part_differs_is_not_allocated(self):
+        """The order carries another cylinder. The allocation belongs to a
+        line, so a request for a different part cannot be allocated to
+        it — that is a decision for a person, not for the command."""
         other_part = SparePart.objects.create(
             sku="FIX-2", name="Other Part",
             avg_cost=Decimal("10"), last_purchase_cost=Decimal("10"),
@@ -142,10 +143,10 @@ class RepairPrPoLinksTests(TestCase):
         PurchaseOrderItem.objects.create(
             purchase_order=po, part=other_part, ordered_qty=Decimal("2"),
         )
-        output = self._run("--pr", str(pr.pk), "--po", str(po.pk), "--apply")
+        self._run("--pr", str(pr.pk), "--po", str(po.pk), "--apply")
         pr.refresh_from_db()
-        self.assertEqual(pr.purchase_order_id, po.pk)
-        self.assertIn("note:", output)
+        self.assertIsNone(pr.purchase_order_id)
+        self.assertEqual(pr.po_allocations.count(), 0)
 
     def test_it_leaves_a_request_that_has_no_order_alone(self):
         pr = self._pr()

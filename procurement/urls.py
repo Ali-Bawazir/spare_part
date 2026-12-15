@@ -28,6 +28,7 @@ urlpatterns = [
     path("purchase-orders/<int:pk>/link-pr/", views.purchase_order_link_pr, name="purchase_order_link_pr"),
     path("purchase-orders/<int:pk>/reorder/", views.purchase_order_reorder, name="purchase_order_reorder"),
     path("purchase-orders/<int:pk>/pdf/", views.purchase_order_pdf, name="purchase_order_pdf"),
+    path("allocations/<int:allocation_pk>/action/", views.purchase_order_allocation_action, name="purchase_order_allocation_action"),
     path("supplier-analytics/", views.supplier_analytics, name="supplier_analytics"),
     path("supplier/quick-create/", views.supplier_quick_create, name="supplier_quick_create"),
 ]

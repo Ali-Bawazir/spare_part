@@ -115,10 +115,12 @@ def allocate(
     locked_item = PurchaseOrderItem.objects.select_for_update(of=("self",)).get(pk=item.pk)
 
     if purpose is None:
-        if work_order is not None:
-            purpose = PurchaseOrderAllocation.Purpose.WORK_ORDER
-        elif purchase_request is not None:
+        # A request comes first: it names the work order it belongs to,
+        # so an allocation that names both is a request allocation.
+        if purchase_request is not None:
             purpose = PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST
+        elif work_order is not None:
+            purpose = PurchaseOrderAllocation.Purpose.WORK_ORDER
         else:
             purpose = PurchaseOrderAllocation.Purpose.STOCK
 

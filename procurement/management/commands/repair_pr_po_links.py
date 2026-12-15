@@ -151,11 +151,27 @@ class Command(BaseCommand):
                         "       the request was linked in the meantime; skipped."
                     ))
                     continue
-                if PurchaseOrder.objects.filter(
-                    purchase_requests__pk=fresh.pk
-                ).exists():
+                # The allocation is what the receipt and the cost follow;
+                # the link is kept for the history.
+                from procurement.allocation import allocate
+
+                item = po.items.filter(part=fresh.part).first()
+                if item is None:
                     self.stdout.write(self.style.ERROR(
-                        "       another request points at this order; skipped."
+                        "       the order has no line for that part; skipped."
+                    ))
+                    continue
+                try:
+                    allocate(
+                        item=item,
+                        quantity=fresh.quantity,
+                        purchase_request=fresh,
+                        work_order=fresh.work_order,
+                        note="repaired link",
+                    )
+                except Exception as exc:
+                    self.stdout.write(self.style.ERROR(
+                        "       the request could not be allocated: %s" % exc,
                     ))
                     continue
                 fresh.purchase_order = po
