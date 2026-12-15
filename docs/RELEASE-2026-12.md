@@ -444,6 +444,103 @@ one in the project, and the drawn mark stays the last resort.
 
 Commit `4815677`. Tests: `procurement/test_company_logo.py`, 11.
 
+## 6l. Flexible procurement allocation
+
+A purchase order has to serve several purposes at once — one or more work
+orders, several purchase requests, general warehouse replenishment — and a
+quantity may be split over them. The line keeps the ordered quantity; the
+new **PurchaseOrderAllocation** rows say how much of it is meant for each
+destination, and how much has arrived and been issued against it.
+
+The quantities stay apart, because they mean different things:
+
+| | |
+|---|---|
+| **ordered** | the supplier's commitment (the order line) |
+| **allocated** | how much of it is meant for a destination |
+| **received** | what physically arrived |
+| **issued** | what was transferred to a work order |
+| **consumed** | what was used and charged (the cost ledger) |
+
+Nothing that existed changed meaning. The material cost — what was issued
+and used — is still posted by the ledger against the issue line. The
+procurement cost — what was received — is now bounded by the allocation:
+a work order is charged only for what was received *for it*, and the part
+of an order meant for general stock, or for another work order, is charged
+to nobody.
+
+The rules the service keeps:
+
+* the allocations of a line may not exceed the ordered quantity;
+* the allocations of a request may not exceed what it asked for — 6 + 4 is
+  accepted, 8 + 5 is refused. Going beyond a request means revising it,
+  which is an explicit, audited act;
+* received and issued quantities are not moved by an edit. Outstanding
+  quantity may be reallocated freely; quantity that has arrived moves by a
+  **transfer** (a reversal on the old allocation and a new one, the
+  inventory transaction untouched); quantity already issued is reversed
+  explicitly, through the stock and the cost ledger;
+* rows are never deleted and every change is audited;
+* the writes run in a transaction with the rows locked (`of=("self",)`,
+  because a lock that reaches the nullable side of an outer join is
+  refused by PostgreSQL — the fault that made every goods receipt answer
+  500).
+
+The migration gives every line an allocation for its whole quantity: each
+linked request gets one, and **the remainder becomes general stock** — a
+line of 15 with a 10-unit request becomes 10 for the request and 5 for the
+stock, and the received quantity follows the same order. A request whose
+part is not on the line is left alone and reported. The migration then
+reconciles every line and **refuses to finish** if one does not add up.
+
+**Migration evidence**, run against a copy of the production database:
+seven order lines, every one reconciling (allocated = ordered, the
+allocations' received = the line's received), no mismatch. PR #2 keeps no
+allocation — its order carries another cylinder — and waits for a manager,
+as agreed.
+
+Commit `ccd2998` · tests `procurement/test_procurement_allocation.py` (28).
+
+## 6m. A receipt belongs to a destination
+
+The receipt is recorded against each destination — a work order, a request
+or general stock — and the line's received quantity is the sum of its
+allocations' receipts.
+
+What follows:
+
+* the automatic issue is bounded by the allocation: only what arrived
+  **and** is allocated to a work order is issued to it, never more, and the
+  general-stock part stays in the warehouse. The allocation remembers what
+  it has issued, so a second receipt cannot issue the same units again.
+  The old behaviour could issue a whole line to the first work order that
+  had a request for that part — and charge it there;
+* a request is fulfilled by what arrived for it, not by the order's state:
+  one order serves several requests and a request can be fulfilled by
+  several orders.
+
+Commit `5b326d4` · tests `procurement/test_allocation_receipt.py` (13).
+
+## 6n. Creating, seeing and printing an order with its allocations
+
+An order is created with its destinations: each line asks where its
+quantity is meant to go, the requests merged into it get their own
+allocation, and the rest is general stock. An order for the stock alone
+needs no request.
+
+The order page carries the allocations and the changes that may be made
+to them (change the quantity, move what has not arrived, move what has
+arrived, cancel). "Link request" became "allocate a request" — a request
+may be fulfilled by several orders, so what is checked is the quantity,
+not the link. Both documents carry the allocations, and the supplier
+export has one row per allocation with the destination.
+
+Two stale things on the order form were in the way: it asked for a status
+(the status is derived) and for a tool (the tool is no longer ordered
+through an order) — the page could not be rendered at all.
+
+Commit `75e76a8` · tests `procurement/test_allocation_views.py` (9).
+
 ## 7. Open items
 
 * **Storage (A) — blocked.** The R2 access-key limit (50) has to be raised
