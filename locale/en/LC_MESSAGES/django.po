@@ -18,6 +18,42 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: inventory/services_amendment.py:643
+#, python-format
+msgid "%(sku)s already has an active request on this work order (line #%(line_id)s). Merge it there instead."
+msgstr ""
+
+#: inventory/services_amendment.py:128
+#, python-format
+msgid "A reason of at least %(min)d characters is required for the audit trail."
+msgstr ""
+
+#: maintenance/models.py:953
+msgid "Approved part request amended (linked to WO)"
+msgstr ""
+
+#: maintenance/services_blocker.py:386
+msgid "Approved part request cancelled"
+msgstr ""
+
+#: inventory/models.py:539
+msgid "Cancellation reason is required when status is CANCELLED."
+msgstr ""
+
+#: inventory/services_amendment.py:119
+msgid "Emergency-issued lines cannot be amended — the stock has already been consumed."
+msgstr ""
+
+#: inventory/services_amendment.py:187
+#, python-format
+msgid "Line amended — releasing legacy reservation: %(reason)s"
+msgstr ""
+
+#: inventory/services_amendment.py:185
+#, python-format
+msgid "Line amended: %(reason)s"
+msgstr ""
+
 #: accounts/admin.py:26 accounts/admin.py:29 accounts/forms.py:24
 #: accounts/forms.py:112
 msgid "MMS role"
@@ -25,6 +61,89 @@ msgstr ""
 
 #: accounts/apps.py:8
 msgid "Accounts"
+msgstr ""
+
+#: inventory/forms.py:158 templates/maintenance/_wo_actions_manager.html:236
+#: templates/maintenance/workorder_detail.html:222
+msgid "New quantity"
+msgstr ""
+
+#: inventory/services_amendment.py:109
+#, python-format
+msgid "Only approved requests that have not been issued yet can be amended (this line is %(status)s)."
+msgstr ""
+
+#: inventory/forms.py:185 templates/maintenance/_wo_actions_manager.html:263
+msgid "Procure"
+msgstr ""
+
+#: inventory/models.py:431
+msgid "Quantity the manager deliberately cut from an approved line, after approval but before warehouse issue. A trim is NOT a shortage: it must never raise a PurchaseRequest, so it is excluded from the canonical shortage formula (shortage_qty = max(0, requested_qty - approved_qty - trimmed_qty))."
+msgstr ""
+
+#: inventory/services_amendment.py:799
+msgid "Raised automatically when the part was replaced."
+msgstr ""
+
+#: templates/maintenance/_wo_actions_manager.html:216
+msgid "Reduce the quantity of this part (before it is issued)"
+msgstr ""
+
+#: templates/maintenance/_wo_actions_manager.html:221
+msgid "Replace this part with a different one"
+msgstr ""
+
+#: inventory/services_amendment.py:655
+#, python-format
+msgid "Replaced by %(sku)s: %(reason)s"
+msgstr ""
+
+#: inventory/forms.py:202 templates/maintenance/_wo_actions_manager.html:280
+msgid "Replacement part"
+msgstr ""
+
+#: inventory/services_amendment.py:687
+#, python-format
+msgid "Replaces line #%(old_line)s (%(old_sku)s). Reason: %(reason)s"
+msgstr ""
+
+#: inventory/services_amendment.py:157
+#, python-format
+msgid "Shortage report #%(pk)s is %(status)s and its decision is locked. Close the shortage first, then amend the line."
+msgstr ""
+
+#: inventory/models.py:468
+msgid "The line that replaced this one, when a manager swapped the part after approval. Set only on lines cancelled by a replace."
+msgstr ""
+
+#: inventory/models.py:448
+msgid "The manager who cancelled this approved line."
+msgstr ""
+
+#: inventory/services_amendment.py:505
+#, python-format
+msgid "The new quantity (%(new)s) must be less than the current quantity (%(old)s)."
+msgstr ""
+
+#: inventory/services_amendment.py:281
+#, python-format
+msgid "The new split must add up to %(total)s (issue %(issue)s + procure %(procure)s + reject %(reject)s)."
+msgstr ""
+
+#: inventory/services_amendment.py:627
+msgid "The replacement part is the same part. Use “Adjust qty” to change the quantity instead."
+msgstr ""
+
+#: inventory/services_amendment.py:114
+msgid "This line has already been issued from stock and can no longer be amended."
+msgstr ""
+
+#: templates/maintenance/_wo_actions_manager.html:256
+msgid "This part has an approved shortage decision. Re-split it so issue + procure + reject equals the new quantity."
+msgstr ""
+
+#: inventory/services_amendment.py:272
+msgid "This part has an approved shortage decision. Supply the new issue / procure / reject split so the books keep balancing."
 msgstr ""
 
 #: accounts/forms.py:22 templates/accounts/mms_user_list.html:11
@@ -114,6 +233,30 @@ msgid ""
 "Inactive users cannot sign in. Prefer deactivating over deleting an account."
 msgstr ""
 
+#: inventory/models.py:441
+msgid "When the manager cancelled this approved line."
+msgstr ""
+
+#: inventory/models.py:453
+msgid "Why the manager withdrew this approved line. Required when status is CANCELLED. Distinct from rejection_reason, which records a refusal of the technician's request."
+msgstr ""
+
+#: inventory/forms.py:217
+msgid "Why the part is being replaced (min 15 characters)"
+msgstr ""
+
+#: templates/maintenance/_wo_actions_manager.html:293
+msgid "Why the part is being replaced (min 15 chars)"
+msgstr ""
+
+#: inventory/forms.py:166
+msgid "Why the quantity is being reduced (min 15 characters)"
+msgstr ""
+
+#: templates/maintenance/_wo_actions_manager.html:243
+msgid "Why the quantity is being reduced (min 15 chars)"
+msgstr ""
+
 #: accounts/forms.py:146
 msgid ""
 "You cannot remove your own Super Admin access or deactivate yourself here."
@@ -168,6 +311,24 @@ msgstr ""
 
 #: accounts/management/commands/create_mms_user.py:57
 msgid "With --password only; fail if password empty."
+msgstr ""
+
+#: inventory/services_amendment.py:579
+#, python-format
+msgid "Your request for %(old)s × %(name)s was reduced to %(new)s by %(actor)s. Reason: %(reason)s"
+msgstr ""
+
+#: inventory/services_amendment.py:748
+#, python-format
+msgid "Your request for %(old)s × %(old_name)s was replaced by %(new)s × %(new_name)s by %(actor)s. Reason: %(reason)s"
+msgstr ""
+
+#: templates/maintenance/_wo_actions_manager.html:271
+msgid "issue + procure + reject = new qty"
+msgstr ""
+
+#: templates/maintenance/workorder_detail.html:176
+msgid "reduced by"
 msgstr ""
 
 #: accounts/management/commands/create_mms_user.py:64
@@ -4029,6 +4190,11 @@ msgstr ""
 msgid "Repairs"
 msgstr ""
 
+#: inventory/services_amendment.py:575
+#, python-format
+msgid "📉 Part request reduced: %(sku)s on WO-%(wo)s"
+msgstr ""
+
 #: templates/maintenance/_asset_tree.html:4
 msgid "📍 Asset Tree"
 msgstr ""
@@ -4277,6 +4443,11 @@ msgstr ""
 #: templates/maintenance/_voice_recorder.html:18
 #: templates/maintenance/workorder_part_re_review.html:68
 msgid "⏹ Stop"
+msgstr ""
+
+#: inventory/services_amendment.py:743
+#, python-format
+msgid "🔁 Part request replaced: %(old_sku)s → %(new_sku)s on WO-%(wo)s"
 msgstr ""
 
 #: templates/maintenance/_voice_recorder.html:24

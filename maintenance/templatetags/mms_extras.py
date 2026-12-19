@@ -66,6 +66,9 @@ PART_STATUS_BADGE = {
     "allocated": "mms-badge mms-badge--info",
     "issued": "mms-badge mms-badge--primary",
     "rejected": "mms-badge mms-badge--muted",
+    # A manager withdrew a line they had already approved. Muted like a
+    # rejection, but the wording on the badge differs (see get_status_display).
+    "cancelled": "mms-badge mms-badge--muted",
 }
 
 

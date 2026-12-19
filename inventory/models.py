@@ -295,6 +295,12 @@ class PartIssueLine(models.Model):
         ALLOCATED = "allocated", _("Allocated")
         ISSUED    = "issued",    _("Issued")
         REJECTED  = "rejected",  _("Rejected")
+        # A manager withdrew a line that had already been approved but not
+        # yet issued from stock. Distinct from REJECTED, which means the
+        # manager said no to the technician's request before approving it.
+        # Both are inactive for duplicate prevention and excluded from
+        # every cost/commitment aggregate (they filter on status).
+        CANCELLED = "cancelled", _("Cancelled")
 
     work_order = models.ForeignKey(
         "maintenance.WorkOrder",
@@ -414,8 +420,53 @@ class PartIssueLine(models.Model):
         max_digits=14, decimal_places=3, default=0,
         help_text=_(
             "Quantity covered by an auto-created PurchaseRequest. Computed as "
-            "max(0, requested_qty - approved_qty). Independent of whether the "
-            "manager edits approved_qty — PR is a separate procurement doc."
+            "max(0, requested_qty - approved_qty - trimmed_qty). Independent of "
+            "whether the manager edits approved_qty — PR is a separate "
+            "procurement doc."
+        ),
+    )
+    trimmed_qty = models.DecimalField(
+        max_digits=14, decimal_places=3, default=0,
+        help_text=_(
+            "Quantity the manager deliberately cut from an approved line, after "
+            "approval but before warehouse issue. A trim is NOT a shortage: it "
+            "must never raise a PurchaseRequest, so it is excluded from the "
+            "canonical shortage formula "
+            "(shortage_qty = max(0, requested_qty - approved_qty - trimmed_qty))."
+        ),
+    )
+    # --- Cancellation (manager withdrew an already-approved line) -----------
+    cancelled_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text=_("When the manager cancelled this approved line."),
+    )
+    cancelled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="part_issues_cancelled",
+        help_text=_("The manager who cancelled this approved line."),
+    )
+    cancel_reason = models.TextField(
+        blank=True,
+        help_text=_(
+            "Why the manager withdrew this approved line. Required when status "
+            "is CANCELLED. Distinct from rejection_reason, which records a "
+            "refusal of the technician's request."
+        ),
+    )
+    # Soft replace lineage: the new line that took this line's place.
+    # The forward direction (new line -> old line) already exists as
+    # previous_attempt; this is the reverse, kept so the substitution report
+    # and the UI do not have to search the reverse relation.
+    replaced_by = models.ForeignKey(
+        "self",
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name="replaces",
+        help_text=_(
+            "The line that replaced this one, when a manager swapped the part "
+            "after approval. Set only on lines cancelled by a replace."
         ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -484,20 +535,29 @@ class PartIssueLine(models.Model):
             raise ValidationError(_("Quantity must be positive."))
         if self.status == self.Status.REJECTED and not self.rejection_reason.strip():
             raise ValidationError(_("Rejection reason is required when status is REJECTED."))
+        if self.status == self.Status.CANCELLED and not self.cancel_reason.strip():
+            raise ValidationError(_("Cancellation reason is required when status is CANCELLED."))
 
     # Phase 3 BUG-11: canonical shortage_qty computation. Replaces divergent
     # ad-hoc assignments scattered across request_part_on_wo, approve_part_request,
     # edit_part_request_qty, create_shortage_decision. The canonical formula
-    # (per CONTEXT.md) is: max(0, requested_qty − approved_qty).
+    # (per CONTEXT.md) is: max(0, requested_qty − approved_qty − trimmed_qty).
+    #
+    # trimmed_qty is subtracted so that a manager's deliberate cut (a trim)
+    # is never mistaken for a stock gap. Without it, trimming an approved
+    # line from 10 to 6 would read as a 4-unit shortage and could raise a
+    # PurchaseRequest for a part the manager decided not to order.
     def compute_shortage_qty(self) -> Decimal:
         """Return canonical shortage_qty for this line.
 
-        Formula: max(0, requested_qty − approved_qty). approved_qty defaults to
-        0 while PENDING, in which case shortage = requested_qty.
+        Formula: max(0, requested_qty − approved_qty − trimmed_qty).
+        approved_qty defaults to 0 while PENDING, in which case shortage =
+        requested_qty.
         """
         requested = self.requested_qty or self.quantity
         approved = self.approved_qty or Decimal("0")
-        diff = requested - approved
+        trimmed = self.trimmed_qty or Decimal("0")
+        diff = requested - approved - trimmed
         return diff if diff > Decimal("0") else Decimal("0")
 
 

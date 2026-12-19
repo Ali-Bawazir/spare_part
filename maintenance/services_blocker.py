@@ -375,6 +375,18 @@ class WorkOrderBlockerService:
                 cancelled_by=actor,
             )
 
+        # A manager withdrew a line that had already been approved (but not
+        # issued). Same blocker outcome as a rejection — the work order is
+        # no longer waiting on this part — but a distinct event type so the
+        # timeline tells "refused the request" apart from "approved, then
+        # withdrew".
+        if event_type == "PART_CANCELLED":
+            return cls.cancel_blocker(
+                blocker=open_blocker,
+                cancel_reason=payload.get("reason", _("Approved part request cancelled")),
+                cancelled_by=actor,
+            )
+
         if event_type == "SHORTAGE_FULFILLED":
             # Phase 3 BUG-10 fix: gate on the preconditions enforced by
             # mark_shortage_fulfilled() — only resolve the SHORTAGE blocker

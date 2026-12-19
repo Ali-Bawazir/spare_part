@@ -210,11 +210,99 @@
                     </span>
                   {% endif %}
                 {% endif %}
+                {% if perm_amend_approved_part_request %}
+                <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+                        onclick="document.getElementById('reduce-form-{{ item.line.pk }}').style.display='block'; document.getElementById('cancel-form-{{ item.line.pk }}').style.display='none'; this.style.display='none';"
+                        title={% trans "Reduce the quantity of this part (before it is issued)" %}>
+                  ✎ Adjust qty
+                </button>
+                <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+                        onclick="document.getElementById('replace-form-{{ item.line.pk }}').style.display='block'; document.getElementById('cancel-form-{{ item.line.pk }}').style.display='none'; this.style.display='none';"
+                        title={% trans "Replace this part with a different one" %}>
+                  🔁 Replace part
+                </button>
+                {% endif %}
                 <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
                         onclick="document.getElementById('cancel-form-{{ item.line.pk }}').style.display='block'; this.style.display='none';"
                         title={% trans "Cancel this part request (release reservation + clear PART blocker)" %}>
                   ✗ Cancel
                 </button>
+                {% if perm_amend_approved_part_request %}
+                <form id="reduce-form-{{ item.line.pk }}" method="post"
+                      action="{% url 'work_order_reduce_part_line' wo.pk item.line.pk %}"
+                      style="display:none; width:100%; margin-top:.4rem">
+                  {% csrf_token %}
+                  <div class="mms-form-row" style="margin:0">
+                    <label class="mms-sr-only" for="reduce_qty_{{ item.line.pk }}">{% trans "New quantity" %}</label>
+                    <input type="number" id="reduce_qty_{{ item.line.pk }}" name="new_qty" class="form-control"
+                           value="{{ item.current_total }}"
+                           min="0.001" step="0.001" required
+                           style="font-size:.85rem; flex:1; min-width:120px">
+                    <label class="mms-sr-only" for="reduce_reason_{{ item.line.pk }}">{% trans "Reason" %}</label>
+                    <input type="text" id="reduce_reason_{{ item.line.pk }}" name="reason" class="form-control"
+                           placeholder={% trans "Why the quantity is being reduced (min 15 chars)" %}
+                           minlength="15" maxlength="1000" required
+                           style="font-size:.85rem; flex:2; min-width:200px">
+                    <button class="mms-btn mms-btn--primary mms-btn--sm" type="submit">
+                      ✎ Save
+                    </button>
+                    <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+                            onclick="document.getElementById('reduce-form-{{ item.line.pk }}').style.display='none';">
+                      ↶ Back
+                    </button>
+                  </div>
+                  {% if item.shortage_has_decision %}
+                    <div class="mms-form-row" style="margin:.4rem 0 0 0">
+                      <small style="color:#b45309">⚠️ {% trans "This part has an approved shortage decision. Re-split it so issue + procure + reject equals the new quantity." %}</small>
+                    </div>
+                    <div class="mms-form-row" style="margin:.25rem 0 0 0">
+                      <label class="mms-sr-only" for="reduce_issue_{{ item.line.pk }}">{% trans "Issue from stock" %}</label>
+                      <input type="number" id="reduce_issue_{{ item.line.pk }}" name="issue_qty" class="form-control"
+                             value="{{ item.shortage_issue_qty }}" min="0" step="0.001"
+                             style="font-size:.85rem; max-width:120px">
+                      <label class="mms-sr-only" for="reduce_procure_{{ item.line.pk }}">{% trans "Procure" %}</label>
+                      <input type="number" id="reduce_procure_{{ item.line.pk }}" name="procure_qty" class="form-control"
+                             value="{{ item.shortage_procure_qty }}" min="0" step="0.001"
+                             style="font-size:.85rem; max-width:120px">
+                      <label class="mms-sr-only" for="reduce_reject_{{ item.line.pk }}">{% trans "Reject (not needed)" %}</label>
+                      <input type="number" id="reduce_reject_{{ item.line.pk }}" name="reject_qty" class="form-control"
+                             value="{{ item.shortage_reject_qty }}" min="0" step="0.001"
+                             style="font-size:.85rem; max-width:120px">
+                      <small style="font-size:.75rem">{% trans "issue + procure + reject = new qty" %}</small>
+                    </div>
+                  {% endif %}
+                </form>
+                <form id="replace-form-{{ item.line.pk }}" method="post"
+                      action="{% url 'work_order_replace_part_line' wo.pk item.line.pk %}"
+                      style="display:none; width:100%; margin-top:.4rem">
+                  {% csrf_token %}
+                  <div class="mms-form-row" style="margin:0">
+                    <label class="mms-sr-only" for="replace_part_{{ item.line.pk }}">{% trans "Replacement part" %}</label>
+                    <select id="replace_part_{{ item.line.pk }}" name="part" class="form-select" required
+                            style="font-size:.85rem; flex:1; min-width:180px">
+                      {% for p in replace_part_choices %}
+                        <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
+                      {% endfor %}
+                    </select>
+                    <label class="mms-sr-only" for="replace_qty_{{ item.line.pk }}">{% trans "Quantity" %}</label>
+                    <input type="number" id="replace_qty_{{ item.line.pk }}" name="quantity" class="form-control"
+                           value="{{ item.current_total }}" min="0.001" step="0.001" required
+                           style="font-size:.85rem; max-width:110px">
+                    <label class="mms-sr-only" for="replace_reason_{{ item.line.pk }}">{% trans "Reason" %}</label>
+                    <input type="text" id="replace_reason_{{ item.line.pk }}" name="reason" class="form-control"
+                           placeholder={% trans "Why the part is being replaced (min 15 chars)" %}
+                           minlength="15" maxlength="1000" required
+                           style="font-size:.85rem; flex:2; min-width:200px">
+                    <button class="mms-btn mms-btn--primary mms-btn--sm" type="submit">
+                      🔁 Replace
+                    </button>
+                    <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+                            onclick="document.getElementById('replace-form-{{ item.line.pk }}').style.display='none';">
+                      ↶ Back
+                    </button>
+                  </div>
+                </form>
+                {% endif %}
                 <form id="cancel-form-{{ item.line.pk }}" method="post"
                       action="{% url 'work_order_cancel_part_line' wo.pk item.line.pk %}"
                       style="display:none; width:100%; margin-top:.4rem">

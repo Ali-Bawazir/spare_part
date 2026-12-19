@@ -172,6 +172,8 @@
         </td>
         <td>
           {% if item.line.status == 'rejected' %}<span style="color:var(--mms-muted);font-size:.75rem">{{ item.line.rejection_reason|truncatechars:50 }}</span>{% endif %}
+          {% if item.line.status == 'cancelled' %}<span style="color:var(--mms-muted);font-size:.75rem">{{ item.line.cancel_reason|truncatechars:50 }}</span>{% endif %}
+          {% if item.line.trimmed_qty and item.line.trimmed_qty > 0 %}<br><small style="color:var(--mms-muted);font-size:.75rem">{% trans "reduced by" %} {{ item.line.trimmed_qty|qty_no_zeros }}</small>{% endif %}
         </td>
       </tr>
       {% empty %}<tr><td colspan="8" class="mms-empty">{% trans "No parts issued or requested." %}</td></tr>{% endfor %}

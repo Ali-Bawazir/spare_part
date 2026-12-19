@@ -1531,10 +1531,18 @@ def work_order_detail(request, pk):
             if (line.unit_cost and line.unit_cost > 0)
             else (line.part.last_purchase_cost or line.part.avg_cost or Decimal("0"))
         )
+        # A cancelled line keeps its approved_qty as the historical record
+        # of what the manager had approved before withdrawing it, but
+        # nothing is committed against it any more.
+        _committed_qty = (
+            Decimal("0")
+            if line.status == PartIssueLine.Status.CANCELLED
+            else (line.approved_qty or Decimal("0"))
+        )
         parts_display.append({
             "line": line,
             "effective_unit_cost": eff_uc,
-            "committed_amount": (line.approved_qty or Decimal("0")) * eff_uc,
+            "committed_amount": _committed_qty * eff_uc,
             "issued_amount": (line.issued_qty or Decimal("0")) * eff_uc,
         })
     if request.user.role not in (User.Role.MANAGER, User.Role.SUPER_ADMIN):
@@ -1795,7 +1803,13 @@ def work_order_detail(request, pk):
     _awaiting_lines = list(
         part_issues.filter(
             status__in=[PartIssueLine.Status.APPROVED, PartIssueLine.Status.ALLOCATED],
-        ).select_related("part")
+        ).select_related(
+            "part",
+            # The amendment panel needs the shortage report and its
+            # decision to show the right total and the re-split fields.
+            "related_shortage_report",
+            "related_shortage_report__decision",
+        )
     )
     # Phase C: the free stock and the physical stock of every line were
     # fetched with three queries *per line*. They are now fetched once for
@@ -1861,6 +1875,23 @@ def work_order_detail(request, pk):
             if linked_po
             else None
         )
+        # The total the work order needs for this part. On a line that
+        # carries a shortage report the total lives on the report
+        # (qty_requested) and is split into issue / procure / reject;
+        # elsewhere it is the line's approved quantity. The "Adjust qty"
+        # form edits this number, so the panel has to show the right one.
+        _shortage_report = (
+            line.related_shortage_report
+            if line.related_shortage_report_id else None
+        )
+        _shortage_decision = (
+            getattr(_shortage_report, "decision", None)
+            if _shortage_report is not None else None
+        )
+        if _shortage_report is not None:
+            _current_total = _shortage_report.qty_requested
+        else:
+            _current_total = approved
         lines_awaiting_issue.append({
             "line": line,
             "remaining": remaining,
@@ -1873,6 +1904,22 @@ def work_order_detail(request, pk):
             "linked_pr": linked_pr,
             "linked_po": linked_po,
             "eta_date": eta_date,
+            # --- Amendment context (reduce / replace) ---
+            "current_total": _current_total,
+            "shortage_report": _shortage_report,
+            "shortage_has_decision": _shortage_decision is not None,
+            "shortage_issue_qty": (
+                _shortage_decision.approved_issue_qty
+                if _shortage_decision is not None else Decimal("0")
+            ),
+            "shortage_procure_qty": (
+                _shortage_decision.approved_procurement_qty
+                if _shortage_decision is not None else Decimal("0")
+            ),
+            "shortage_reject_qty": (
+                _shortage_decision.rejected_qty
+                if _shortage_decision is not None else Decimal("0")
+            ),
         })
 
     # Annotate free_stock = on-hand minus reserved so the dropdown shows
@@ -2001,6 +2048,12 @@ def work_order_detail(request, pk):
             "decided_shortage_reports": decided_shortage_reports,
             "pending_warehouse_issues": pending_warehouse_issues,
             "lines_awaiting_issue": lines_awaiting_issue,
+            # Replacement-part dropdown for the manager's "Replace part"
+            # action. Only active parts; the list is short enough to be
+            # rendered inline rather than fetched per line.
+            "replace_part_choices": SparePart.objects.filter(
+                status="active",
+            ).order_by("name"),
             # Phase 12: outstanding shortages — closed reports with shortage_qty > 0
             # that have no Purchase Request yet. These need manual action from
             # the manager (buy, transfer, alternative part, etc.) — the
@@ -6692,6 +6745,107 @@ def work_order_cancel_part_line(request, pk, line_id):
         request,
         f"✗ Cancelled {line.part.name} request. Reservation released, "
         f"PART blocker cleared.",
+    )
+    return redirect("work_order_detail", pk=wo.pk)
+
+
+@login_required
+@require_POST
+@role_required(User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def work_order_reduce_part_line(request, pk, line_id):
+    """Manager reduces the quantity of an approved (not yet issued) line.
+
+    The new quantity is the TOTAL the work order needs. When the line
+    carries a shortage report that already has a manager decision, the
+    issue / procure / reject split must be re-supplied so the books keep
+    balancing.
+    """
+    from inventory.forms import PartAmendForm
+    from inventory.models import PartIssueLine
+    from inventory.services_amendment import reduce_approved_part_request
+
+    wo = get_object_or_404(WorkOrder, pk=pk)
+    line = get_object_or_404(PartIssueLine, pk=line_id, work_order=wo)
+
+    form = PartAmendForm(request.POST)
+    if not form.is_valid():
+        for field, errs in form.errors.items():
+            for err in errs:
+                messages.error(request, f"{field}: {err}")
+        return redirect("work_order_detail", pk=wo.pk)
+
+    # The split is only needed when the shortage already has a decision.
+    shortage_split = None
+    report = (
+        line.related_shortage_report
+        if line.related_shortage_report_id else None
+    )
+    if report is not None and getattr(report, "decision", None) is not None:
+        shortage_split = (
+            form.cleaned_data.get("issue_qty") or Decimal("0"),
+            form.cleaned_data.get("procure_qty") or Decimal("0"),
+            form.cleaned_data.get("reject_qty") or Decimal("0"),
+        )
+
+    try:
+        reduce_approved_part_request(
+            line=line,
+            manager=request.user,
+            new_approved_qty=form.cleaned_data["new_qty"],
+            reason=form.cleaned_data["reason"],
+            shortage_split=shortage_split,
+        )
+    except ValueError as e:
+        messages.error(request, f"⚠️ Could not reduce the quantity: {e}")
+        return redirect("work_order_detail", pk=wo.pk)
+
+    messages.success(
+        request,
+        f"✎ Reduced {line.part.name} to {form.cleaned_data['new_qty']:g}. "
+        f"Reservation and committed cost updated.",
+    )
+    return redirect("work_order_detail", pk=wo.pk)
+
+
+@login_required
+@require_POST
+@role_required(User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def work_order_replace_part_line(request, pk, line_id):
+    """Manager swaps the part on an approved (not yet issued) line.
+
+    The old line is cancelled and a new line takes its place, linked to the
+    old one so the technician's original request stays visible.
+    """
+    from inventory.forms import PartReplaceForm
+    from inventory.models import PartIssueLine
+    from inventory.services_amendment import replace_approved_part_request
+
+    wo = get_object_or_404(WorkOrder, pk=pk)
+    line = get_object_or_404(PartIssueLine, pk=line_id, work_order=wo)
+
+    form = PartReplaceForm(request.POST)
+    if not form.is_valid():
+        for field, errs in form.errors.items():
+            for err in errs:
+                messages.error(request, f"{field}: {err}")
+        return redirect("work_order_detail", pk=wo.pk)
+
+    try:
+        new_line = replace_approved_part_request(
+            line=line,
+            manager=request.user,
+            new_part=form.cleaned_data["part"],
+            new_quantity=form.cleaned_data["quantity"],
+            reason=form.cleaned_data["reason"],
+        )
+    except ValueError as e:
+        messages.error(request, f"⚠️ Could not replace the part: {e}")
+        return redirect("work_order_detail", pk=wo.pk)
+
+    messages.success(
+        request,
+        f"🔁 Replaced {line.part.name} with {new_line.part.name} "
+        f"({new_line.quantity:g}). The original request was cancelled.",
     )
     return redirect("work_order_detail", pk=wo.pk)
 

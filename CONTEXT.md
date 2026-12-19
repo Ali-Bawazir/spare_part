@@ -76,6 +76,18 @@ _Avoid_: Wait, Hold, Obstacle
 The third stage of the Part Issue pipeline. Represents the number of units reserved in inventory for a specific PartIssueLine after manager approval, before physical warehouse issue. Computed as `min(approved_qty, inventory.quantity_available - other_lines_reserved)`. Tracked on `PartIssueLine.allocated_qty`. The full pipeline is: Requested → Approved → Allocated → Issued. A line where `allocated_qty < approved_qty` has a shortage that triggers a PartShortageReport.
 _Avoid_: Reserved Quantity, Blocked Quantity
 
+**Amended Part Line**:
+A PartIssueLine the manager changed after approving it but before the stock was issued from the warehouse. Three amendments exist: **reduce** (cut the quantity), **cancel** (withdraw the part), and **replace** (swap it for another part). The amendable window is exactly APPROVED/ALLOCATED with `issued_qty == 0`, because approval only *reserves* stock — the deduction, the StockMovement and the cost posting happen later, in `execute_warehouse_issue`. An ISSUED line has stock gone and cost posted, so amending it is a return/write-off, not a WO edit. Emergency lines are auto-issued at request time and are therefore never amendable. Implemented in `inventory/services_amendment.py`.
+_Avoid_: Edit Request, Change Request, Line Edit
+
+**Trimmed Quantity**:
+The quantity the manager deliberately cut from an approved PartIssueLine. Tracked on `PartIssueLine.trimmed_qty`, and subtracted by the canonical shortage formula: `shortage_qty = max(0, requested_qty − approved_qty − trimmed_qty)`. Without it, trimming 10 down to 6 would read as a 4-unit stock gap and could raise a Purchase Request for a part the manager decided not to order. A trim is a decision, not a shortage.
+_Avoid_: Shortage Quantity, Reduced Quantity, Adjustment
+
+**Cancelled Part Line**:
+A PartIssueLine with status CANCELLED: the manager approved it and then withdrew it before it was issued. Distinct from REJECTED, which means the manager refused the technician's request before approving it. Keeping the two apart is what makes "requests rejected" and "approved requests withdrawn" reportable as different numbers. A cancelled line keeps its `approved_qty` as the historical record of what had been approved; it is excluded from every commitment and cost aggregate by status. The reason is stored in `cancel_reason` (not `rejection_reason`), with `cancelled_at` and `cancelled_by`.
+_Avoid_: Rejected Part, Deleted Request, Voided Line
+
 **InventoryReservation**:
 A dedicated record representing the soft claim of N units of a SparePart by a Work Order, after manager approval and before warehouse issue. Each reservation has a part, work_order, quantity, status (ACTIVE, RELEASED, CANCELLED), source_line (the originating PartIssueLine), and lifecycle timestamps. The aggregate `Inventory.quantity_reserved` is a derived cached value computed as `sum(InventoryReservation.quantity where status=ACTIVE)`. Replaces the legacy single-aggregate `Inventory.quantity_reserved` field with full audit trail, per-WO reservation history, reallocation support, and shortage analysis.
 _Avoid_: Reservation Log, Stock Hold
@@ -370,6 +382,44 @@ prevention) when its status is one of:
 Statuses `ISSUED`, `REJECTED`, `CANCELLED` are not ACTIVE and are
 ignored. The constant `ACTIVE_REQUEST_STATUSES` in
 `inventory/results.py` is the single source of truth.
+
+`CANCELLED` is now a real `PartIssueLine.Status` member (added for the
+manager amendment flow): the manager withdrew a line they had already
+approved. Like `ISSUED` and `REJECTED` it is inactive for duplicate
+prevention, so the same part can be requested again on the same work
+order after a cancellation.
+
+### Manager Amendment of Approved Part Lines (Phase 8)
+A manager can change their mind about a part they approved, but only
+before the warehouse issues it — the window where stock is reserved but
+not yet deducted. Three operations, all in
+`inventory/services_amendment.py`, all manager-only, all requiring a
+reason of at least 15 characters for the audit trail:
+
+- **reduce** — cut the quantity. The cut lands in `trimmed_qty`, which
+  the canonical shortage formula subtracts, so a deliberate trim never
+  looks like a stock gap and never raises a Purchase Request. The
+  reservation shrinks to match and the freed stock is offered to other
+  work orders waiting for the same part.
+- **cancel** — withdraw the part. The line becomes CANCELLED (not
+  REJECTED) and its shortage report is retired, releasing the
+  reservation and cancelling the pending Purchase Request.
+- **replace** — swap the part. The old line is cancelled and a new line
+  takes its place, linked by `previous_attempt` / `replaced_by`, keeping
+  the technician's original request visible and inheriting the
+  `activity_uuid` so both lines still read as one maintenance activity.
+  Mutating `line.part` in place was rejected: it would erase the record
+  of what the technician actually asked for, which is the only way to
+  report how often parts get substituted.
+
+A line that carries a PartShortageReport moves together with it: the
+report's total is the work order's real need, so reducing it re-bases
+the report too. Where the report already carries a manager decision, the
+issue/procure/reject split has to be re-supplied so the books keep
+balancing (`PartShortageDecision.clean`). Once the shortage is
+`IN_FULFILLMENT` or beyond, the decision is locked and the amendment is
+refused.
+
 
 ### Free-Stock Correctness Invariant (Phase 1)
 Reservation math:

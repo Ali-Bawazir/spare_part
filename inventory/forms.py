@@ -141,6 +141,85 @@ class PartRequestDecisionForm(forms.Form):
         return cleaned
 
 
+class PartAmendForm(forms.Form):
+    """Manager reduces the quantity of an approved (not yet issued) line.
+
+    The new quantity is the TOTAL the work order needs. On a line that
+    carries a shortage report, that total lives on the report, and the
+    manager may also have to re-split it into issue / procure / reject —
+    those fields only become required when the shortage already has a
+    decision recorded.
+    """
+    new_qty = forms.DecimalField(
+        min_value=Decimal("0.001"),
+        max_digits=14,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={**_CTRL, "step": "0.001"}),
+        label=_("New quantity"),
+    )
+    reason = forms.CharField(
+        min_length=15,
+        max_length=1000,
+        widget=forms.Textarea(attrs={
+            **_CTRL,
+            "rows": 2,
+            "placeholder": _("Why the quantity is being reduced (min 15 characters)"),
+        }),
+        label=_("Reason"),
+    )
+    # Only used when the shortage report already carries a manager decision.
+    issue_qty = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0"),
+        max_digits=14,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={**_CTRL, "step": "0.001"}),
+        label=_("Issue from stock"),
+    )
+    procure_qty = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0"),
+        max_digits=14,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={**_CTRL, "step": "0.001"}),
+        label=_("Procure"),
+    )
+    reject_qty = forms.DecimalField(
+        required=False,
+        min_value=Decimal("0"),
+        max_digits=14,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={**_CTRL, "step": "0.001"}),
+        label=_("Reject (not needed)"),
+    )
+
+
+class PartReplaceForm(forms.Form):
+    """Manager swaps the part on an approved (not yet issued) line."""
+    part = forms.ModelChoiceField(
+        queryset=SparePart.objects.filter(status="active").order_by("name"),
+        widget=forms.Select(attrs=_SEL),
+        label=_("Replacement part"),
+    )
+    quantity = forms.DecimalField(
+        min_value=Decimal("0.001"),
+        max_digits=14,
+        decimal_places=3,
+        widget=forms.NumberInput(attrs={**_CTRL, "step": "0.001"}),
+        label=_("Quantity"),
+    )
+    reason = forms.CharField(
+        min_length=15,
+        max_length=1000,
+        widget=forms.Textarea(attrs={
+            **_CTRL,
+            "rows": 2,
+            "placeholder": _("Why the part is being replaced (min 15 characters)"),
+        }),
+        label=_("Reason"),
+    )
+
+
 class ConsumableUseForm(forms.Form):
     part = forms.ModelChoiceField(
         queryset=SparePart.objects.filter(

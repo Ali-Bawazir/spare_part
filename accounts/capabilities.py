@@ -24,6 +24,7 @@ _ALL_KEYS = (
     "issue_parts_to_wo",
     "request_part_on_wo",
     "approve_part_request",
+    "amend_approved_part_request",
     "raise_part_shortage_report",
     "decide_part_shortage_report",
     "request_external_repair",
@@ -99,6 +100,10 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
     request_part_on_wo = role_in(User.Role.TECHNICIAN)
     # Phase 2.1: only MANAGER approves (single approval authority, parts = money).
     approve_part_request = role_in(User.Role.MANAGER)
+    # A manager may also change their mind about a request they already
+    # approved but which has not been issued from stock yet: reduce the
+    # quantity, withdraw the part, or swap it for another one.
+    amend_approved_part_request = role_in(User.Role.MANAGER, User.Role.SUPER_ADMIN)
     # --- Sprint 1: part shortage flow ---
     # Tech (or manager) can press the "📦 Raise Shortage Request" button.
     raise_part_shortage_report = role_in(User.Role.TECHNICIAN, User.Role.MANAGER)
@@ -209,6 +214,7 @@ def get_mms_capabilities(user: Any) -> Dict[str, bool]:
         "issue_parts_to_wo": issue_parts_to_wo,
         "request_part_on_wo": request_part_on_wo,
         "approve_part_request": approve_part_request,
+        "amend_approved_part_request": amend_approved_part_request,
         "raise_part_shortage_report": raise_part_shortage_report,
         "decide_part_shortage_report": decide_part_shortage_report,
         "request_external_repair": request_external_repair,

@@ -1107,12 +1107,13 @@ def approve_part_request(
     else:
         approved = line.quantity
 
-    shortage = max(Decimal("0"), line.requested_qty - approved)
-
     now = timezone.now()
     line.status = PartIssueLine.Status.APPROVED
     line.approved_qty = approved
-    line.shortage_qty = shortage
+    # Canonical shortage: max(0, requested_qty - approved_qty - trimmed_qty).
+    # trimmed_qty is 0 at approval time, so this matches the previous
+    # max(0, requested_qty - approved) exactly.
+    line.shortage_qty = line.compute_shortage_qty()
     line.approved_by = manager
     line.approved_at = now
     if is_emergency_auto:
@@ -1133,7 +1134,7 @@ def approve_part_request(
             "part": line.part.sku,
             "requested_qty": str(line.requested_qty),
             "approved_qty": str(approved),
-            "shortage_qty": str(shortage),
+            "shortage_qty": str(line.shortage_qty),
             "emergency_auto": is_emergency_auto,
         },
     )
@@ -1235,14 +1236,26 @@ def cancel_approved_part_request(
     *, line: PartIssueLine, manager, reason: str,
 ) -> PartIssueLine:
     """Manager cancels an APPROVED or ALLOCATED request that was never
-    warehouse-issued. Releases the inventory reservation (if any) and
-    fires PART_REJECTED so the PART blocker is cancelled.
+    warehouse-issued. Releases the inventory reservation (if any), retires
+    the shortage report that belonged to the line, and fires PART_CANCELLED
+    so the PART blocker is cancelled.
 
     Distinct from reject_part_request() which only works on PENDING.
     Use this for lines that the manager already approved+allocated
     but no longer wants to issue (e.g. wrong part ordered, WO scope
-    changed). Rejection reason is required (min 15 chars) for the
+    changed). Cancellation reason is required (min 15 chars) for the
     audit trail.
+
+    The line ends as CANCELLED, not REJECTED. REJECTED means the manager
+    refused the technician's request before approving it; CANCELLED means
+    the manager approved it and then withdrew it. Keeping them apart is
+    what makes "requests rejected" and "approved requests withdrawn"
+    reportable as different numbers.
+
+    `approved_qty` is deliberately left as it was: it is the historical
+    record of what the manager had approved before withdrawing it. Every
+    cost and commitment aggregate filters on status, so a CANCELLED line
+    drops out of them regardless.
     """
     if line.status not in (
         PartIssueLine.Status.APPROVED,
@@ -1250,7 +1263,7 @@ def cancel_approved_part_request(
     ):
         raise ValueError(
             _("Only APPROVED or ALLOCATED requests can be cancelled "
-            "(this line is %(status)s).") % {"status": line.status}
+              "(this line is %(status)s).") % {"status": line.status}
         )
     if line.issued_qty and line.issued_qty > 0:
         raise ValueError(
@@ -1311,13 +1324,27 @@ def cancel_approved_part_request(
             f"(line #{line.pk}, part {line.part.sku}, WO #{line.work_order.number})"
         )
 
-    line.status = PartIssueLine.Status.REJECTED
-    line.rejection_reason = reason[:1000]
-    line.approved_qty = Decimal("0")
+    # The freed units belong to whoever else is waiting for this part.
+    # Without this they sit in free stock while another work order's
+    # approved line stays unallocated.
+    try:
+        from inventory.services_allocation import PartAllocationService
+        PartAllocationService.reallocate_for_part(line.part)
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(
+            f"Failed to reallocate freed stock for part {line.part.sku} "
+            f"after cancelling line {line.pk}: {e}"
+        )
+
+    line.status = PartIssueLine.Status.CANCELLED
+    line.cancel_reason = reason[:1000]
+    line.cancelled_at = now
+    line.cancelled_by = manager
     line.issued_qty = Decimal("0")
     line.save(update_fields=[
-        "status", "rejection_reason", "approved_qty", "issued_qty",
-        "updated_at",
+        "status", "cancel_reason", "cancelled_at", "cancelled_by",
+        "issued_qty", "updated_at",
     ])
 
     log_audit(
@@ -1333,11 +1360,32 @@ def cancel_approved_part_request(
         },
     )
 
-    # Fire PART_REJECTED so the WO Blocker is cancelled
+    # Retire the shortage report that belonged to this line. Left live, it
+    # would hold reservations and a Purchase Request for a part nobody is
+    # going to use any more.
+    try:
+        from inventory.services_amendment import _close_shortage_for_cancelled_line
+        _report = None
+        if line.related_shortage_report_id:
+            from inventory.models import PartShortageReport
+            _report = PartShortageReport.objects.filter(
+                pk=line.related_shortage_report_id
+            ).first()
+        if _report is not None:
+            _close_shortage_for_cancelled_line(
+                report=_report, line=line, manager=manager, reason=reason,
+            )
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(
+            f"Failed to retire shortage report for cancelled line {line.pk}: {e}"
+        )
+
+    # Fire PART_CANCELLED so the WO Blocker is cancelled
     try:
         from maintenance.services_blocker import WorkOrderBlockerService
         WorkOrderBlockerService.sync_from_external_event(
-            external_obj=line, event_type="PART_REJECTED",
+            external_obj=line, event_type="PART_CANCELLED",
             actor=manager,
             payload={"line_id": line.pk, "reason": reason},
         )
@@ -1346,7 +1394,7 @@ def cancel_approved_part_request(
     except Exception as e:
         import logging
         logging.getLogger(__name__).warning(
-            f"Failed to fire PART_REJECTED for cancelled line {line.pk}: {e}"
+            f"Failed to fire PART_CANCELLED for cancelled line {line.pk}: {e}"
         )
 
     # Phase 7.6: refresh WO cost cache so committed_material_cost

@@ -949,6 +949,8 @@ class Notification(models.Model):
         WO_PART_RECEIVED = "wo_part_received", _("Part received from supplier (linked to WO)")
         WO_PART_RETURNED = "wo_part_returned", _("Part returned from vendor (linked to WO)")
         WO_PART_REJECTED = "wo_part_rejected", _("Part request rejected (linked to WO)")
+        # Manager amendment of an approved line (reduced / cancelled / replaced).
+        WO_PART_AMENDED = "wo_part_amended", _("Approved part request amended (linked to WO)")
         # Phase 2C: WorkOrder Blocker System notifications
         WO_BLOCKER_OPENED = "wo_blocker_opened", _("WO blocker opened")
         WO_BLOCKER_RESOLVED = "wo_blocker_resolved", _("WO blocker resolved")
@@ -1943,6 +1945,10 @@ class WorkOrderBlockerEvent(models.Model):
         EMERGENCY_REVIEW_APPROVED  = "emergency_review_approved"
         EMERGENCY_REVIEW_EXCEPTION = "emergency_review_exception"
         EMERGENCY_REVIEW_INVESTIGATE = "emergency_review_investigate"
+        # Manager amendment of an approved (not yet issued) part line.
+        PART_AMENDED   = "part_amended"
+        PART_CANCELLED = "part_cancelled"
+        PART_REPLACED  = "part_replaced"
 
     blocker      = models.ForeignKey(WorkOrderBlocker, on_delete=models.CASCADE, related_name="events")
     event_type   = models.CharField(max_length=32, choices=EventType.choices, db_index=True)

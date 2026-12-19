@@ -744,3 +744,32 @@ def notify_wo_part_rejected(line, reason, actor):
             title=title, body=body, link=link,
         )
 
+
+def notify_part_request_amended(line, manager, title, body):
+    """A manager changed an approved part request (reduced, cancelled or
+    replaced it). Tell the technician, so the work order's plan and theirs
+    do not silently diverge.
+
+    Recipients: the original requester + the work order's creator.
+    """
+    from accounts.models import User
+    from django.urls import reverse
+
+    work_order = line.work_order
+    recipients = User.objects.filter(
+        Q(pk=getattr(line, "requested_by_id", None))
+        | Q(pk=getattr(work_order, "created_by_id", None)),
+        is_active=True,
+    ).distinct()
+    if not recipients.exists():
+        return
+
+    link = reverse("work_order_detail", kwargs={"pk": work_order.pk})
+
+    for r in recipients:
+        Notification.objects.create(
+            recipient=r,
+            kind=Notification.Kind.WO_PART_AMENDED,
+            title=title, body=body, link=link,
+        )
+
