@@ -28,6 +28,10 @@ msgstr ""
 msgid "A reason of at least %(min)d characters is required for the audit trail."
 msgstr ""
 
+#: templates/maintenance/_part_line_actions.html:75
+msgid "Approve, edit the quantity or reject this request in the panel below"
+msgstr ""
+
 #: maintenance/models.py:953
 msgid "Approved part request amended (linked to WO)"
 msgstr ""
@@ -36,12 +40,29 @@ msgstr ""
 msgid "Approved part request cancelled"
 msgstr ""
 
+#: templates/maintenance/_part_line_actions.html:172
+#: templates/procurement/po_cancel.html:52
+msgid "Cancellation reason"
+msgstr ""
+
 #: inventory/models.py:539
 msgid "Cancellation reason is required when status is CANCELLED."
 msgstr ""
 
+#: templates/maintenance/_part_line_actions.html:178
+msgid "Confirm cancel"
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:76
+msgid "Decide above"
+msgstr ""
+
 #: inventory/services_amendment.py:119
 msgid "Emergency-issued lines cannot be amended — the stock has already been consumed."
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:35
+msgid "Issued — not amendable"
 msgstr ""
 
 #: inventory/services_amendment.py:187
@@ -68,6 +89,11 @@ msgstr ""
 msgid "New quantity"
 msgstr ""
 
+#: inventory/services_amendment.py:672
+#, python-format
+msgid "Only a request that is still awaiting a decision can have its part replaced (this line is %(status)s)."
+msgstr ""
+
 #: inventory/services_amendment.py:109
 #, python-format
 msgid "Only approved requests that have not been issued yet can be amended (this line is %(status)s)."
@@ -89,8 +115,21 @@ msgstr ""
 msgid "Reduce the quantity of this part (before it is issued)"
 msgstr ""
 
+#: templates/maintenance/_part_line_actions.html:151
+msgid "Replace"
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:63
+msgid "Replace part"
+msgstr ""
+
 #: templates/maintenance/_wo_actions_manager.html:221
 msgid "Replace this part with a different one"
+msgstr ""
+
+#: inventory/services_amendment.py:694
+#, python-format
+msgid "Replaced by %(sku)s on the manager's instruction. Reason: %(reason)s"
 msgstr ""
 
 #: inventory/services_amendment.py:655
@@ -130,8 +169,20 @@ msgstr ""
 msgid "The new split must add up to %(total)s (issue %(issue)s + procure %(procure)s + reject %(reject)s)."
 msgstr ""
 
+#: inventory/services_amendment.py:630 inventory/services_amendment.py:851
+msgid "The replacement part is the same part. Change the quantity instead."
+msgstr ""
+
 #: inventory/services_amendment.py:627
 msgid "The replacement part is the same part. Use “Adjust qty” to change the quantity instead."
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:160
+msgid "The request is still awaiting your decision. Replacing it leaves the new part to be approved the same way."
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:34
+msgid "The stock was issued from the warehouse on this line, so it can no longer be reduced, withdrawn or replaced."
 msgstr ""
 
 #: inventory/services_amendment.py:114
@@ -144,6 +195,14 @@ msgstr ""
 
 #: inventory/services_amendment.py:272
 msgid "This part has an approved shortage decision. Supply the new issue / procure / reject split so the books keep balancing."
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:44
+msgid "This request was approved and then withdrawn."
+msgstr ""
+
+#: templates/maintenance/_part_line_actions.html:39
+msgid "This request was refused."
 msgstr ""
 
 #: accounts/forms.py:22 templates/accounts/mms_user_list.html:11
@@ -321,6 +380,11 @@ msgstr ""
 #: inventory/services_amendment.py:748
 #, python-format
 msgid "Your request for %(old)s × %(old_name)s was replaced by %(new)s × %(new_name)s by %(actor)s. Reason: %(reason)s"
+msgstr ""
+
+#: inventory/services_amendment.py:773
+#, python-format
+msgid "Your request for %(old)s × %(old_name)s was replaced by %(new)s × %(new_name)s by %(actor)s. Reason: %(reason)s. The replacement is a new request — it still needs the manager's decision."
 msgstr ""
 
 #: templates/maintenance/_wo_actions_manager.html:271

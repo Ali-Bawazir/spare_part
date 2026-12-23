@@ -130,7 +130,7 @@
   <div class="mms-card-header">{% trans "Parts issued / requested" %}</div>
   <div class="mms-table-wrap">
     <table class="mms-table">
-      <thead><tr><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th><th>{% trans "Requested by" %}</th><th>{% trans "Issued / Approved by" %}</th><th>{% trans "Committed" %}</th><th>{% trans "Issued" %}</th><th>{% trans "Notes" %}</th></tr></thead>
+      <thead><tr><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th><th>{% trans "Requested by" %}</th><th>{% trans "Issued / Approved by" %}</th><th>{% trans "Committed" %}</th><th>{% trans "Issued" %}</th><th>{% trans "Notes" %}</th>{% if perm_amend_approved_part_request %}<th>{% trans "Actions" %}</th>{% endif %}</tr></thead>
       <tbody>
       {% for item in parts_display %}
       <tr>
@@ -175,15 +175,20 @@
           {% if item.line.status == 'cancelled' %}<span style="color:var(--mms-muted);font-size:.75rem">{{ item.line.cancel_reason|truncatechars:50 }}</span>{% endif %}
           {% if item.line.trimmed_qty and item.line.trimmed_qty > 0 %}<br><small style="color:var(--mms-muted);font-size:.75rem">{% trans "reduced by" %} {{ item.line.trimmed_qty|qty_no_zeros }}</small>{% endif %}
         </td>
+        {% if perm_amend_approved_part_request %}
+        <td>
+          {% include "maintenance/_part_line_actions.html" %}
+        </td>
+        {% endif %}
       </tr>
-      {% empty %}<tr><td colspan="8" class="mms-empty">{% trans "No parts issued or requested." %}</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="{% if perm_amend_approved_part_request %}9{% else %}8{% endif %}" class="mms-empty">{% trans "No parts issued or requested." %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
 </div>
 
 {% if pending_part_requests %}
-<div class="mms-card" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-warn)">
+<div class="mms-card" id="pending-part-requests" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-warn)">
   <div class="mms-card-header" style="background:#fff8e1">
     Pending part requests ({{ pending_part_requests.count }})
     {% if not perm_approve_part_request %}

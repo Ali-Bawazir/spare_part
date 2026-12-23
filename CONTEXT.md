@@ -77,7 +77,7 @@ The third stage of the Part Issue pipeline. Represents the number of units reser
 _Avoid_: Reserved Quantity, Blocked Quantity
 
 **Amended Part Line**:
-A PartIssueLine the manager changed after approving it but before the stock was issued from the warehouse. Three amendments exist: **reduce** (cut the quantity), **cancel** (withdraw the part), and **replace** (swap it for another part). The amendable window is exactly APPROVED/ALLOCATED with `issued_qty == 0`, because approval only *reserves* stock — the deduction, the StockMovement and the cost posting happen later, in `execute_warehouse_issue`. An ISSUED line has stock gone and cost posted, so amending it is a return/write-off, not a WO edit. Emergency lines are auto-issued at request time and are therefore never amendable. Implemented in `inventory/services_amendment.py`.
+A PartIssueLine the manager changed — either after approving it but before the stock was issued from the warehouse, or while it was still a request awaiting a decision. Three amendments exist: **reduce** (cut the quantity), **cancel** (withdraw the part), and **replace** (swap it for another part). The amendable window is exactly APPROVED/ALLOCATED with `issued_qty == 0`, because approval only *reserves* stock — the deduction, the StockMovement and the cost posting happen later, in `execute_warehouse_issue`. An ISSUED line has stock gone and cost posted, so amending it is a return/write-off, not a WO edit. Emergency lines are auto-issued at request time and are therefore never amendable. A PENDING request may still have its part swapped (nothing is approved, reserved or spent yet), but the replacement stays a *request* — a substitution does not bypass the approval gate. Implemented in `inventory/services_amendment.py`.
 _Avoid_: Edit Request, Change Request, Line Edit
 
 **Trimmed Quantity**:
@@ -419,6 +419,43 @@ issue/procure/reject split has to be re-supplied so the books keep
 balancing (`PartShortageDecision.clean`). Once the shortage is
 `IN_FULFILLMENT` or beyond, the decision is locked and the amendment is
 refused.
+
+**Where the controls live.** The amendment actions are on the *Parts
+issued / requested* table of the work-order page — one column, per line,
+so a manager sees what can be done to every line rather than hunting for
+a panel that only appears in a narrow state. A line that cannot be
+amended says so (`Issued — not amendable`). The *Lines Awaiting
+Warehouse Issue* panel keeps its warehouse controls and offers the same
+amendment actions; both call the same partial, so there is one markup.
+
+### Replacing the Part on a Request Awaiting a Decision (Phase 8)
+A request that has not been approved yet can still have its part
+swapped — the cheapest moment to do it, because nothing is approved,
+nothing is reserved, no stock has moved and no cost has been posted.
+The old request is refused (so the technician's original ask stays on
+the record, with the reason) and a new request is raised for the
+replacement part, linked by `previous_attempt` and inheriting the
+`activity_uuid`.
+
+**The replacement stays a request.** A substitution does not approve
+anything: the replacement goes through the same approval gate as any
+other request. `replace_part_request` dispatches on the line's status —
+PENDING takes the new path, APPROVED/ALLOCATED takes the withdrawal
+path — so there is one button and one endpoint either way.
+
+### Issued Part Lines (Phase 8)
+A PartIssueLine whose status is ISSUED has had its stock deducted and
+its cost posted. This includes the **direct issue** path (the manager's
+*Issue to WO* override), which deducts and posts in one step and
+therefore leaves the line ISSUED — not APPROVED. An APPROVED line with
+stock already issued was wrong in three ways: it looked amendable when
+it was not, it blocked the same part being requested again on that work
+order (the line stayed in `ACTIVE_REQUEST_STATUSES`), and it kept the
+part counting as an open wait in the impact score. The status is now
+correct at the source, and `manage.py repair_issued_part_lines` repairs
+the rows that were already written the wrong way — it touches the status
+and nothing else, and only for fully issued lines (a partially issued
+line still has a remainder in the warehouse queue).
 
 
 ### Free-Stock Correctness Invariant (Phase 1)

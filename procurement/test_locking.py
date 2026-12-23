@@ -119,7 +119,7 @@ class NoUnnamedLockOverAnOuterJoinTests(TestCase):
 
     # file:line -> why it is safe
     SAFE = {
-        "inventory/services.py:2369": "both relations are not nullable: the join is an inner one",
+        "inventory/services.py:2377": "both relations are not nullable: the join is an inner one",
     }
 
     # Keyed by the statement's own text rather than its line number, so a
@@ -161,7 +161,11 @@ class NoUnnamedLockOverAnOuterJoinTests(TestCase):
                     continue
                 rel = str(path.relative_to(
                     pathlib.Path(__file__).resolve().parent.parent))
-                if any(snippet in statement
+                # The text anchor is matched against the statement INCLUDING
+                # the lock call itself, so a snippet names the whole
+                # statement and not just what follows it.
+                full = text[match.start():match.end() + 300].split("\n\n")[0]
+                if any(snippet in full
                        for snippet in self.SAFE_BY_TEXT.get(rel, [])):
                     continue
                 offenders.append(key)

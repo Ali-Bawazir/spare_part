@@ -89,6 +89,15 @@ status dropdown), reports them, and — only when it is run without
 `ordered = received + backordered` invariant on their lines. It never
 creates or deletes a stock movement.
 
+Second repair: `manage.py repair_issued_part_lines` — finds the part
+lines whose stock was issued but whose status still says "approved" or
+"allocated" (the direct-issue path used to leave it that way). It sets
+the status to "issued", writes an audit entry and recomputes the work
+order's operational status. It touches the status and nothing else — not
+the quantities, not the stock, not the cost ledger — and only for fully
+issued lines, because a partially issued line still has a remainder in
+the warehouse queue. Use `--dry-run` first, as with the repair above.
+
 ## 6. Secrets
 
 - The S3/R2 credentials live in the app environment (never in the

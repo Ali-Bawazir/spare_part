@@ -29,6 +29,10 @@ msgstr "%(sku)s لديه طلب نشط بالفعل على أمر العمل ه�
 msgid "A reason of at least %(min)d characters is required for the audit trail."
 msgstr "يتطلب سجل التدقيق سبباً لا يقل عن %(min)d حرفاً."
 
+#: templates/maintenance/_part_line_actions.html:75
+msgid "Approve, edit the quantity or reject this request in the panel below"
+msgstr "وافق أو عدّل الكمية أو ارفض هذا الطلب في اللوحة أدناه"
+
 #: maintenance/models.py:953
 msgid "Approved part request amended (linked to WO)"
 msgstr "تم تعديل طلب قطعة معتمد (مرتبط بأمر العمل)"
@@ -41,9 +45,21 @@ msgstr "تم إلغاء طلب قطعة معتمد"
 msgid "Cancellation reason is required when status is CANCELLED."
 msgstr "سبب الإلغاء مطلوب عندما تكون الحالة «ملغاة»."
 
+#: templates/maintenance/_part_line_actions.html:178
+msgid "Confirm cancel"
+msgstr "تأكيد الإلغاء"
+
+#: templates/maintenance/_part_line_actions.html:76
+msgid "Decide above"
+msgstr "قرّر في الأعلى"
+
 #: inventory/services_amendment.py:119
 msgid "Emergency-issued lines cannot be amended — the stock has already been consumed."
 msgstr "لا يمكن تعديل السطور المُصرفة في حالة طوارئ — تم استهلاك المخزون بالفعل."
+
+#: templates/maintenance/_part_line_actions.html:35
+msgid "Issued — not amendable"
+msgstr "مُصرف — غير قابل للتعديل"
 
 #: inventory/services_amendment.py:187
 #, python-format
@@ -69,6 +85,11 @@ msgstr "الحسابات"
 msgid "New quantity"
 msgstr "الكمية الجديدة"
 
+#: inventory/services_amendment.py:672
+#, python-format
+msgid "Only a request that is still awaiting a decision can have its part replaced (this line is %(status)s)."
+msgstr "يمكن استبدال القطعة في الطلب الذي ما زال بانتظار القرار فقط (حالة هذا السطر %(status)s)."
+
 #: inventory/services_amendment.py:109
 #, python-format
 msgid "Only approved requests that have not been issued yet can be amended (this line is %(status)s)."
@@ -90,9 +111,22 @@ msgstr "تم رفعه تلقائياً عند استبدال القطعة."
 msgid "Reduce the quantity of this part (before it is issued)"
 msgstr "تقليل كمية هذه القطعة (قبل صرفها)"
 
+#: templates/maintenance/_part_line_actions.html:151
+msgid "Replace"
+msgstr "استبدال"
+
+#: templates/maintenance/_part_line_actions.html:63
+msgid "Replace part"
+msgstr "استبدال القطعة"
+
 #: templates/maintenance/_wo_actions_manager.html:221
 msgid "Replace this part with a different one"
 msgstr "استبدال هذه القطعة بقطعة أخرى"
+
+#: inventory/services_amendment.py:694
+#, python-format
+msgid "Replaced by %(sku)s on the manager's instruction. Reason: %(reason)s"
+msgstr "استُبدلت بـ %(sku)s بناءً على تعليمات المدير. السبب: %(reason)s"
 
 #: inventory/services_amendment.py:655
 #, python-format
@@ -131,9 +165,21 @@ msgstr "الكمية الجديدة (%(new)s) يجب أن تكون أقل من �
 msgid "The new split must add up to %(total)s (issue %(issue)s + procure %(procure)s + reject %(reject)s)."
 msgstr "يجب أن يكون التقسيم الجديد مساوياً لـ %(total)s (صرف %(issue)s + شراء %(procure)s + رفض %(reject)s)."
 
+#: inventory/services_amendment.py:630 inventory/services_amendment.py:851
+msgid "The replacement part is the same part. Change the quantity instead."
+msgstr "القطعة البديلة هي القطعة نفسها. غيّر الكمية بدلاً من ذلك."
+
 #: inventory/services_amendment.py:627
 msgid "The replacement part is the same part. Use “Adjust qty” to change the quantity instead."
 msgstr "القطعة البديلة هي القطعة نفسها. استخدم «تعديل الكمية» لتغيير الكمية بدلاً من ذلك."
+
+#: templates/maintenance/_part_line_actions.html:160
+msgid "The request is still awaiting your decision. Replacing it leaves the new part to be approved the same way."
+msgstr "الطلب ما زال بانتظار قرارك. استبدالُه يترك القطعة الجديدة بحاجة إلى الموافقة بالطريقة نفسها."
+
+#: templates/maintenance/_part_line_actions.html:34
+msgid "The stock was issued from the warehouse on this line, so it can no longer be reduced, withdrawn or replaced."
+msgstr "صُرف مخزون هذا السطر من المستودع، لذلك لم يعد بالإمكان تقليله أو سحبه أو استبداله."
 
 #: inventory/services_amendment.py:114
 msgid "This line has already been issued from stock and can no longer be amended."
@@ -146,6 +192,14 @@ msgstr "لهذه القطعة قرار نقص معتمد. أعد التقسيم 
 #: inventory/services_amendment.py:272
 msgid "This part has an approved shortage decision. Supply the new issue / procure / reject split so the books keep balancing."
 msgstr "لهذه القطعة قرار نقص معتمد. قدّم التقسيم الجديد بين الصرف والشراء والرفض حتى تبقى الحسابات متوازنة."
+
+#: templates/maintenance/_part_line_actions.html:44
+msgid "This request was approved and then withdrawn."
+msgstr "تمت الموافقة على هذا الطلب ثم سُحب."
+
+#: templates/maintenance/_part_line_actions.html:39
+msgid "This request was refused."
+msgstr "رُفض هذا الطلب."
 
 #: accounts/forms.py:22 templates/accounts/mms_user_list.html:11
 #: templates/registration/login.html:33
@@ -343,6 +397,11 @@ msgstr "تم تقليل طلبك بمقدار %(old)s × %(name)s إلى %(new)s
 #, python-format
 msgid "Your request for %(old)s × %(old_name)s was replaced by %(new)s × %(new_name)s by %(actor)s. Reason: %(reason)s"
 msgstr "تم استبدال طلبك بمقدار %(old)s × %(old_name)s بـ %(new)s × %(new_name)s بواسطة %(actor)s. السبب: %(reason)s"
+
+#: inventory/services_amendment.py:773
+#, python-format
+msgid "Your request for %(old)s × %(old_name)s was replaced by %(new)s × %(new_name)s by %(actor)s. Reason: %(reason)s. The replacement is a new request — it still needs the manager's decision."
+msgstr "استُبدل طلبك بمقدار %(old)s × %(old_name)s بـ %(new)s × %(new_name)s بواسطة %(actor)s. السبب: %(reason)s. البديل طلب جديد — ولا يزال بحاجة إلى قرار المدير."
 
 #: templates/maintenance/_wo_actions_manager.html:271
 msgid "issue + procure + reject = new qty"

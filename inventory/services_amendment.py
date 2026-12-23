@@ -456,6 +456,29 @@ def _refresh_wo_side_effects(*, work_order_id: int, line_id: int) -> None:
         )
 
 
+def _open_part_blocker(*, line: PartIssueLine, actor, note: str = "") -> None:
+    """Open the PART blocker for a line. Best-effort."""
+    try:
+        from maintenance.models import WorkOrderBlocker
+        from maintenance.services_blocker import WorkOrderBlockerService
+
+        WorkOrderBlockerService.open_blocker(
+            work_order=line.work_order,
+            kind=WorkOrderBlocker.Kind.PART,
+            external_obj=line,
+            opened_by=actor,
+            note=note,
+            external_label=(
+                f"{line.part.name} (SKU {line.part.sku}) × {line.quantity}"
+            ),
+        )
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(
+            f"Failed to open PART blocker for line {line.pk}: {e}"
+        )
+
+
 def _notify_technician(*, line, manager, title: str, body: str) -> None:
     """Tell the technician their approved request was changed."""
     try:
@@ -598,6 +621,200 @@ def reduce_approved_part_request(
 # Operation 2 — replace
 # ---------------------------------------------------------------------------
 
+def _assert_replaceable_part(*, line: PartIssueLine, new_part: SparePart) -> None:
+    """Guard the part swap: a different part, and no other active line for
+    it on this work order (the unique_active_pil_per_wo_part index is
+    enforced by the database too)."""
+    if new_part.pk == line.part_id:
+        raise ValueError(
+            _("The replacement part is the same part. Change the quantity "
+              "instead.")
+        )
+    existing = PartIssueLine.objects.filter(
+        work_order=line.work_order,
+        part=new_part,
+        status__in=["pending", "approved", "allocated"],
+    ).first()
+    if existing is not None:
+        raise ValueError(
+            _("%(sku)s already has an active request on this work order "
+              "(line #%(line_id)s). Merge it there instead.") % {
+                "sku": new_part.sku, "line_id": existing.pk,
+            }
+        )
+
+
+@transaction.atomic
+def replace_pending_part_request(
+    *,
+    line: PartIssueLine,
+    manager,
+    new_part: SparePart,
+    new_quantity: Decimal,
+    reason: str,
+) -> PartIssueLine:
+    """Swap the part on a request that has not been approved yet.
+
+    This is the moment the swap is cheapest: nothing is approved, nothing is
+    reserved, no stock has moved and no cost has been posted. The
+    technician's request is refused (so it stays on the record, with the
+    reason) and a new request is raised for the replacement part.
+
+    The replacement stays a REQUEST. It is not approved by the
+    substitution — the manager decides it the same way as any other
+    request, so the approval gate is not bypassed.
+
+    Returns the new line.
+    """
+    line = _lock_line(line)
+    if line.status != PartIssueLine.Status.PENDING:
+        raise ValueError(
+            _("Only a request that is still awaiting a decision can have "
+              "its part replaced (this line is %(status)s).") % {
+                "status": line.status,
+            }
+        )
+    reason = _assert_reason(reason)
+
+    new_qty = Decimal(str(new_quantity))
+    if new_qty <= 0:
+        raise ValueError(_("Quantity must be positive."))
+
+    _assert_replaceable_part(line=line, new_part=new_part)
+
+    old_part = line.part
+    old_line_id = line.pk
+
+    # Refuse the old request. The technician's original ask stays visible.
+    line.status = PartIssueLine.Status.REJECTED
+    line.rejection_reason = _("Replaced by %(sku)s: %(reason)s") % {
+        "sku": new_part.sku, "reason": reason,
+    }
+    line.manager_note = _(
+        "Replaced by %(sku)s on the manager's instruction. Reason: %(reason)s"
+    ) % {"sku": new_part.sku, "reason": reason}
+    line.save(update_fields=[
+        "status", "rejection_reason", "manager_note", "updated_at",
+    ])
+
+    # The replacement stays a request, to be decided the same way.
+    new_line = PartIssueLine.objects.create(
+        work_order=line.work_order,
+        part=new_part,
+        quantity=new_qty,
+        unit_cost=(
+            new_part.last_purchase_cost or new_part.avg_cost or Decimal("0")
+        ),
+        invoice_ref="",
+        supplier_name="",
+        status=PartIssueLine.Status.PENDING,
+        requested_by=line.requested_by,
+        issued_by=line.issued_by,
+        requested_qty=new_qty,
+        approved_qty=Decimal("0"),
+        allocated_qty=Decimal("0"),
+        issued_qty=Decimal("0"),
+        shortage_qty=Decimal("0"),
+        trimmed_qty=Decimal("0"),
+        previous_attempt=line,
+        activity_uuid=line.activity_uuid,
+        activity_label=line.activity_label,
+        manager_note=_(
+            "Replaces line #%(old_line)s (%(old_sku)s). Reason: %(reason)s"
+        ) % {
+            "old_line": old_line_id, "old_sku": old_part.sku, "reason": reason,
+        },
+    )
+
+    log_audit(
+        actor=manager,
+        action="part_request_replaced",
+        entity="WorkOrder",
+        object_id=str(line.work_order_id),
+        payload={
+            "old_line_id": old_line_id,
+            "new_line_id": new_line.pk,
+            "old_part": old_part.sku,
+            "new_part": new_part.sku,
+            "old_status": "pending",
+            "new_status": "pending",
+            "new_quantity": str(new_qty),
+            "reason": reason[:200],
+        },
+    )
+
+    # The refused request's blocker is cancelled; the replacement opens its
+    # own, because the work order is waiting on the new part.
+    try:
+        from maintenance.services_blocker import WorkOrderBlockerService
+        WorkOrderBlockerService.sync_from_external_event(
+            external_obj=line, event_type="PART_REJECTED",
+            actor=manager,
+            payload={"line_id": line.pk, "reason": reason},
+        )
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(
+            f"Failed to cancel the blocker for refused line {line.pk}: {e}"
+        )
+    _open_part_blocker(line=new_line, actor=manager, note=reason)
+
+    _refresh_wo_side_effects(
+        work_order_id=line.work_order_id, line_id=new_line.pk,
+    )
+
+    _notify_technician(
+        line=line, manager=manager,
+        title=_("🔁 Part request replaced: %(old_sku)s → %(new_sku)s on WO-%(wo)s") % {
+            "old_sku": old_part.sku, "new_sku": new_part.sku,
+            "wo": line.work_order.number,
+        },
+        body=_(
+            "Your request for %(old)s × %(old_name)s was replaced by %(new)s × "
+            "%(new_name)s by %(actor)s. Reason: %(reason)s. The replacement "
+            "is a new request — it still needs the manager's decision."
+        ) % {
+            "old": line.quantity, "old_name": old_part.name,
+            "new": new_qty, "new_name": new_part.name,
+            "actor": manager.get_username(), "reason": reason,
+        },
+    )
+
+    return new_line
+
+
+@transaction.atomic
+def replace_part_request(
+    *,
+    line: PartIssueLine,
+    manager,
+    new_part: SparePart,
+    new_quantity: Decimal,
+    reason: str,
+) -> PartIssueLine:
+    """Swap the part on a line, whatever state the line is in.
+
+    PENDING — the request is refused and a new request is raised for the
+    replacement part. Nothing was approved, reserved or spent, so this is
+    the cheapest moment to swap, and the replacement stays a request so the
+    approval gate is not bypassed.
+
+    APPROVED / ALLOCATED — the approved line is withdrawn and an approved
+    line takes its place (see `replace_approved_part_request`).
+
+    Returns the replacement line.
+    """
+    if line.status == PartIssueLine.Status.PENDING:
+        return replace_pending_part_request(
+            line=line, manager=manager, new_part=new_part,
+            new_quantity=new_quantity, reason=reason,
+        )
+    return replace_approved_part_request(
+        line=line, manager=manager, new_part=new_part,
+        new_quantity=new_quantity, reason=reason,
+    )
+
+
 @transaction.atomic
 def replace_approved_part_request(
     *,
@@ -631,27 +848,14 @@ def replace_approved_part_request(
 
     if new_part.pk == line.part_id:
         raise ValueError(
-            _("The replacement part is the same part. Use “Adjust qty” to "
-              "change the quantity instead.")
+            _("The replacement part is the same part. Change the quantity "
+              "instead.")
         )
 
     report = _shortage_report_for(line)
     _assert_shortage_amendable(report)
 
-    # The unique_active_pil_per_wo_part constraint allows only one active
-    # line per (work order, part). Check before touching anything.
-    existing = PartIssueLine.objects.filter(
-        work_order=line.work_order,
-        part=new_part,
-        status__in=["pending", "approved", "allocated"],
-    ).first()
-    if existing is not None:
-        raise ValueError(
-            _("%(sku)s already has an active request on this work order "
-              "(line #%(line_id)s). Merge it there instead.") % {
-                "sku": new_part.sku, "line_id": existing.pk,
-            }
-        )
+    _assert_replaceable_part(line=line, new_part=new_part)
 
     old_part = line.part
     old_line_id = line.pk
@@ -702,25 +906,7 @@ def replace_approved_part_request(
     # --- Open the new line's PART blocker -------------------------------
     # Cancelling the old line cancelled its blocker, so the work order
     # would otherwise stop showing that it is waiting on this part.
-    try:
-        from maintenance.models import WorkOrderBlocker
-        from maintenance.services_blocker import WorkOrderBlockerService
-
-        WorkOrderBlockerService.open_blocker(
-            work_order=new_line.work_order,
-            kind=WorkOrderBlocker.Kind.PART,
-            external_obj=new_line,
-            opened_by=manager,
-            note=reason,
-            external_label=(
-                f"{new_part.name} (SKU {new_part.sku}) × {new_qty}"
-            ),
-        )
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning(
-            f"Failed to open PART blocker for replacement line {new_line.pk}: {e}"
-        )
+    _open_part_blocker(line=new_line, actor=manager, note=reason)
 
     # --- Allocate the new part ------------------------------------------
     PartAllocationService.allocate_one(new_line)

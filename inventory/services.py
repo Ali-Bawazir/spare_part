@@ -176,7 +176,15 @@ def _deduct_and_record_issue(
             work_order=wo, part=part, quantity=quantity,
             requested_qty=quantity, approved_qty=quantity, issued_qty=quantity,
             shortage_qty=0,
-            status=PartIssueLine.Status.APPROVED,
+            # The stock is deducted right here and the cost is posted, so
+            # the line is ISSUED — not APPROVED. Leaving it as APPROVED
+            # made an already-consumed line look like it could still be
+            # amended, and it kept the line in the "open request" set
+            # (ACTIVE_REQUEST_STATUSES), so the same part could not be
+            # requested again on the same work order. Matches
+            # execute_warehouse_issue, which sets ISSUED for any physical
+            # issue.
+            status=PartIssueLine.Status.ISSUED,
             unit_cost=effective_unit_cost, invoice_ref=invoice_ref,
             supplier_name=supplier_name, issued_by=issued_by,
         )
@@ -189,7 +197,7 @@ def _deduct_and_record_issue(
         pil.approved_qty = quantity
         pil.issued_qty = quantity
         pil.shortage_qty = Decimal("0")
-        pil.status = PartIssueLine.Status.APPROVED
+        pil.status = PartIssueLine.Status.ISSUED
         pil.unit_cost = effective_unit_cost
         pil.invoice_ref = invoice_ref
         pil.supplier_name = supplier_name

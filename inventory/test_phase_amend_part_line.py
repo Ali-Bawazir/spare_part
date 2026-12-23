@@ -27,6 +27,7 @@ from inventory.models import (
 from inventory.services import cancel_approved_part_request
 from inventory.services_amendment import (
     reduce_approved_part_request, replace_approved_part_request,
+    replace_part_request, replace_pending_part_request,
 )
 from maintenance.models import AuditEntry, Machine, Site, WorkOrder
 
@@ -756,3 +757,289 @@ class AmendmentPanelTests(AmendmentTestBase):
             response.context["lines_awaiting_issue"][0]["current_total"],
             Decimal("20"),
         )
+
+
+class ReplacePendingRequestTests(AmendmentTestBase):
+    """A request that has not been approved yet can still have its part
+    swapped — the cheapest moment to do it: nothing is approved, nothing
+    is reserved, no stock has moved and no cost has been posted."""
+
+    def setUp(self):
+        super().setUp()
+        self.new_part, _ = _make_part("AMD-SWAP", on_hand=Decimal("20"))
+        self.line = _make_line(
+            self.wo, self.part, 3, self.tech, self.mgr, status="pending",
+        )
+
+    def test_replace_refuses_the_old_request_and_raises_a_new_one(self):
+        new_line = replace_pending_part_request(
+            line=self.line, manager=self.mgr,
+            new_part=self.new_part, new_quantity=Decimal("2"),
+            reason=REASON,
+        )
+        self.line.refresh_from_db()
+        self.assertEqual(self.line.status, PartIssueLine.Status.REJECTED)
+        self.assertIn("AMD-SWAP", self.line.rejection_reason)
+        self.assertIn(REASON, self.line.rejection_reason)
+
+        self.assertEqual(new_line.part, self.new_part)
+        self.assertEqual(new_line.status, PartIssueLine.Status.PENDING,
+                         "the replacement stays a request — the approval "
+                         "gate is not bypassed by a substitution")
+        self.assertEqual(new_line.approved_qty, Decimal("0"))
+        self.assertEqual(new_line.requested_qty, Decimal("2"))
+        self.assertEqual(new_line.quantity, Decimal("2"))
+
+    def test_replace_keeps_the_lineage_and_the_activity(self):
+        self.line.activity_label = "Bearing replacement — motor 3"
+        self.line.save(update_fields=["activity_label"])
+
+        new_line = replace_pending_part_request(
+            line=self.line, manager=self.mgr,
+            new_part=self.new_part, new_quantity=Decimal("2"),
+            reason=REASON,
+        )
+        self.assertEqual(new_line.previous_attempt_id, self.line.pk)
+        self.assertEqual(new_line.activity_uuid, self.line.activity_uuid)
+        self.assertEqual(new_line.activity_label, "Bearing replacement — motor 3")
+        self.assertEqual(new_line.requested_by, self.tech)
+
+    def test_replace_touches_no_stock_no_reservation_and_no_cost(self):
+        from maintenance.models import CostTransaction
+
+        replace_pending_part_request(
+            line=self.line, manager=self.mgr,
+            new_part=self.new_part, new_quantity=Decimal("2"),
+            reason=REASON,
+        )
+        inv = self.part.inventory_items.first()
+        self.assertEqual(inv.quantity_available, Decimal("20"),
+                         "no stock moved")
+        self.assertEqual(inv.compute_quantity_reserved(), Decimal("0"),
+                         "no reservation taken")
+        self.assertEqual(
+            InventoryReservation.objects.filter(
+                status=InventoryReservation.Status.ACTIVE,
+            ).count(),
+            0,
+        )
+        self.assertEqual(CostTransaction.objects.count(), 0, "no cost posted")
+
+    def test_replace_is_refused_when_the_new_part_is_already_active(self):
+        """unique_active_pil_per_wo_part allows only one active line per
+        (work order, part)."""
+        _make_line(self.wo, self.new_part, 2, self.tech, self.mgr)
+        with self.assertRaises(ValueError):
+            replace_pending_part_request(
+                line=self.line, manager=self.mgr,
+                new_part=self.new_part, new_quantity=Decimal("2"),
+                reason=REASON,
+            )
+
+    def test_replace_is_refused_on_a_line_that_is_not_pending(self):
+        other_part, _ = _make_part("AMD-OTHER", on_hand=Decimal("20"))
+        line = _make_line(self.wo, other_part, 3, self.tech, self.mgr)
+        with self.assertRaises(ValueError):
+            replace_pending_part_request(
+                line=line, manager=self.mgr,
+                new_part=self.new_part, new_quantity=Decimal("2"),
+                reason=REASON,
+            )
+
+    def test_replace_with_the_same_part_is_refused(self):
+        with self.assertRaises(ValueError):
+            replace_pending_part_request(
+                line=self.line, manager=self.mgr,
+                new_part=self.part, new_quantity=Decimal("2"),
+                reason=REASON,
+            )
+
+    def test_the_dispatcher_picks_the_path_by_status(self):
+        """One entry point, two behaviours."""
+        pending_new = replace_part_request(
+            line=self.line, manager=self.mgr,
+            new_part=self.new_part, new_quantity=Decimal("2"),
+            reason=REASON,
+        )
+        self.assertEqual(pending_new.status, PartIssueLine.Status.PENDING)
+
+        approved = _make_line(self.wo, self.part, 4, self.tech, self.mgr)
+        self._reserve(approved, 4)
+        # A different target part: the pending replacement above already
+        # holds AMD-SWAP on this work order, and only one active line per
+        # (work order, part) is allowed.
+        third_part, _ = _make_part("AMD-THIRD", on_hand=Decimal("20"))
+        approved_new = replace_part_request(
+            line=approved, manager=self.mgr,
+            new_part=third_part, new_quantity=Decimal("3"),
+            reason=REASON,
+        )
+        self.assertEqual(approved_new.approved_qty, Decimal("3"))
+        self.assertNotEqual(approved_new.status, PartIssueLine.Status.PENDING)
+        approved.refresh_from_db()
+        self.assertEqual(approved.status, PartIssueLine.Status.CANCELLED)
+
+
+class AmendmentActionsColumnTests(AmendmentTestBase):
+    """The parts table carries the amendment controls, so a manager sees
+    what they can do to every line rather than hunting for a panel."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.mgr)
+
+    def _render(self):
+        return self.client.get(
+            reverse("work_order_detail", kwargs={"pk": self.wo.pk})
+        ).content.decode()
+
+    def test_the_actions_column_is_there_for_a_manager(self):
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        self._reserve(line, 10)
+        html = self._render()
+        self.assertIn("Adjust qty", html)
+        self.assertIn("Replace part", html)
+        self.assertIn(
+            reverse("work_order_reduce_part_line",
+                    kwargs={"pk": self.wo.pk, "line_id": line.pk}),
+            html,
+        )
+        self.assertIn(
+            reverse("work_order_replace_part_line",
+                    kwargs={"pk": self.wo.pk, "line_id": line.pk}),
+            html,
+        )
+
+    def test_the_actions_column_is_absent_for_a_technician(self):
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        self._reserve(line, 10)
+        self.client.force_login(self.tech)
+        html = self._render()
+        self.assertNotIn(
+            reverse("work_order_reduce_part_line",
+                    kwargs={"pk": self.wo.pk, "line_id": line.pk}),
+            html,
+        )
+        self.assertNotIn(
+            reverse("work_order_replace_part_line",
+                    kwargs={"pk": self.wo.pk, "line_id": line.pk}),
+            html,
+        )
+        self.assertNotIn("Adjust qty", html)
+
+    def test_an_issued_line_says_why_it_cannot_be_amended(self):
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        line.issued_qty = Decimal("10")
+        line.status = PartIssueLine.Status.ISSUED
+        line.save(update_fields=["issued_qty", "status"])
+        html = self._render()
+        self.assertIn("not amendable", html)
+        self.assertNotIn("Adjust qty", html)
+
+    def test_a_pending_line_offers_a_replacement(self):
+        _make_line(self.wo, self.part, 3, self.tech, self.mgr, status="pending")
+        html = self._render()
+        self.assertIn("Replace part", html)
+        self.assertIn("Decide above", html)
+
+
+class DirectIssueStatusTests(AmendmentTestBase):
+    """The manager's direct issue deducts the stock and posts the cost in
+    one step, so the line must read ISSUED — an APPROVED line looked
+    amendable when it was not, and it blocked the same part being
+    requested again on that work order."""
+
+    def test_direct_issue_produces_an_issued_line(self):
+        from inventory.services import issue_part_to_work_order
+
+        ok, result = issue_part_to_work_order(
+            wo=self.wo, part=self.part, quantity=Decimal("2"),
+            unit_cost=Decimal("10.00"), invoice_ref="", supplier_name="",
+            issued_by=self.mgr,
+        )
+        self.assertTrue(ok, result)
+        line = PartIssueLine.objects.get(work_order=self.wo, part=self.part)
+        self.assertEqual(line.status, PartIssueLine.Status.ISSUED)
+        self.assertEqual(line.issued_qty, Decimal("2"))
+        self.assertEqual(line.approved_qty, Decimal("2"))
+
+    def test_an_issued_line_is_not_an_open_request_any_more(self):
+        """ACTIVE_REQUEST_STATUSES is what stops the same part being
+        requested twice on one work order."""
+        from inventory.results import ACTIVE_REQUEST_STATUSES
+
+        from inventory.services import issue_part_to_work_order
+
+        issue_part_to_work_order(
+            wo=self.wo, part=self.part, quantity=Decimal("2"),
+            unit_cost=Decimal("10.00"), invoice_ref="", supplier_name="",
+            issued_by=self.mgr,
+        )
+        line = PartIssueLine.objects.get(work_order=self.wo, part=self.part)
+        self.assertNotIn(line.status, ACTIVE_REQUEST_STATUSES)
+        self.assertFalse(
+            PartIssueLine.objects.filter(
+                work_order=self.wo, part=self.part,
+                status__in=ACTIVE_REQUEST_STATUSES,
+            ).exists()
+        )
+
+
+class RepairIssuedPartLinesCommandTests(AmendmentTestBase):
+    """The repair command corrects the status label of lines whose stock
+    was issued but which still read approved/allocated."""
+
+    def _make_wrong_line(self):
+        line = _make_line(self.wo, self.part, 1, self.tech, self.mgr)
+        line.issued_qty = Decimal("1")
+        line.status = PartIssueLine.Status.APPROVED
+        line.save(update_fields=["issued_qty", "status"])
+        return line
+
+    def test_dry_run_changes_nothing(self):
+        from django.core.management import call_command
+
+        line = self._make_wrong_line()
+        call_command("repair_issued_part_lines", "--dry-run", verbosity=0)
+        line.refresh_from_db()
+        self.assertEqual(line.status, PartIssueLine.Status.APPROVED)
+
+    def test_it_sets_the_status_to_issued_and_audits_it(self):
+        from django.core.management import call_command
+
+        from maintenance.models import AuditEntry
+
+        line = self._make_wrong_line()
+        call_command("repair_issued_part_lines", verbosity=0)
+        line.refresh_from_db()
+        self.assertEqual(line.status, PartIssueLine.Status.ISSUED)
+        self.assertTrue(
+            AuditEntry.objects.filter(
+                action="part_line_status_repaired",
+                object_id=str(self.wo.pk),
+            ).exists()
+        )
+
+    def test_it_leaves_a_partially_issued_line_alone(self):
+        """A partially issued line still has a remainder in the warehouse
+        queue — moving it would strand that remainder."""
+        from django.core.management import call_command
+
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        line.issued_qty = Decimal("4")
+        line.status = PartIssueLine.Status.APPROVED
+        line.save(update_fields=["issued_qty", "status"])
+        call_command("repair_issued_part_lines", verbosity=0)
+        line.refresh_from_db()
+        self.assertEqual(line.status, PartIssueLine.Status.APPROVED)
+
+    def test_it_leaves_an_issued_line_alone(self):
+        from django.core.management import call_command
+
+        line = _make_line(self.wo, self.part, 1, self.tech, self.mgr)
+        line.issued_qty = Decimal("1")
+        line.status = PartIssueLine.Status.ISSUED
+        line.save(update_fields=["issued_qty", "status"])
+        call_command("repair_issued_part_lines", verbosity=0)
+        line.refresh_from_db()
+        self.assertEqual(line.status, PartIssueLine.Status.ISSUED)

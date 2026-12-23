@@ -1497,6 +1497,76 @@ def my_work_orders(request):
     )
 
 
+def _part_line_actions_context(line, *, current_total=None):
+    """Context for the amendment controls of one part line.
+
+    Used by the parts table (the manager's view of every line) and by the
+    "Lines Awaiting Warehouse Issue" panel, so both offer the same actions
+    on the same markup.
+
+    `current_total` is the quantity the work order needs for this part:
+    the shortage report's total where the line carries one, otherwise the
+    line's approved quantity. On a shortage-backed line the report's total
+    is the real need — the line's approved quantity only holds the issue
+    bucket once a decision has been recorded.
+    """
+    report = (
+        line.related_shortage_report
+        if line.related_shortage_report_id else None
+    )
+    decision = getattr(report, "decision", None) if report is not None else None
+    if current_total is None:
+        current_total = (
+            report.qty_requested
+            if report is not None
+            else (line.approved_qty or Decimal("0"))
+        )
+    issued = line.issued_qty or Decimal("0")
+    _amendable = (
+        line.status in (
+            PartIssueLine.Status.APPROVED,
+            PartIssueLine.Status.ALLOCATED,
+        )
+        and issued <= 0
+    )
+    if _amendable:
+        _not_amendable = ""
+    elif line.status == PartIssueLine.Status.PENDING:
+        _not_amendable = ""
+    elif line.status == PartIssueLine.Status.REJECTED:
+        _not_amendable = "rejected"
+    elif line.status == PartIssueLine.Status.CANCELLED:
+        _not_amendable = "cancelled"
+    else:
+        # Approved or allocated with stock already issued — or issued
+        # outright. The stock is gone and the cost is posted, so the line
+        # can no longer be reduced, withdrawn or swapped.
+        _not_amendable = "issued"
+    return {
+        "line": line,
+        "current_total": current_total,
+        # Amendable: approved (or allocated) and nothing issued from stock
+        # yet. Stock is only reserved at this point, so reducing, cancelling
+        # or replacing is still cheap and safe.
+        "can_amend": _amendable,
+        # A request still waiting for the manager's decision. Nothing is
+        # approved, nothing is reserved, so the part can still be swapped —
+        # but the replacement stays a request, to be decided the same way.
+        "can_replace_pending": line.status == PartIssueLine.Status.PENDING,
+        "not_amendable": _not_amendable,
+        "shortage_has_decision": decision is not None,
+        "shortage_issue_qty": (
+            decision.approved_issue_qty if decision is not None else Decimal("0")
+        ),
+        "shortage_procure_qty": (
+            decision.approved_procurement_qty if decision is not None else Decimal("0")
+        ),
+        "shortage_reject_qty": (
+            decision.rejected_qty if decision is not None else Decimal("0")
+        ),
+    }
+
+
 @login_required
 @role_required(User.Role.MANAGER, User.Role.PROCUREMENT, User.Role.TECHNICIAN, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN)
 def work_order_detail(request, pk):
@@ -1515,7 +1585,11 @@ def work_order_detail(request, pk):
     )
     if request.user.role == User.Role.TECHNICIAN and wo.assigned_technician_id != request.user.id:
         raise Http404()
-    part_issues = wo.part_issues.select_related("part", "issued_by", "requested_by", "approved_by")
+    part_issues = wo.part_issues.select_related(
+        "part", "issued_by", "requested_by", "approved_by",
+        # The amendment controls need the shortage report and its decision.
+        "related_shortage_report", "related_shortage_report__decision",
+    )
     pending_part_requests = part_issues.filter(status=PartIssueLine.Status.PENDING)
     # v4.9 A5: refused part requests (for tech re-review panel)
     refused_part_requests = part_issues.filter(status=PartIssueLine.Status.REJECTED)
@@ -1540,7 +1614,8 @@ def work_order_detail(request, pk):
             else (line.approved_qty or Decimal("0"))
         )
         parts_display.append({
-            "line": line,
+            **_part_line_actions_context(line),
+            "dom_prefix": "table",
             "effective_unit_cost": eff_uc,
             "committed_amount": _committed_qty * eff_uc,
             "issued_amount": (line.issued_qty or Decimal("0")) * eff_uc,
@@ -1875,25 +1950,12 @@ def work_order_detail(request, pk):
             if linked_po
             else None
         )
-        # The total the work order needs for this part. On a line that
-        # carries a shortage report the total lives on the report
-        # (qty_requested) and is split into issue / procure / reject;
-        # elsewhere it is the line's approved quantity. The "Adjust qty"
-        # form edits this number, so the panel has to show the right one.
-        _shortage_report = (
-            line.related_shortage_report
-            if line.related_shortage_report_id else None
-        )
-        _shortage_decision = (
-            getattr(_shortage_report, "decision", None)
-            if _shortage_report is not None else None
-        )
-        if _shortage_report is not None:
-            _current_total = _shortage_report.qty_requested
-        else:
-            _current_total = approved
+        # The total the work order needs for this part, and the amendment
+        # context (reduce / replace) — shared with the parts table so both
+        # offer the same actions on the same markup.
         lines_awaiting_issue.append({
-            "line": line,
+            **_part_line_actions_context(line),
+            "dom_prefix": "panel",
             "remaining": remaining,
             "free_stock": free,
             "quantity_available": quantity_available,
@@ -1904,22 +1966,6 @@ def work_order_detail(request, pk):
             "linked_pr": linked_pr,
             "linked_po": linked_po,
             "eta_date": eta_date,
-            # --- Amendment context (reduce / replace) ---
-            "current_total": _current_total,
-            "shortage_report": _shortage_report,
-            "shortage_has_decision": _shortage_decision is not None,
-            "shortage_issue_qty": (
-                _shortage_decision.approved_issue_qty
-                if _shortage_decision is not None else Decimal("0")
-            ),
-            "shortage_procure_qty": (
-                _shortage_decision.approved_procurement_qty
-                if _shortage_decision is not None else Decimal("0")
-            ),
-            "shortage_reject_qty": (
-                _shortage_decision.rejected_qty
-                if _shortage_decision is not None else Decimal("0")
-            ),
         })
 
     # Annotate free_stock = on-hand minus reserved so the dropdown shows
@@ -6818,7 +6864,7 @@ def work_order_replace_part_line(request, pk, line_id):
     """
     from inventory.forms import PartReplaceForm
     from inventory.models import PartIssueLine
-    from inventory.services_amendment import replace_approved_part_request
+    from inventory.services_amendment import replace_part_request
 
     wo = get_object_or_404(WorkOrder, pk=pk)
     line = get_object_or_404(PartIssueLine, pk=line_id, work_order=wo)
@@ -6831,7 +6877,7 @@ def work_order_replace_part_line(request, pk, line_id):
         return redirect("work_order_detail", pk=wo.pk)
 
     try:
-        new_line = replace_approved_part_request(
+        new_line = replace_part_request(
             line=line,
             manager=request.user,
             new_part=form.cleaned_data["part"],
@@ -6842,11 +6888,18 @@ def work_order_replace_part_line(request, pk, line_id):
         messages.error(request, f"⚠️ Could not replace the part: {e}")
         return redirect("work_order_detail", pk=wo.pk)
 
-    messages.success(
-        request,
-        f"🔁 Replaced {line.part.name} with {new_line.part.name} "
-        f"({new_line.quantity:g}). The original request was cancelled.",
-    )
+    if new_line.status == PartIssueLine.Status.PENDING:
+        messages.success(
+            request,
+            f"🔁 Replaced {line.part.name} with {new_line.part.name} "
+            f"({new_line.quantity:g}). The request still needs your decision.",
+        )
+    else:
+        messages.success(
+            request,
+            f"🔁 Replaced {line.part.name} with {new_line.part.name} "
+            f"({new_line.quantity:g}). The original request was cancelled.",
+        )
     return redirect("work_order_detail", pk=wo.pk)
 
 

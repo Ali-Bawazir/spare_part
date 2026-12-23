@@ -1,0 +1,188 @@
+{% load i18n %}
+{# ---------------------------------------------------------------------------
+   Amendment controls for ONE part line: adjust the quantity, replace the
+   part, or withdraw it.
+
+   Included from two places, so the markup lives here once:
+     * the parts table on the work-order page  (the manager's view of every
+       line, whatever its state)
+     * the "Lines Awaiting Warehouse Issue" panel (the warehouse's queue)
+
+   `dom_prefix` keeps the element ids unique when the same line appears in
+   both places.
+
+   Context:
+     line                   the PartIssueLine
+     dom_prefix             "table" or "panel" — for unique element ids
+     current_total          the quantity the work order needs (the shortage
+                            report's total where there is one, otherwise the
+                            line's approved quantity)
+     can_amend              reduce / cancel / replace are all possible
+     can_replace_pending    the line is still a request awaiting a decision
+     not_amendable          "" / "issued" / "rejected" / "cancelled" — why
+                            there are no controls, so the line explains
+                            itself instead of silently offering nothing
+     shortage_has_decision  the shortage already has a manager decision
+     shortage_issue_qty     ...and its issue / procure / reject split
+     shortage_procure_qty
+     shortage_reject_qty
+--------------------------------------------------------------------------- #}
+
+{% if not item.can_amend and not item.can_replace_pending and item.not_amendable %}
+  {% if item.not_amendable == "issued" %}
+    <span class="mms-badge mms-badge--muted"
+          title={% trans "The stock was issued from the warehouse on this line, so it can no longer be reduced, withdrawn or replaced." %}>
+      🔒 {% trans "Issued — not amendable" %}
+    </span>
+  {% elif item.not_amendable == "rejected" %}
+    <span class="mms-badge mms-badge--muted"
+          title={% trans "This request was refused." %}>
+      🔒 {% trans "Rejected" %}
+    </span>
+  {% elif item.not_amendable == "cancelled" %}
+    <span class="mms-badge mms-badge--muted"
+          title={% trans "This request was approved and then withdrawn." %}>
+      🔒 {% trans "Cancelled" %}
+    </span>
+  {% endif %}
+{% endif %}
+
+{% if item.can_amend or item.can_replace_pending %}
+
+  {% if item.can_amend %}
+    <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+            onclick="document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='block';document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';this.style.display='none';"
+            title={% trans "Reduce the quantity of this part (before it is issued)" %}>
+      ✎ {% trans "Adjust qty" %}
+    </button>
+  {% endif %}
+
+  <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+          onclick="document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='block';document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';this.style.display='none';"
+          title={% trans "Replace this part with a different one" %}>
+    🔁 {% trans "Replace part" %}
+  </button>
+
+  {% if item.can_amend %}
+    <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+            onclick="document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='block';document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';this.style.display='none';"
+            title={% trans "Cancel this part request (release reservation + clear PART blocker)" %}>
+      ✗ {% trans "Cancel" %}
+    </button>
+  {% else %}
+    <a class="mms-btn mms-btn--ghost mms-btn--sm"
+       href="#pending-part-requests"
+       title={% trans "Approve, edit the quantity or reject this request in the panel below" %}>
+      → {% trans "Decide above" %}
+    </a>
+  {% endif %}
+
+  {# ---- Adjust qty ------------------------------------------------------ #}
+  {% if item.can_amend %}
+    <form id="reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}" method="post"
+          action="{% url 'work_order_reduce_part_line' wo.pk item.line.pk %}"
+          style="display:none; width:100%; margin-top:.4rem">
+      {% csrf_token %}
+      <div class="mms-form-row" style="margin:0">
+        <label class="mms-sr-only" for="reduce_qty_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "New quantity" %}</label>
+        <input type="number" id="reduce_qty_{{ item.dom_prefix }}_{{ item.line.pk }}" name="new_qty" class="form-control"
+               value="{{ item.current_total }}"
+               min="0.001" step="0.001" required
+               style="font-size:.85rem; flex:1; min-width:110px">
+        <label class="mms-sr-only" for="reduce_reason_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Reason" %}</label>
+        <input type="text" id="reduce_reason_{{ item.dom_prefix }}_{{ item.line.pk }}" name="reason" class="form-control"
+               placeholder={% trans "Why the quantity is being reduced (min 15 chars)" %}
+               minlength="15" maxlength="1000" required
+               style="font-size:.85rem; flex:2; min-width:200px">
+        <button class="mms-btn mms-btn--primary mms-btn--sm" type="submit">
+          ✎ {% trans "Save" %}
+        </button>
+        <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+                onclick="document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';">
+          ↶ {% trans "Back" %}
+        </button>
+      </div>
+      {% if item.shortage_has_decision %}
+        <div class="mms-form-row" style="margin:.4rem 0 0 0">
+          <small style="color:#b45309">⚠️ {% trans "This part has an approved shortage decision. Re-split it so issue + procure + reject equals the new quantity." %}</small>
+        </div>
+        <div class="mms-form-row" style="margin:.25rem 0 0 0">
+          <label class="mms-sr-only" for="reduce_issue_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Issue from stock" %}</label>
+          <input type="number" id="reduce_issue_{{ item.dom_prefix }}_{{ item.line.pk }}" name="issue_qty" class="form-control"
+                 value="{{ item.shortage_issue_qty }}" min="0" step="0.001"
+                 style="font-size:.85rem; max-width:110px">
+          <label class="mms-sr-only" for="reduce_procure_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Procure" %}</label>
+          <input type="number" id="reduce_procure_{{ item.dom_prefix }}_{{ item.line.pk }}" name="procure_qty" class="form-control"
+                 value="{{ item.shortage_procure_qty }}" min="0" step="0.001"
+                 style="font-size:.85rem; max-width:110px">
+          <label class="mms-sr-only" for="reduce_reject_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Reject (not needed)" %}</label>
+          <input type="number" id="reduce_reject_{{ item.dom_prefix }}_{{ item.line.pk }}" name="reject_qty" class="form-control"
+                 value="{{ item.shortage_reject_qty }}" min="0" step="0.001"
+                 style="font-size:.85rem; max-width:110px">
+          <small style="font-size:.75rem">{% trans "issue + procure + reject = new qty" %}</small>
+        </div>
+      {% endif %}
+    </form>
+  {% endif %}
+
+  {# ---- Replace part ---------------------------------------------------- #}
+  <form id="replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}" method="post"
+        action="{% url 'work_order_replace_part_line' wo.pk item.line.pk %}"
+        style="display:none; width:100%; margin-top:.4rem">
+    {% csrf_token %}
+    <div class="mms-form-row" style="margin:0">
+      <label class="mms-sr-only" for="replace_part_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Replacement part" %}</label>
+      <select id="replace_part_{{ item.dom_prefix }}_{{ item.line.pk }}" name="part" class="form-select" required
+              style="font-size:.85rem; flex:1; min-width:180px">
+        {% for p in replace_part_choices %}
+          <option value="{{ p.pk }}"{% if p.pk == line.part_id %} selected{% endif %}>{{ p.name }} ({{ p.sku }})</option>
+        {% endfor %}
+      </select>
+      <label class="mms-sr-only" for="replace_qty_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Quantity" %}</label>
+      <input type="number" id="replace_qty_{{ item.dom_prefix }}_{{ item.line.pk }}" name="quantity" class="form-control"
+             value="{{ item.current_total }}" min="0.001" step="0.001" required
+             style="font-size:.85rem; max-width:110px">
+      <label class="mms-sr-only" for="replace_reason_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Reason" %}</label>
+      <input type="text" id="replace_reason_{{ item.dom_prefix }}_{{ item.line.pk }}" name="reason" class="form-control"
+             placeholder={% trans "Why the part is being replaced (min 15 chars)" %}
+             minlength="15" maxlength="1000" required
+             style="font-size:.85rem; flex:2; min-width:200px">
+      <button class="mms-btn mms-btn--primary mms-btn--sm" type="submit">
+        🔁 {% trans "Replace" %}
+      </button>
+      <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+              onclick="document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';">
+        ↶ {% trans "Back" %}
+      </button>
+    </div>
+    {% if not item.can_amend %}
+      <div class="mms-form-row" style="margin:.35rem 0 0 0">
+        <small style="color:var(--mms-muted)">{% trans "The request is still awaiting your decision. Replacing it leaves the new part to be approved the same way." %}</small>
+      </div>
+    {% endif %}
+  </form>
+
+  {# ---- Cancel ---------------------------------------------------------- #}
+  {% if item.can_amend %}
+    <form id="cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}" method="post"
+          action="{% url 'work_order_cancel_part_line' wo.pk item.line.pk %}"
+          style="display:none; width:100%; margin-top:.4rem">
+      {% csrf_token %}
+      <div class="mms-form-row" style="margin:0">
+        <label class="mms-sr-only" for="cancel_reason_{{ item.dom_prefix }}_{{ item.line.pk }}">{% trans "Cancellation reason" %}</label>
+        <input type="text" id="cancel_reason_{{ item.dom_prefix }}_{{ item.line.pk }}" name="reason" class="form-control"
+               placeholder={% trans "Cancellation reason (min 15 chars — required for audit)" %}
+               minlength="15" maxlength="1000" required
+               style="font-size:.85rem; flex:1; min-width:200px">
+        <button class="mms-btn mms-btn--danger mms-btn--sm" type="submit">
+          ✗ {% trans "Confirm cancel" %}
+        </button>
+        <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
+                onclick="document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';">
+          ↶ {% trans "Back" %}
+        </button>
+      </div>
+    </form>
+  {% endif %}
+
+{% endif %}

@@ -167,6 +167,77 @@ wired to goods receipt. Every amendment now calls it, so the units freed
 by a reduction or a cancellation reach the next work order waiting for
 that part instead of sitting in free stock.
 
+### 8. The controls live on the parts table
+
+The first version put the amendment actions inside the *Lines Awaiting
+Warehouse Issue* panel. That panel only appears when a line is
+APPROVED/ALLOCATED **and** has not been issued from stock — a narrow
+window. A manager looking at a work order whose part had already been
+issued saw the ordinary *Manager actions* card and a parts table with no
+action column at all, and concluded the feature was missing.
+
+So the actions moved onto the *Parts issued / requested* table: one
+column, per line, showing what can be done to that line. A line that
+cannot be amended says why (`Issued — not amendable`) instead of
+silently offering nothing. The column is rendered only for managers, so a
+technician's table is unchanged.
+
+The markup lives in one partial, `templates/maintenance/_part_line_actions.html`,
+included from the table **and** from the warehouse panel — so the panel
+keeps its warehouse controls and offers the same amendment actions, with
+one copy of the markup.
+
+### 9. A request awaiting a decision may have its part replaced
+
+The original decision covered APPROVED/ALLOCATED lines only. But the
+most common substitution of all — the technician asked for the wrong part
+and it has not been approved yet — was still impossible: the manager's
+only option was to reject and let the technician re-request, which is
+exactly the round-trip this feature was meant to remove.
+
+A PENDING request is the cheapest moment to swap: nothing is approved,
+nothing is reserved, no stock has moved and no cost has been posted. The
+old request is refused (reason recorded, the technician's original ask
+stays on the record) and a new request is raised for the replacement
+part, linked by `previous_attempt` and inheriting the `activity_uuid`.
+
+**The replacement stays a request.** A substitution does not approve
+anything — the replacement goes through the same approval gate as any
+other request. `replace_part_request` dispatches on the line's status, so
+there is one button and one endpoint either way.
+
+### 10. The direct-issue path left an issued line saying "approved"
+
+`_deduct_and_record_issue` — the manager's *Issue to WO* override —
+deducts the stock and posts the cost in one step, but left the line's
+status at APPROVED. A line like that was wrong in three ways:
+
+* it **looked amendable** when it was not — the stock was gone and the
+  cost was posted, which is the exact confusion that started this work;
+* it **blocked a legitimate re-request**: `request_part_on_wo` treats a
+  line as "already requested" when its status is in
+  `ACTIVE_REQUEST_STATUSES`, and the database enforces the same set with
+  the `unique_active_pil_per_wo_part` index — so the same part could not
+  be requested again on that work order, weeks after the first request
+  had been issued and consumed;
+* it **skewed the impact score**: `PartImpactService` counts work orders
+  still waiting for a part from the same status set, so a consumed part
+  kept counting as an open wait and inflated the procurement
+  prioritisation.
+
+The status is now ISSUED at the source, matching
+`execute_warehouse_issue`, which sets ISSUED for any physical issue. The
+blast radius was checked: the warehouse queue and the PO auto-fulfil both
+filter APPROVED/ALLOCATED, so the line correctly leaves both;
+`committed_material_cost` filters APPROVED/ALLOCATED/**ISSUED**, so the
+cost still counts.
+
+`manage.py repair_issued_part_lines` repairs the rows already written the
+wrong way. It changes the status and nothing else — not the quantities,
+not the stock, not the ledger — and only for **fully** issued lines: a
+partially issued line still has a remainder in the warehouse queue, and
+moving it would strand that remainder.
+
 ---
 
 ## Consequences
@@ -196,6 +267,11 @@ that part instead of sitting in free stock.
 - Historical `REJECTED` rows still mix the two behaviours. Backfilling
   them would need the audit log as a discriminator, which was judged not
   worth the risk at this stage.
+- The amendment actions are now on the parts table as well as the
+  warehouse panel, so the same controls appear twice on a page. One
+  partial, two call sites — but two.
+- The repair command is a permanent piece of the toolkit, not a one-off:
+  it will catch any future row that ends up in the wrong state.
 
 **Follow-up found while building**
 
