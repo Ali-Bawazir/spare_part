@@ -29,6 +29,11 @@ msgstr "%(sku)s لديه طلب نشط بالفعل على أمر العمل ه�
 msgid "A reason of at least %(min)d characters is required for the audit trail."
 msgstr "يتطلب سجل التدقيق سبباً لا يقل عن %(min)d حرفاً."
 
+#: procurement/forms.py:153
+#, python-format
+msgid "A request cannot go from %(from)s to %(to)s."
+msgstr "لا يمكن أن ينتقل الطلب من %(from)s إلى %(to)s."
+
 #: templates/maintenance/_part_line_actions.html:75
 msgid "Approve, edit the quantity or reject this request in the panel below"
 msgstr "وافق أو عدّل الكمية أو ارفض هذا الطلب في اللوحة أدناه"
@@ -95,6 +100,10 @@ msgstr "يمكن استبدال القطعة في الطلب الذي ما زا�
 msgid "Only approved requests that have not been issued yet can be amended (this line is %(status)s)."
 msgstr "يمكن تعديل الطلبات المعتمدة التي لم تُصرَف من المخزون بعد فقط (حالة هذا السطر %(status)s)."
 
+#: procurement/models.py:133
+msgid "PR-YYYY-NNNN, generated automatically. The human-facing identity of the request."
+msgstr "PR-YYYY-NNNN، يُنشأ تلقائياً. هوية الطلب الظاهرة للمستخدم."
+
 #: inventory/forms.py:185 templates/maintenance/_wo_actions_manager.html:263
 msgid "Procure"
 msgstr "شراء"
@@ -141,6 +150,10 @@ msgstr "القطعة البديلة"
 #, python-format
 msgid "Replaces line #%(old_line)s (%(old_sku)s). Reason: %(reason)s"
 msgstr "تستبدل السطر رقم %(old_line)s (%(old_sku)s). السبب: %(reason)s"
+
+#: procurement/models.py:140
+msgid "Set when a manager changes the requested quantity by hand. The shortage flow stops managing an edited request, so a later shortage decision cannot silently overwrite what the manager decided."
+msgstr "يُضبط عندما يغيّر المدير الكمية المطلوبة يدوياً. يتوقف تدفق النقص عن إدارة الطلب المعدَّل، حتى لا تتجاوز قرار لاحق متعلق بالنقص قرار المدير دون علمه."
 
 #: inventory/services_amendment.py:157
 #, python-format

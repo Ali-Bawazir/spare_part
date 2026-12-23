@@ -333,12 +333,39 @@ def _sync_shortage_purchase_request(*, report, procure_qty: Decimal, manager) ->
     anything, so the Purchase Request is cancelled rather than left at
     zero quantity. Anything already converted to a Purchase Order is left
     alone — cancelling a raised PO is the procurement officer's call.
+
+    A request the manager has edited by hand is NOT touched. The flag
+    `quantity_manually_edited` means the manager has taken ownership of
+    the request: it is no longer the shortage's to manage, and a later
+    shortage decision must not silently overwrite what they decided. The
+    skip is recorded, so the disagreement is visible in the audit trail
+    rather than hidden.
     """
     from procurement.models import PurchaseRequest
 
     pr = PurchaseRequest.objects.filter(source_shortage_report=report).first()
     if pr is None:
         return
+
+    if pr.quantity_manually_edited:
+        if pr.quantity != procure_qty or procure_qty <= 0:
+            log_audit(
+                actor=manager,
+                action="purchase_request_sync_skipped",
+                entity="PurchaseRequest",
+                object_id=str(pr.pk),
+                payload={
+                    "source_shortage_report": str(report.pk),
+                    "requested_by_shortage": str(procure_qty),
+                    "request_quantity": str(pr.quantity),
+                    "reason": (
+                        "The request was edited by hand; the shortage flow "
+                        "does not manage it."
+                    ),
+                },
+            )
+        return
+
     if procure_qty <= 0:
         if pr.status == PurchaseRequest.Status.PENDING:
             pr.status = PurchaseRequest.Status.CANCELLED

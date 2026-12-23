@@ -90,6 +90,60 @@ class PurchaseRequest(models.Model):
         FULFILLED = "fulfilled", _("Fulfilled")
         CANCELLED = "cancelled", _("Cancelled")
 
+    # The business moves a request forward, and the moves are a small,
+    # closed set. They are written down here so that every place that
+    # changes a status checks the same table.
+    #
+    # A request can go back to PENDING when the order it was converted to
+    # is cancelled: the demand is still there, but nothing is on order.
+    VALID_TRANSITIONS = {
+        Status.PENDING: {
+            Status.CONVERTED_TO_PO,
+            Status.PARTIALLY_FULFILLED,
+            Status.FULFILLED,
+            Status.CANCELLED,
+        },
+        Status.CONVERTED_TO_PO: {
+            Status.PARTIALLY_FULFILLED,
+            Status.FULFILLED,
+            Status.CANCELLED,
+            Status.PENDING,
+        },
+        Status.PARTIALLY_FULFILLED: {
+            Status.FULFILLED,
+            Status.CANCELLED,
+            Status.PENDING,
+        },
+        # A fulfilled request is not released back to pending: the goods
+        # arrived, and cancelling the order must not reopen the demand.
+        Status.FULFILLED: {
+            Status.CANCELLED,
+        },
+        Status.CANCELLED: set(),
+    }
+
+    number = models.CharField(
+        max_length=20,
+        unique=True,
+        null=True,
+        blank=True,
+        editable=False,
+        db_index=True,
+        help_text=_(
+            "PR-YYYY-NNNN, generated automatically. The human-facing "
+            "identity of the request."
+        ),
+    )
+    quantity_manually_edited = models.BooleanField(
+        default=False,
+        help_text=_(
+            "Set when a manager changes the requested quantity by hand. "
+            "The shortage flow stops managing an edited request, so a "
+            "later shortage decision cannot silently overwrite what the "
+            "manager decided."
+        ),
+    )
+
     part = models.ForeignKey(SparePart, on_delete=models.PROTECT, related_name="purchase_requests")
     work_order = models.ForeignKey(
         "maintenance.WorkOrder",
@@ -167,7 +221,67 @@ class PurchaseRequest(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f"PR #{self.pk} — {self.part.sku} x{self.quantity}"
+        label = self.number or f"#{self.pk}"
+        return f"PR {label} — {self.part.sku} x{self.quantity}"
+
+    def save(self, *args, **kwargs):
+        """Generate the PR number if it does not have one yet.
+
+        The same race-safe shape as the purchase order's number: a
+        SELECT-MAX-then-INSERT is not atomic for two concurrent creates,
+        so a collision is retried with the maximum refreshed between
+        attempts.
+        """
+        from django.db import IntegrityError, transaction
+
+        if not self.number:
+            year = timezone.now().year
+            prefix = f"PR-{year}-"
+            last_integrity_error: IntegrityError | None = None
+            for _attempt in range(5):
+                last_suffix = None
+                for existing in (
+                    PurchaseRequest.objects.filter(number__startswith=prefix)
+                    .order_by("-number")
+                    .values_list("number", flat=True)[:50]
+                ):
+                    try:
+                        n = int(existing[len(prefix):])
+                        if last_suffix is None or n > last_suffix:
+                            last_suffix = n
+                    except (TypeError, ValueError):
+                        continue
+                next_num = (last_suffix or 0) + 1
+                self.number = f"PR-{year}-{next_num:04d}"
+                try:
+                    with transaction.atomic():
+                        super().save(*args, **kwargs)
+                    return
+                except IntegrityError as exc:
+                    last_integrity_error = exc
+                    self.number = None  # force regeneration on next loop
+                    continue
+            raise RuntimeError(
+                f"PurchaseRequest.save: exhausted 5 retries on UNIQUE number "
+                f"collision ({type(last_integrity_error).__name__}: "
+                f"{last_integrity_error})."
+            ) from last_integrity_error
+        super().save(*args, **kwargs)
+
+    def can_transition_to(self, new_status: str) -> bool:
+        """Is this status change one the business allows?
+
+        A request that is already cancelled is finished; everything else
+        may move within the set in VALID_TRANSITIONS.
+        """
+        if new_status == self.status:
+            # A status may always be set to what it already is — the
+            # derived ones are written on every receipt.
+            return True
+        # Some older rows were written with the status in capitals. Look
+        # the set up by the lower-case name so they can still move.
+        allowed = self.VALID_TRANSITIONS.get((self.status or "").lower(), set())
+        return new_status in allowed
 
     def clean(self):
         super().clean()
@@ -186,6 +300,32 @@ class PurchaseOrder(models.Model):
         RECEIVED = "received", _("Fully received")
         CLOSED_SHORT = "closed_short", _("Closed short")
         CANCELLED = "cancelled", _("Cancelled")
+
+    # The business moves an order forward, and the moves are a small,
+    # closed set. Written down here so that every place that changes a
+    # status checks the same table.
+    #
+    # RECEIVED and PARTIAL_RECEIVED are *derived* from what has actually
+    # arrived, not chosen by a person, so they are not in this table. An
+    # order that has been received is finished: it cannot be cancelled or
+    # closed short, and only the receipts can move it.
+    VALID_TRANSITIONS = {
+        Status.DRAFT: {
+            Status.SENT,
+            Status.CANCELLED,
+            Status.CLOSED_SHORT,
+        },
+        Status.SENT: {
+            Status.CANCELLED,
+            Status.CLOSED_SHORT,
+        },
+        Status.PARTIAL_RECEIVED: {
+            Status.CLOSED_SHORT,
+        },
+        Status.RECEIVED: set(),
+        Status.CLOSED_SHORT: set(),
+        Status.CANCELLED: set(),
+    }
 
     po_number = models.CharField(max_length=20, unique=True, editable=False)
     supplier = models.ForeignKey(
@@ -255,6 +395,17 @@ class PurchaseOrder(models.Model):
 
     def __str__(self) -> str:
         return f"PO-{self.po_number}"
+
+    def can_transition_to(self, new_status: str) -> bool:
+        """Is this status change one the business allows?
+
+        A status may always be set to what it already is — the derived
+        ones are written on every receipt.
+        """
+        if new_status == self.status:
+            return True
+        allowed = self.VALID_TRANSITIONS.get((self.status or "").lower(), set())
+        return new_status in allowed
 
     def save(self, *args, **kwargs):
         from django.db import IntegrityError, transaction

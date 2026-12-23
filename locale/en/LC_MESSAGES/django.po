@@ -28,6 +28,11 @@ msgstr ""
 msgid "A reason of at least %(min)d characters is required for the audit trail."
 msgstr ""
 
+#: procurement/forms.py:153
+#, python-format
+msgid "A request cannot go from %(from)s to %(to)s."
+msgstr ""
+
 #: templates/maintenance/_part_line_actions.html:75
 msgid "Approve, edit the quantity or reject this request in the panel below"
 msgstr ""
@@ -99,6 +104,10 @@ msgstr ""
 msgid "Only approved requests that have not been issued yet can be amended (this line is %(status)s)."
 msgstr ""
 
+#: procurement/models.py:133
+msgid "PR-YYYY-NNNN, generated automatically. The human-facing identity of the request."
+msgstr ""
+
 #: inventory/forms.py:185 templates/maintenance/_wo_actions_manager.html:263
 msgid "Procure"
 msgstr ""
@@ -144,6 +153,10 @@ msgstr ""
 #: inventory/services_amendment.py:687
 #, python-format
 msgid "Replaces line #%(old_line)s (%(old_sku)s). Reason: %(reason)s"
+msgstr ""
+
+#: procurement/models.py:140
+msgid "Set when a manager changes the requested quantity by hand. The shortage flow stops managing an edited request, so a later shortage decision cannot silently overwrite what the manager decided."
 msgstr ""
 
 #: inventory/services_amendment.py:157

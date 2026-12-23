@@ -98,6 +98,15 @@ class PurchaseRequestForm(forms.ModelForm):
 
 
 class PurchaseOfficerForm(forms.ModelForm):
+    """The procurement officer's view of a request.
+
+    The status dropdown offers only the moves the business allows from
+    where the request currently stands (plus the status itself, so the
+    officer can leave it alone). It used to offer every status, which
+    meant a request could be dropped into a terminal state — or pulled
+    back out of one — by accident.
+    """
+
     class Meta:
         model = PurchaseRequest
         fields = ("supplier", "unit_price", "status", "notes")
@@ -113,6 +122,40 @@ class PurchaseOfficerForm(forms.ModelForm):
             "status": forms.Select(attrs=_SEL),
             "notes": forms.Textarea(attrs={**_CTRL, "rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        instance = self.instance
+        if instance is not None and instance.pk:
+            current = (instance.status or "").lower()
+            labels = dict(instance.Status.choices)
+            # Where it stands, and where it may go. The current status is
+            # offered as itself so leaving it alone is always possible.
+            allowed = [current] + sorted(
+                s for s in instance.VALID_TRANSITIONS.get(current, set())
+            )
+            self.fields["status"].choices = [
+                (s, labels.get(s, s)) for s in allowed
+            ]
+
+    def clean_status(self):
+        status = self.cleaned_data["status"]
+        instance = self.instance
+        if instance is not None and instance.pk:
+            current = (instance.status or "").lower()
+            if (status or "").lower() == current:
+                # The same status, spelled the same way. Some older rows
+                # were written in capitals; normalise them here.
+                return current
+            if not instance.can_transition_to(status):
+                labels = dict(instance.Status.choices)
+                raise forms.ValidationError(
+                    _("A request cannot go from %(from)s to %(to)s.") % {
+                        "from": labels.get(current, current),
+                        "to": labels.get(status, status),
+                    }
+                )
+        return status
 
 
 class PurchaseOrderForm(forms.ModelForm):

@@ -3,8 +3,8 @@
 {% load static %}
 {% load mms_extras %}
 {% load mms_extras %}
-{% block title %}PR #{{ pr.pk }}{% endblock %}
-{% block page_heading %}Purchase Request #{{ pr.pk }}{% endblock %}
+{% block title %}{% if pr.number %}{{ pr.number }}{% else %}PR #{{ pr.pk }}{% endif %}{% endblock %}
+{% block page_heading %}Purchase Request {% if pr.number %}{{ pr.number }}{% else %}#{{ pr.pk }}{% endif %}{% endblock %}
 {% block content %}
 {% comment %}
   The translation bundle has to sit inside a block: in a template that

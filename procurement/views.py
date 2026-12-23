@@ -308,6 +308,10 @@ def create_pr_from_shortage(request, shortage_id):
 
     pr = PurchaseRequest.objects.create(
         part=shortage.part,
+        # The work order as well as the machine: without it the request
+        # cannot take part in the auto-issue path, and the cost rollup
+        # would not find it.
+        work_order=shortage.work_order if shortage.work_order_id else None,
         machine=shortage.work_order.machine if shortage.work_order_id else None,
         quantity=shortage.shortage_qty,
         source_shortage_report=shortage,
@@ -577,6 +581,38 @@ def purchase_order_supplier_csv(request, supplier_id):
     return response
 
 
+def _make_line_allocator(request):
+    """Build the "allocate part of this line to a destination" helper.
+
+    A line says how much was ordered; an allocation says where a slice of
+    it is meant to go. Every path that creates a PO line has to allocate
+    it, or the quantity arrives with nowhere to land and nothing is ever
+    issued to a work order.
+    """
+    from procurement.allocation import AllocationError, allocated_total, allocate
+
+    def _allocate_line(line, *, work_order=None, purchase_request=None,
+                       quantity=None, note=""):
+        if quantity is None:
+            quantity = (line.ordered_qty or Decimal("0")) - allocated_total(line)
+        if quantity <= 0:
+            return None
+        try:
+            return allocate(
+                item=line,
+                quantity=quantity,
+                work_order=work_order,
+                purchase_request=purchase_request,
+                actor=request.user,
+                note=note,
+            )
+        except AllocationError as exc:
+            messages.warning(request, str(exc))
+            return None
+
+    return _allocate_line
+
+
 @login_required
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_create(request):
@@ -648,24 +684,7 @@ def purchase_order_create(request):
             from procurement.allocation import allocate
             from procurement.models import PurchaseOrderAllocation
 
-            def _allocate_line(line, *, work_order=None, purchase_request=None,
-                               quantity=None, note=""):
-                if quantity is None:
-                    quantity = (line.ordered_qty or Decimal("0")) - allocated_total(line)
-                if quantity <= 0:
-                    return None
-                try:
-                    return allocate(
-                        item=line,
-                        quantity=quantity,
-                        work_order=work_order,
-                        purchase_request=purchase_request,
-                        actor=request.user,
-                        note=note,
-                    )
-                except AllocationError as exc:
-                    messages.warning(request, str(exc))
-                    return None
+            _allocate_line = _make_line_allocator(request)
 
             # The work order each line was ordered for (the line form's
             # "Going to").
@@ -762,6 +781,25 @@ def purchase_order_create_from_pr(request, pr_pk):
             pr.purchase_order = po
             pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
             pr.save(update_fields=["purchase_order", "status"])
+
+            # The line has to be allocated, or the quantity arrives with
+            # nowhere to land: the receive page falls back to per-line
+            # fields and nothing is ever issued to the work order. This
+            # path did not allocate at all — PO-2026-0014 in production is
+            # what that looks like.
+            _allocate_line = _make_line_allocator(request)
+            _allocate_line(
+                new_line,
+                work_order=pr.work_order,
+                purchase_request=pr,
+                quantity=pr.quantity,
+                # A note is stored, so it is not translated at write time —
+                # the same convention the other allocation paths use.
+                note="from request",
+            )
+            # Whatever is left of the line is general stock.
+            _allocate_line(new_line, note="general stock")
+
             messages.success(request, _("PO %(po)s created from PR #%(pk)d.") % {"po": po.po_number, "pk": pr.pk})
             return redirect("purchase_order_detail", pk=po.pk)
     else:
@@ -1892,11 +1930,7 @@ def purchase_order_close_short(request, pk):
         matching the invariant ordered_qty = received_qty + backordered_qty.
     """
     po = get_object_or_404(PurchaseOrder, pk=pk)
-    if po.status not in (
-        PurchaseOrder.Status.PARTIAL_RECEIVED,
-        PurchaseOrder.Status.SENT,
-        PurchaseOrder.Status.DRAFT,
-    ):
+    if not po.can_transition_to(PurchaseOrder.Status.CLOSED_SHORT):
         messages.error(request, _("PO cannot be closed short in current status."))
         return redirect("purchase_order_detail", pk=pk)
     if request.method != "POST":
@@ -1922,16 +1956,16 @@ def purchase_order_close_short(request, pk):
             # were converted into *this* order — skipping them left the
             # work order waiting for procurement that was just cancelled,
             # with its "Awaiting Procurement" blocker open forever.
-            if pr.status in (
-                PurchaseRequest.Status.FULFILLED,
-                PurchaseRequest.Status.CANCELLED,
-            ):
-                continue
-            pr.status = (
+            pr_status = (
                 PurchaseRequest.Status.PARTIALLY_FULFILLED
                 if received_total > 0
                 else PurchaseRequest.Status.PENDING
             )
+            # A fulfilled or cancelled request is not reopened: the goods
+            # arrived, or the request was already finished.
+            if not pr.can_transition_to(pr_status):
+                continue
+            pr.status = pr_status
             pr.save(update_fields=["status", "updated_at"])
             # Phase UC-06: tell the SHORTAGE WO Blocker (if any) that this
             # PR's wait ended via PO close-short. Missing this event left
@@ -2045,7 +2079,7 @@ def purchase_order_mark_sent(request, pk):
     dropdown.
     """
     po = get_object_or_404(PurchaseOrder, pk=pk)
-    if po.status != PurchaseOrder.Status.DRAFT:
+    if not po.can_transition_to(PurchaseOrder.Status.SENT):
         messages.error(request, _("Only a draft PO can be marked as sent."))
         return redirect("purchase_order_detail", pk=pk)
     po.status = PurchaseOrder.Status.SENT
@@ -2190,7 +2224,7 @@ def purchase_order_cancel(request, pk):
     from django.db import transaction
 
     po = get_object_or_404(PurchaseOrder, pk=pk)
-    if po.status not in (PurchaseOrder.Status.DRAFT, PurchaseOrder.Status.SENT):
+    if not po.can_transition_to(PurchaseOrder.Status.CANCELLED):
         messages.error(request, _("PO can only be cancelled from DRAFT or SENT status."))
         return redirect("purchase_order_detail", pk=pk)
 
@@ -2205,8 +2239,9 @@ def purchase_order_cancel(request, pk):
             po.save(update_fields=["status", "cancellation_reason", "updated_at"])
             released = 0
             for pr in po.purchase_requests.all():
-                if pr.status not in (PurchaseRequest.Status.FULFILLED,
-                                     PurchaseRequest.Status.CANCELLED):
+                # A fulfilled or cancelled request is not reopened: the
+                # goods arrived, or the request was already finished.
+                if pr.can_transition_to(PurchaseRequest.Status.PENDING):
                     pr.status = PurchaseRequest.Status.PENDING
                     pr.save(update_fields=["status", "updated_at"])
                     released += 1
