@@ -51,21 +51,21 @@ Context:
 
   {% if item.can_amend %}
     <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
-            onclick="document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='block';document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';this.style.display='none';"
+            onclick="mmsPartLineForm('reduce', '{{ item.dom_prefix }}', {{ item.line.pk }}, this);"
             title={% trans "Reduce the quantity of this part (before it is issued)" %}>
       ✎ {% trans "Adjust qty" %}
     </button>
   {% endif %}
 
   <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
-          onclick="document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='block';document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';this.style.display='none';"
+          onclick="mmsPartLineForm('replace', '{{ item.dom_prefix }}', {{ item.line.pk }}, this);"
           title={% trans "Replace this part with a different one" %}>
     🔁 {% trans "Replace part" %}
   </button>
 
   {% if item.can_amend %}
     <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
-            onclick="document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='block';document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';this.style.display='none';"
+            onclick="mmsPartLineForm('cancel', '{{ item.dom_prefix }}', {{ item.line.pk }}, this);"
             title={% trans "Cancel this part request (release reservation + clear PART blocker)" %}>
       ✗ {% trans "Cancel" %}
     </button>
@@ -98,7 +98,7 @@ Context:
           ✎ {% trans "Save" %}
         </button>
         <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
-                onclick="document.getElementById('reduce-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';">
+                onclick="mmsPartLineForm('reduce', '{{ item.dom_prefix }}', {{ item.line.pk }}, null, true);">
           ↶ {% trans "Back" %}
         </button>
       </div>
@@ -151,7 +151,7 @@ Context:
         🔁 {% trans "Replace" %}
       </button>
       <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
-              onclick="document.getElementById('replace-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';">
+              onclick="mmsPartLineForm('replace', '{{ item.dom_prefix }}', {{ item.line.pk }}, null, true);">
         ↶ {% trans "Back" %}
       </button>
     </div>
@@ -178,7 +178,7 @@ Context:
           ✗ {% trans "Confirm cancel" %}
         </button>
         <button class="mms-btn mms-btn--ghost mms-btn--sm" type="button"
-                onclick="document.getElementById('cancel-form-{{ item.dom_prefix }}-{{ item.line.pk }}').style.display='none';">
+                onclick="mmsPartLineForm('cancel', '{{ item.dom_prefix }}', {{ item.line.pk }}, null, true);">
           ↶ {% trans "Back" %}
         </button>
       </div>

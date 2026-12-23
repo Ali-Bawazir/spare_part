@@ -1516,11 +1516,14 @@ def _part_line_actions_context(line, *, current_total=None):
     )
     decision = getattr(report, "decision", None) if report is not None else None
     if current_total is None:
-        current_total = (
-            report.qty_requested
-            if report is not None
-            else (line.approved_qty or Decimal("0"))
-        )
+        if report is not None:
+            current_total = report.qty_requested
+        elif line.status == PartIssueLine.Status.PENDING:
+            # A request that has not been approved yet has no approved
+            # quantity — the requested one is what it is about.
+            current_total = (line.requested_qty or line.quantity or Decimal("0"))
+        else:
+            current_total = (line.approved_qty or Decimal("0"))
     issued = line.issued_qty or Decimal("0")
     _amendable = (
         line.status in (

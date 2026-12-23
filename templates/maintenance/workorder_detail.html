@@ -674,6 +674,34 @@ document.addEventListener('DOMContentLoaded', function() {
 </script>
 <script src="{% static 'js/mms-attachments.js' %}" defer></script>
 <script>
+// The amendment controls (templates/maintenance/_part_line_actions.html)
+// live in two places on this page — the parts table and the "Lines Awaiting
+// Warehouse Issue" panel — and a line may only have some of the three
+// forms (a request awaiting a decision has no "reduce" form). So the
+// handler looks each form up before touching it, rather than assuming it
+// is there.
+function mmsPartLineForm(which, domPrefix, lineId, button, closeOnly) {
+  var ids = {
+    reduce: 'reduce-form-' + domPrefix + '-' + lineId,
+    replace: 'replace-form-' + domPrefix + '-' + lineId,
+    cancel: 'cancel-form-' + domPrefix + '-' + lineId,
+  };
+  if (closeOnly) {
+    var own = document.getElementById(ids[which]);
+    if (own) own.style.display = 'none';
+    return;
+  }
+  for (var key in ids) {
+    if (key === which) continue;
+    var other = document.getElementById(ids[key]);
+    if (other) other.style.display = 'none';
+  }
+  var form = document.getElementById(ids[which]);
+  if (form) form.style.display = 'block';
+  if (button) button.style.display = 'none';
+}
+</script>
+<script>
 document.addEventListener('DOMContentLoaded', function () {
   var listEl = document.getElementById('attachment-list');
   if (!listEl) return;

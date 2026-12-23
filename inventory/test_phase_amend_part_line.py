@@ -951,6 +951,18 @@ class AmendmentActionsColumnTests(AmendmentTestBase):
         self.assertNotIn("{#", html)
         self.assertNotIn("#}", html)
 
+    def test_a_pending_line_prefills_the_requested_quantity(self):
+        """A request that has not been approved yet has no approved
+        quantity — the form must offer the quantity the technician asked
+        for, not zero."""
+        import re
+
+        _make_line(self.wo, self.part, 3, self.tech, self.mgr, status="pending")
+        html = self._render()
+        m = re.search(r'name="quantity"[^>]*value="([^"]*)"', html)
+        self.assertIsNotNone(m, "the replace form should carry a quantity")
+        self.assertEqual(Decimal(m.group(1)), Decimal("3"))
+
 
 class DirectIssueStatusTests(AmendmentTestBase):
     """The manager's direct issue deducts the stock and posts the cost in
