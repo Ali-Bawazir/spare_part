@@ -18,9 +18,9 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 
-# Rules: R1-R13
-ALL_RULES = {f"R{i}" for i in range(1, 14)}
-DEFAULT_RULES = {"R1", "R2", "R3", "R4", "R11", "R12", "R13"}
+# Rules: R1-R14
+ALL_RULES = {f"R{i}" for i in range(1, 15)}
+DEFAULT_RULES = {"R1", "R2", "R3", "R4", "R11", "R12", "R13", "R14"}
 
 # HTML tags whose content is skipped (script, style, etc.)
 SKIP_INNER_TAGS = ("script", "style", "pre", "code", "svg", "iframe")
@@ -301,6 +301,67 @@ def check_r13_po_sync():
     return errors
 
 
+# Hidden inputs whose value the server parses as a number (Decimal()).
+# A localised value ("2,000") makes the parse fail, so the action the
+# button performs cannot happen at all.
+NUMERIC_FIELD_NAMES = (
+    "qty", "quantity", "amount", "price", "cost", "total",
+)
+
+
+def check_r14_number_input_values(content, skip_ranges):
+    """R14: a number input's value must not be localised.
+
+    Django renders a Decimal through the active locale, and the Arabic
+    locale uses "," as the decimal separator — so the value 2.000 becomes
+    the string "2,000". A browser cannot parse that as a number, so it
+    discards the value: the field reads empty, and submitting it sends
+    nothing. The English locale has the same problem for values with a
+    thousands separator.
+
+    The value must therefore be rendered with `|unlocalize`, which forces
+    the plain form the browser expects.
+
+    A hidden input counts too: the warehouse-issue button carries the
+    quantity in one, and the server parses it with Decimal() — so in
+    Arabic the manager could not issue a part from stock at all.
+    """
+    errors = []
+    number_inputs = re.compile(
+        r'<input\b[^>]*?type="number"[^>]*?value="(\{\{[^}]*?\}\})"',
+        re.S,
+    )
+    for m in number_inputs.finditer(content):
+        if in_skip(m.start(), skip_ranges):
+            continue
+        value = m.group(1)
+        if "unlocalize" in value:
+            continue
+        errors.append(
+            f"Localised number input value: {value[:60]!r} — "
+            "a browser cannot parse it; use |unlocalize"
+        )
+
+    # Hidden inputs whose value the server parses as a number.
+    hidden_numeric = re.compile(
+        r'<input\b[^>]*?type="hidden"[^>]*?name="('
+        + "|".join(NUMERIC_FIELD_NAMES)
+        + r')"[^>]*?value="(\{\{[^}]*?\}\})"',
+        re.S,
+    )
+    for m in hidden_numeric.finditer(content):
+        if in_skip(m.start(), skip_ranges):
+            continue
+        value = m.group(2)
+        if "unlocalize" in value:
+            continue
+        errors.append(
+            f"Localised hidden quantity: {value[:60]!r} — "
+            f"the server parses {m.group(1)!r} as a number; use |unlocalize"
+        )
+    return errors
+
+
 CHECKERS = {
     "R1": ("templates", check_r1_load_i18n),
     "R2": ("templates", check_r2_unwrapped_text),
@@ -315,6 +376,7 @@ CHECKERS = {
     "R11": ("po", check_r11_po_integrity),
     "R12": ("po", check_r12_msgid_english_only),
     "R13": ("po", check_r13_po_sync),
+    "R14": ("templates", check_r14_number_input_values),
 }
 
 

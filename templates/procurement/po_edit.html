@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load l10n %}
 {% load mms_extras %}
 {% block title %}Edit PO {{ po.po_number }}{% endblock %}
 {% block page_heading %}{% trans "Edit" %} — PO {{ po.po_number }}{% endblock %}
@@ -85,7 +86,7 @@
                             <input id="unit_price_{{ entry.item.pk }}"
                                    name="unit_price_{{ entry.item.pk }}"
                                    type="number" step="0.0001" min="0"
-                                   value="{{ entry.item.negotiated_unit_price }}"
+                                   value="{{ entry.item.negotiated_unit_price |unlocalize }}"
                                    style="width:10rem;padding:0.3rem;border:1px solid #cbd5e1;border-radius:4px">
                         </td>
                     </tr>

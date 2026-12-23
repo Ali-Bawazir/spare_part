@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load l10n %}
 {% load mms_extras %}
 {% block title %}Edit & re-review part request — Bawazir Maintenance{% endblock %}
 {% block page_heading %}{% trans "Edit & re-submit refused part request" %}{% endblock %}
@@ -50,7 +51,7 @@
 
       <div class="mms-form-row">
         <label for="quantity-input">{% trans "Quantity" %}</label>
-        <input type="number" name="quantity" id="quantity-input" min="0.001" step="0.001" required class="form-control" value="{{ line.quantity }}">
+        <input type="number" name="quantity" id="quantity-input" min="0.001" step="0.001" required class="form-control" value="{{ line.quantity |unlocalize }}">
         <small style="color:var(--mms-muted)">Originally: {{ line.quantity }}. Edit if the quantity was the issue.</small>
       </div>
 

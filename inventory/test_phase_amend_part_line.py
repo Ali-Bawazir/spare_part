@@ -964,6 +964,94 @@ class AmendmentActionsColumnTests(AmendmentTestBase):
         self.assertEqual(Decimal(m.group(1)), Decimal("3"))
 
 
+class ArabicNumberInputTests(AmendmentTestBase):
+    """A number input's value must be a plain number the browser can
+    parse.
+
+    Django renders a Decimal through the active locale, and the Arabic
+    locale uses "," as the decimal separator — so 2.000 becomes "2,000".
+    The browser cannot parse that, so it discards the value: the field
+    reads empty and submitting it sends nothing. The English locale has
+    the same problem for any value with a thousands separator.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.mgr)
+
+    def _number_input_values(self, html):
+        import re
+
+        values = []
+        for tag in re.findall(r"<input\b[^>]*>", html):
+            if 'type="number"' not in tag:
+                continue
+            m = re.search(r'value="([^"]*)"', tag)
+            if m:
+                values.append(m.group(1))
+        return values
+
+    def _hidden_quantity_values(self, html):
+        """The warehouse-issue button carries the quantity in a hidden
+        input, and the server parses it with Decimal() — so in Arabic the
+        manager could not issue a part from stock at all."""
+        import re
+
+        values = []
+        for tag in re.findall(r"<input\b[^>]*>", html):
+            if 'type="hidden"' not in tag:
+                continue
+            if not re.search(r'name="(qty|quantity|amount)"', tag):
+                continue
+            m = re.search(r'value="([^"]*)"', tag)
+            if m:
+                values.append(m.group(1))
+        return values
+
+    def _render_in(self, language):
+        from django.utils import translation
+
+        with translation.override(language):
+            return self.client.get(
+                reverse("work_order_detail", kwargs={"pk": self.wo.pk})
+            ).content.decode()
+
+    def test_the_number_inputs_are_parseable_in_arabic(self):
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        self._reserve(line, 10)
+        html = self._render_in("ar")
+        values = self._number_input_values(html)
+        self.assertTrue(values, "the page should carry number inputs")
+        for value in values:
+            self.assertRegex(
+                value, r"^-?\d+(\.\d+)?$",
+                f"number input value {value!r} is not a plain number — "
+                "the browser cannot parse it",
+            )
+
+    def test_the_hidden_quantities_are_parseable_in_arabic(self):
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        self._reserve(line, 10)
+        html = self._render_in("ar")
+        values = self._hidden_quantity_values(html)
+        self.assertTrue(values, "the page should carry a hidden quantity")
+        for value in values:
+            self.assertRegex(
+                value, r"^-?\d+(\.\d+)?$",
+                f"hidden quantity {value!r} is not a plain number — "
+                "the server cannot parse it",
+            )
+
+    def test_the_number_inputs_are_parseable_in_english(self):
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        self._reserve(line, 10)
+        html = self._render_in("en")
+        for value in self._number_input_values(html):
+            self.assertRegex(value, r"^-?\d+(\.\d+)?$")
+        for value in self._hidden_quantity_values(html):
+            self.assertRegex(value, r"^-?\d+(\.\d+)?$")
+
+
 class DirectIssueStatusTests(AmendmentTestBase):
     """The manager's direct issue deducts the stock and posts the cost in
     one step, so the line must read ISSUED — an APPROVED line looked

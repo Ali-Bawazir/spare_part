@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% load l10n %}
 {% load static %}
 {% load mms_extras %}
 {% block title %}WO-{{ wo.number }}{% endblock %}
@@ -225,7 +226,7 @@
           <div class="mms-form-row">
             <label>{% trans "New qty (when editing)" %}</label>
             <label class="mms-sr-only" for="wo-part-new-qty">{% trans "New quantity" %}</label>
-            <input type="number" id="wo-part-new-qty" name="new_qty" min="0.001" step="0.001" class="form-control" value="{{ req.quantity }}">
+            <input type="number" id="wo-part-new-qty" name="new_qty" min="0.001" step="0.001" class="form-control" value="{{ req.quantity |unlocalize }}">
           </div>
           <div class="mms-form-row">
             <label>{% trans "Rejection reason (required when rejecting)" %}</label>

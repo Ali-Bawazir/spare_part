@@ -146,3 +146,49 @@ class I18nCsvTests(TestCase):
             else:
                 # Some environments strip BOM; just check content type
                 self.assertIn('text/csv', resp['Content-Type'])
+
+
+class NumberInputLocalisationTests(TestCase):
+    """R14: a number input's value must not be localised.
+
+    Django renders a Decimal through the active locale, and the Arabic
+    locale uses "," as the decimal separator — so the value 2.000 becomes
+    the string "2,000". A browser cannot parse that as a number, so it
+    discards the value: the field reads empty and submitting it sends
+    nothing.
+
+    This was found by clicking the button in the Arabic interface: the
+    quantity field was blank in a form that plainly had a quantity.
+    """
+
+    def test_the_lint_rule_flags_a_localised_number_value(self):
+        from maintenance.management.commands.check_i18n import (
+            check_r14_number_input_values,
+        )
+        bad = '<input type="number" name="q" value="{{ thing }}">'
+        good = '<input type="number" name="q" value="{{ thing|unlocalize }}">'
+        self.assertTrue(check_r14_number_input_values(bad, []))
+        self.assertFalse(check_r14_number_input_values(good, []))
+
+    def test_no_template_localises_a_number_input_value(self):
+        """The whole template tree is swept, not just the pages this
+        feature touches."""
+        import pathlib
+
+        from maintenance.management.commands.check_i18n import (
+            check_r14_number_input_values, get_skip_ranges,
+        )
+
+        root = pathlib.Path(settings.BASE_DIR) / "templates"
+        offenders = []
+        for path in sorted(root.rglob("*.html")):
+            content = path.read_text(encoding="utf-8", errors="ignore")
+            for err in check_r14_number_input_values(
+                content, get_skip_ranges(content)
+            ):
+                offenders.append(f"{path.name}: {err}")
+        self.assertEqual(
+            offenders, [],
+            "number input values must be rendered with |unlocalize:\n  "
+            + "\n  ".join(offenders),
+        )
