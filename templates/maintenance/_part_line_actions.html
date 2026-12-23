@@ -1,32 +1,32 @@
 {% load i18n %}
-{# ---------------------------------------------------------------------------
-   Amendment controls for ONE part line: adjust the quantity, replace the
-   part, or withdraw it.
+{% comment %}
+Amendment controls for ONE part line: adjust the quantity, replace the
+part, or withdraw it.
 
-   Included from two places, so the markup lives here once:
-     * the parts table on the work-order page  (the manager's view of every
-       line, whatever its state)
-     * the "Lines Awaiting Warehouse Issue" panel (the warehouse's queue)
+Included from two places, so the markup lives here once:
+  * the parts table on the work-order page  (the manager's view of every
+    line, whatever its state)
+  * the "Lines Awaiting Warehouse Issue" panel (the warehouse's queue)
 
-   `dom_prefix` keeps the element ids unique when the same line appears in
-   both places.
+`dom_prefix` keeps the element ids unique when the same line appears in
+both places.
 
-   Context:
-     line                   the PartIssueLine
-     dom_prefix             "table" or "panel" — for unique element ids
-     current_total          the quantity the work order needs (the shortage
-                            report's total where there is one, otherwise the
-                            line's approved quantity)
-     can_amend              reduce / cancel / replace are all possible
-     can_replace_pending    the line is still a request awaiting a decision
-     not_amendable          "" / "issued" / "rejected" / "cancelled" — why
-                            there are no controls, so the line explains
-                            itself instead of silently offering nothing
-     shortage_has_decision  the shortage already has a manager decision
-     shortage_issue_qty     ...and its issue / procure / reject split
-     shortage_procure_qty
-     shortage_reject_qty
---------------------------------------------------------------------------- #}
+Context:
+  item.line               the PartIssueLine
+  item.dom_prefix         "table" or "panel" — for unique element ids
+  item.current_total      the quantity the work order needs (the shortage
+                           report's total where there is one, otherwise the
+                           line's approved quantity)
+  item.can_amend          reduce / cancel / replace are all possible
+  item.can_replace_pending   the line is still a request awaiting a decision
+  item.not_amendable      "" / "issued" / "rejected" / "cancelled" — why
+                           there are no controls, so the line explains
+                           itself instead of silently offering nothing
+  item.shortage_has_decision   the shortage already has a manager decision
+  item.shortage_issue_qty      ...and its issue / procure / reject split
+  item.shortage_procure_qty
+  item.shortage_reject_qty
+{% endcomment %}
 
 {% if not item.can_amend and not item.can_replace_pending and item.not_amendable %}
   {% if item.not_amendable == "issued" %}

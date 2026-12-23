@@ -942,6 +942,15 @@ class AmendmentActionsColumnTests(AmendmentTestBase):
         self.assertIn("Replace part", html)
         self.assertIn("Decide above", html)
 
+    def test_the_table_does_not_leak_template_markup(self):
+        """A `{# ... #}` comment that does not close on its own line renders
+        as literal text, so the parts table must never show the source."""
+        line = _make_line(self.wo, self.part, 10, self.tech, self.mgr)
+        self._reserve(line, 10)
+        html = self._render()
+        self.assertNotIn("{#", html)
+        self.assertNotIn("#}", html)
+
 
 class DirectIssueStatusTests(AmendmentTestBase):
     """The manager's direct issue deducts the stock and posts the cost in
