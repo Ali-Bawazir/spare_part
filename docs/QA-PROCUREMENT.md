@@ -22,14 +22,16 @@ Sign in as the maintenance manager.
 
 | # | do | expect |
 |---|---|---|
-| 1 | open `/procurement/` (the requests) | the list shows a **Stage** column: *Approval*, *Order*, *Receiving*, *Invoice*, *Cost* |
-| 2 | open a request | the **Orders** row lists the order it is on; the **Allocations** table shows the destination, the allocated, the received and the issued quantity |
+| 1 | open `/procurement/` (the requests) | the list shows a **Stage** column: *Approval*, *Order*, *Receiving*, *Invoice*, *Cost*, and one row per **line** |
+| 2 | open a request | the request's **Lines** table shows every line: the part, the quantity, the work order, and how far the line has got (*pending*, *partly ordered*, *ordered*, *partly received*, *received*); the **Orders** row lists the orders that answer it; the **Allocations** table shows the destination, the allocated, the received and the issued quantity |
 | 3 | open `/procurement/purchase-orders/` (the orders) | the **Requests** column links back to the request each order came from |
 | 4 | open an order | the **Allocations** card shows every destination of every line |
 | 5 | press **Allocate a request** on an order | the screen offers the pending requests whose part is on the order; the quantity that is still free is shown |
 | 6 | open **New purchase order** | each line asks **Going to (work order)**; leave it empty for general stock |
 | 7 | create an order with one line for a work order and one line with no destination | the order page shows a work-order allocation and a general-stock allocation; the stock one is marked *General stock* |
 | 8 | press **Download PDF** on the order | the document has the company mark, the **Allocations** table (destination, allocated, received, issued) and the *Ordered · received · invoiced · booked* block |
+| 8b | open **New purchase request** and add several lines | the request takes several parts at once — one request, one number, several lines; each line may name its own work order, or none |
+| 8c | open a request and press **Edit** | the lines can be added, changed or removed — but a quantity that is already on an order cannot be reduced, and the request says why |
 
 ## 2. The warehouse
 
@@ -74,12 +76,20 @@ What the manager can do, today:
   own allocation, the request is fulfilled when it arrives, and the
   history stays intact;
 * **if the stock that PO-2026-0005 delivered already covers PR #2's need**,
-  the request should be closed — the app has no "cancel a request" action
-  today, so that is a decision to take and a change to make separately;
+  the request can be withdrawn: **Cancel** on the request page asks for a
+  reason and records it. A request that is already on an order cannot be
+  withdrawn — the order has to be cancelled, which is the procurement
+  officer's call;
 * whatever is decided, the **reason goes in the audit trail** — the
   allocation actions on the order page ask for one.
 
 ---
-*Generated with the allocation work (2026-12-15). The automated suite
-covers everything here that can be proven without a session; this script
-is what is left.*
+*Generated with the allocation work (2026-12-15), extended with the
+purchase-request lines (2026-12-24). The automated suite covers
+everything here that can be proven without a session; this script is
+what is left.*
+
+**What changed on 2026-12-24.** A request is now a document with lines,
+so the script's rows 1, 2, 8b and 8c are new, and PR #2's line shows
+*pending* — nothing is committed to an order, which is the truth, and
+the reconciliation still reports the missing allocation.*

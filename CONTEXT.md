@@ -55,8 +55,20 @@ _Avoid_: Purchase Request, Order
 
 **Purchase Request**:
 An internal request for procurement, created automatically when stock is insufficient
-or manually by a manager. Can be linked to a Purchase Order.
+or manually by a manager. A document with **lines**: each line names a part, how much
+of it is needed and the work order it is for (optional). The request itself says how
+far its lines have got. Linked to Purchase Orders through the allocations that name
+its lines — a request may be answered by several orders, and an order may answer
+several lines.
 _Avoid_: Requisition, procurement demand
+
+**Purchase Request Line**:
+One demand inside a purchase request: a part, how much of it is needed, and the work
+order it belongs to (optional — a line may be for a machine, for a work order, or for
+general stock). The line carries the truth about how far it has got: `pending`,
+`partially_ordered`, `ordered`, `partially_received`, `received`, `cancelled`. A line
+that is only partly ordered stays purchasable — the rest of the demand is still free.
+_Avoid_: Purchase Request (which is the document, not the line), PR item, demand row
 
 **External Repair Order**:
 A repair job sent to an external vendor. Tracked end-to-end: creation, vendor
@@ -129,7 +141,7 @@ The derived, current execution condition of a Work Order, computed from open WO 
 _Avoid_: Execution Status, Work State
 
 **procurement_cost**:
-The cost of parts procured for a Work Order via Purchase Request / Purchase Order (sum of POItem.received_qty × unit_price for POs linked via PRs to this WO). Distinct from parts_cost, which is the cost of parts actually issued to the WO. procurement_cost can be positive while parts_cost is zero (parts received but not yet issued). Rolled up to Asset and Component.
+The cost of parts procured for a Work Order via Purchase Request / Purchase Order (sum of POItem.received_qty × unit_price for the orders that answer the request lines naming this WO). Distinct from parts_cost, which is the cost of parts actually issued to the WO. procurement_cost can be positive while parts_cost is zero (parts received but not yet issued). Rolled up to Asset and Component.
 _Avoid_: Ordered Cost, PO Cost
 
 **source_work_order**:
@@ -180,6 +192,17 @@ _Avoid_: Factory, Location, Warehouse
 - PR can exist without PO (manual purchase)
 - PR can convert to PO (structured procurement)
 - Status cascade: PENDING → CONVERTED_TO_PO → PARTIALLY_FULFILLED / FULFILLED
+
+### A Purchase Request Is a Document With Lines
+- A request holds one or more **lines**; each line names a part, a quantity and an optional work order
+- The request's status says how far its lines have got: PENDING → PARTIALLY_CONVERTED → CONVERTED_TO_PO → PARTIALLY_FULFILLED → FULFILLED
+- A line's own status says how far it has got, and committing a promise (ordered) is not receiving the goods (received)
+- The link to a Purchase Order is the **allocation**, which names the line it answers — so a line may be answered by several orders and an order may answer several lines
+- A line that is only partly ordered stays purchasable: the rest of the demand is free
+- An order for more than the demand puts the surplus into general stock, with an allocation of its own
+- The request's own part/quantity/work_order/machine/component/unit_price columns are **deprecated**: they mirror its first line for one release, and a later migration drops them
+- The request's status is never rewritten by the migration — it is history, and the reconciliation reads it
+- See `docs/adr/0009-purchase-request-lines.md`
 
 ### PO Number Format
 - Format: `PO-YYYY-NNNN` (e.g., PO-2026-0001)
@@ -517,6 +540,7 @@ around the 5-bucket model.
 | Component | State |
 |---|---|
 | `manage.py check` | OK |
-| Migrations needed | 4 migrations pending apply (apply before push) |
-| Test pass rate | 244/247 across maintenance + inventory + procurement blocks (3 pre-existing failures from in-flight working tree: 1 decimal format + 2 PostgreSQL `SUBSTRING FROM n` on SQLite) |
+| Migrations needed | none — the schema is up to date with the models |
+| Test pass rate | 59 pre-existing failures across the maintenance, inventory and procurement blocks, unchanged by the purchase-request lines work; 20 new tests cover the lines (`procurement/test_phase1_pr_lines.py`) |
+| Production | the purchase-request lines migration ran on 2026-12-24; every request kept its number, its status, its part, its quantity and its work order; the received value stayed at 1090.00 SAR and the procurement cost per work order at 1000.00 for WO-2, 0 for the rest |
 

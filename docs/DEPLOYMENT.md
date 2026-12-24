@@ -89,6 +89,15 @@ status dropdown), reports them, and — only when it is run without
 `ordered = received + backordered` invariant on their lines. It never
 creates or deletes a stock movement.
 
+A read-only report (never a repair): `manage.py reconcile_procurement`
+— reports the state of purchasing (requests, orders, order lines,
+allocations, the money) and every inconsistency it can find: a request
+that says it was converted to an order but has no allocation pointing
+back at it, a line whose stored status disagrees with its own
+quantities, an order line where `ordered != received + backordered`, an
+order line with nowhere to land. It **never writes** — a reconciliation
+that silently fixes things is a reconciliation nobody can trust.
+
 Second repair: `manage.py repair_issued_part_lines` — finds the part
 lines whose stock was issued but whose status still says "approved" or
 "allocated" (the direct-issue path used to leave it that way). It sets
