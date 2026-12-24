@@ -151,13 +151,13 @@
                 <th>{% trans "Work order" %}</th>
             </tr></thead>
             <tbody>
-            {% for pr in linked_requests %}
+            {% for line in linked_request_lines %}
                 <tr>
-                    <td><a href="{% url 'pr_detail' pr.pk %}">#{{ pr.id }}</a></td>
-                    <td>{{ pr.part.sku|default:"—" }}</td>
-                    <td>{{ pr.quantity }}</td>
-                    <td><span class="{{ pr.status|pr_status_badge_class }}">{{ pr.get_status_display }}</span></td>
-                    <td>{% if pr.work_order %}<a href="{% url 'work_order_detail' pr.work_order_id %}">WO-{{ pr.work_order.number }}</a>{% else %}—{% endif %}</td>
+                    <td><a href="{% url 'pr_detail' line.purchase_request.pk %}">{{ line.purchase_request.number|default:"#" }}{{ line.purchase_request.pk }}</a></td>
+                    <td>{{ line.part.sku|default:"—" }}</td>
+                    <td>{{ line.quantity }}</td>
+                    <td><span class="{{ line.status|pr_line_status_badge_class }}">{{ line.get_status_display }}</span></td>
+                    <td>{% if line.work_order %}<a href="{% url 'work_order_detail' line.work_order_id %}">WO-{{ line.work_order.number }}</a>{% else %}—{% endif %}</td>
                 </tr>
             {% endfor %}
             </tbody>

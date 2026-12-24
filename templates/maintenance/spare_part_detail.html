@@ -232,14 +232,15 @@
       <table class="mms-table">
         <thead><tr><th>PR</th><th>{% trans "Qty" %}</th><th>{% trans "Supplier" %}</th><th>{% trans "Status" %}</th><th>{% trans "Created" %}</th></tr></thead>
         <tbody>
-        {% for pr in recent_prs %}
+        {% for pr in recent_prs %}{% for line in pr.lines.all %}
         <tr>
-          <td>#{{ pr.pk }}</td>
-          <td>{{ pr.quantity }}</td>
+          <td>{{ pr.number|default:"#" }}{{ pr.pk }}</td>
+          <td>{{ line.quantity }}</td>
           <td>{% if pr.supplier %}{{ pr.supplier.name }}{% else %}—{% endif %}</td>
           <td><span class="mms-badge mms-badge--warning">{{ pr.get_status_display }}</span></td>
           <td>{{ pr.created_at|mms_date }}</td>
         </tr>
+        {% endfor %}
         {% endfor %}
         </tbody>
       </table>

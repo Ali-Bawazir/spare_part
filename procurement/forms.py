@@ -6,7 +6,10 @@ from django.utils.translation import gettext_lazy as _
 
 from maintenance.models import Machine, WorkOrder
 
-from .models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from .models import (
+    PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestLine,
+    Supplier,
+)
 
 
 _CTRL = {"class": "form-control"}
@@ -14,44 +17,52 @@ _SEL = {"class": "form-select"}
 
 
 class PurchaseRequestForm(forms.ModelForm):
-    machine = forms.ModelChoiceField(
-        queryset=Machine.objects.filter(is_active=True, asset_level=3),
-        # Bug fix (Phase 7.7): machine is now OPTIONAL. The model allows null,
-        # and the only reason this used to be required was to force users to
-        # attribute the PR to a specific machine. For pure stock
-        # replenishment (no machine, no WO), users should be able to create
-        # a PR by leaving both fields blank. The asset tree is now opt-in,
-        # not mandatory.
-        required=False,
-        widget=forms.Select(attrs=_SEL),
-        label=_("Machine"),
-    )
-    component = forms.ModelChoiceField(
-        queryset=Machine.objects.filter(is_active=True, asset_level=5),
-        required=False,
-        widget=forms.Select(attrs=_SEL),
-        label=_("Component"),
-    )
+    """The request itself.
+
+    A request is the document; the parts and the quantities live on its
+    lines. What the manager types here is about the request as a whole.
+    """
 
     class Meta:
         model = PurchaseRequest
-        fields = ("part", "machine", "component", "work_order", "quantity", "notes")
+        fields = ("notes",)
+        labels = {"notes": _("Notes")}
+        widgets = {
+            "notes": forms.Textarea(attrs={**_CTRL, "rows": 2}),
+        }
+
+
+class PurchaseRequestLineForm(forms.ModelForm):
+    """One line of a request: a part, and how much of it is needed.
+
+    A request may hold several lines — the warehouse keeper's list of
+    parts to restock is the usual case. The machine and the work order
+    are optional: a request may be for a machine, for a work order, or
+    for general stock.
+    """
+
+    class Meta:
+        model = PurchaseRequestLine
+        fields = ("part", "work_order", "quantity", "unit_price", "notes")
         labels = {
             "part": _("Part"),
             "work_order": _("Work order"),
             "quantity": _("Quantity"),
+            "unit_price": _("Unit price"),
             "notes": _("Notes"),
         }
         widgets = {
             "part": forms.Select(attrs=_SEL),
             "work_order": forms.Select(attrs=_SEL),
             "quantity": forms.NumberInput(attrs=_CTRL),
-            "notes": forms.Textarea(attrs={**_CTRL, "rows": 3}),
+            "unit_price": forms.NumberInput(attrs=_CTRL),
+            "notes": forms.Textarea(attrs={**_CTRL, "rows": 2}),
         }
 
     def __init__(self, *args, lock_asset=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["quantity"].min_value = Decimal("0.001")
+        self.fields["unit_price"].required = False
         self.fields["work_order"].required = False
         # Bug fix: do NOT slice the queryset with [:N]. Slicing caches the
         # result and breaks ModelChoiceField.clean(), which calls
@@ -78,23 +89,52 @@ class PurchaseRequestForm(forms.ModelForm):
         ] + [
             (wo.pk, str(wo)) for wo in work_order_qs[:500]
         ]
-        if lock_asset:
-            self.fields["machine"].disabled = True
-            self.fields["component"].disabled = True
 
-    def clean(self):
-        cleaned = super().clean()
-        machine = cleaned.get("machine")
-        component = cleaned.get("component")
-        if machine and component:
-            from maintenance.validators import validate_component_belongs_to_machine
-            try:
-                validate_component_belongs_to_machine(component, machine)
-            except ValidationError as e:
-                for field, errors in e.message_dict.items():
-                    for error in errors:
-                        self.add_error(field, error)
-        return cleaned
+
+PurchaseRequestLineFormSet = forms.inlineformset_factory(
+    PurchaseRequest,
+    PurchaseRequestLine,
+    form=PurchaseRequestLineForm,
+    extra=1,
+    can_delete=True,
+)
+
+
+class PurchaseRequestOfficerLineForm(forms.ModelForm):
+    """The procurement officer's view of a line: the price they agreed.
+
+    The part and the quantity are what the business asked for — they are
+    shown, not edited. What the officer sets is the price.
+    """
+
+    class Meta:
+        model = PurchaseRequestLine
+        fields = ("part", "quantity", "unit_price")
+        labels = {
+            "part": _("Part"),
+            "quantity": _("Quantity"),
+            "unit_price": _("Unit price"),
+        }
+        widgets = {
+            "part": forms.Select(attrs=_SEL),
+            "quantity": forms.NumberInput(attrs=_CTRL),
+            "unit_price": forms.NumberInput(attrs=_CTRL),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["part"].disabled = True
+        self.fields["quantity"].disabled = True
+        self.fields["unit_price"].required = False
+
+
+PurchaseRequestOfficerLineFormSet = forms.inlineformset_factory(
+    PurchaseRequest,
+    PurchaseRequestLine,
+    form=PurchaseRequestOfficerLineForm,
+    extra=0,
+    can_delete=False,
+)
 
 
 class PurchaseOfficerForm(forms.ModelForm):
@@ -109,16 +149,14 @@ class PurchaseOfficerForm(forms.ModelForm):
 
     class Meta:
         model = PurchaseRequest
-        fields = ("supplier", "unit_price", "status", "notes")
+        fields = ("supplier", "status", "notes")
         labels = {
             "supplier": _("Supplier"),
-            "unit_price": _("Unit price"),
             "status": _("Status"),
             "notes": _("Notes"),
         }
         widgets = {
             "supplier": forms.Select(attrs=_SEL),
-            "unit_price": forms.NumberInput(attrs=_CTRL),
             "status": forms.Select(attrs=_SEL),
             "notes": forms.Textarea(attrs={**_CTRL, "rows": 3}),
         }

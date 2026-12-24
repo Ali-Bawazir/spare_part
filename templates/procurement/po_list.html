@@ -164,7 +164,7 @@
                 {% endif %}
             </td>
             <td>
-              {% for pr in po.purchase_requests.all %}
+              {% for pr in po.linked_requests %}
                 <a href="{% url 'pr_detail' pr.pk %}" title="{% trans 'Purchase request' %} #{{ pr.pk }}">#{{ pr.id }}</a>{% if not forloop.last %}, {% endif %}
               {% empty %}
                 <span class="mms-badge mms-badge--muted">{% trans "none" %}</span>

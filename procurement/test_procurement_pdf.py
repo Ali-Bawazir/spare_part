@@ -25,6 +25,7 @@ from accounts.models import User
 from inventory.models import Inventory, SparePart
 from maintenance.models import Site
 from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from procurement.factories import link_request_to_order, make_request
 
 
 def pdf_text(content: bytes) -> str:
@@ -108,7 +109,7 @@ class PdfTestCase(TestCase):
             "created_by": self.manager,
         }
         defaults.update(kwargs)
-        return PurchaseRequest.objects.create(**defaults)
+        return make_request(**defaults)
 
 
 class PurchaseOrderPdfTests(PdfTestCase):
@@ -274,7 +275,7 @@ class PurchaseRequestPdfTests(PdfTestCase):
     def test_the_document_names_the_order_it_became(self):
         pr = self._pr()
         po = self._po()
-        pr.purchase_order = po
+        link_request_to_order(pr=pr, po=po)
         pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
         pr.save(update_fields=["purchase_order", "status"])
         self.client.force_login(self.manager)

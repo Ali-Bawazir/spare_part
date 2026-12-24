@@ -719,6 +719,17 @@ class PartShortageReport(models.Model):
         ]
 
     @property
+    def purchase_request(self):
+        """The purchase request raised for this shortage, if any.
+
+        One shortage raises one request. The request holds the shortage
+        on its line — the request's own column is only kept for one
+        release, for the sake of a rollback.
+        """
+        line = self.purchase_request_lines.order_by("pk").first()
+        return line.purchase_request if line else None
+
+    @property
     def is_decision_locked(self) -> bool:
         """True when the manager's decision can no longer be edited.
 

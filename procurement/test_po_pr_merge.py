@@ -19,6 +19,7 @@ from django.urls import reverse
 from inventory.models import SparePart
 from maintenance.models import Machine, Site, WorkOrder
 from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from procurement.factories import make_request
 
 
 User = get_user_model()
@@ -57,13 +58,13 @@ class PurchaseOrderCreatePRMergeTests(TestCase):
             created_by=self.manager,
         )
         self.supplier = Supplier.objects.create(name="MergeTestSupplier", code="MERGE-S")
-        self.pr_a = PurchaseRequest.objects.create(
+        self.pr_a = make_request(
             part=self.part, quantity=Decimal("3.000"),
             work_order=self.wo_a, created_by=self.manager,
             status=PurchaseRequest.Status.PENDING,
             unit_price=Decimal("10"),
         )
-        self.pr_b = PurchaseRequest.objects.create(
+        self.pr_b = make_request(
             part=self.part, quantity=Decimal("2.000"),
             work_order=self.wo_b, created_by=self.manager,
             status=PurchaseRequest.Status.PENDING,
@@ -96,4 +97,4 @@ class PurchaseOrderCreatePRMergeTests(TestCase):
         for pr in (self.pr_a, self.pr_b):
             pr.refresh_from_db()
             self.assertEqual(pr.status, PurchaseRequest.Status.CONVERTED_TO_PO)
-            self.assertIsNotNone(pr.purchase_order)
+            self.assertIsNotNone(pr.primary_order)

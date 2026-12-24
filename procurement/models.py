@@ -85,6 +85,7 @@ class Supplier(models.Model):
 class PurchaseRequest(models.Model):
     class Status(models.TextChoices):
         PENDING = "pending", _("Pending officer")
+        PARTIALLY_CONVERTED = "partially_converted", _("Partly converted to PO")
         CONVERTED_TO_PO = "converted_to_po", _("Converted to PO")
         PARTIALLY_FULFILLED = "partially_fulfilled", _("Partially fulfilled")
         FULFILLED = "fulfilled", _("Fulfilled")
@@ -98,10 +99,18 @@ class PurchaseRequest(models.Model):
     # is cancelled: the demand is still there, but nothing is on order.
     VALID_TRANSITIONS = {
         Status.PENDING: {
+            Status.PARTIALLY_CONVERTED,
             Status.CONVERTED_TO_PO,
             Status.PARTIALLY_FULFILLED,
             Status.FULFILLED,
             Status.CANCELLED,
+        },
+        Status.PARTIALLY_CONVERTED: {
+            Status.CONVERTED_TO_PO,
+            Status.PARTIALLY_FULFILLED,
+            Status.FULFILLED,
+            Status.CANCELLED,
+            Status.PENDING,
         },
         Status.CONVERTED_TO_PO: {
             Status.PARTIALLY_FULFILLED,
@@ -134,46 +143,65 @@ class PurchaseRequest(models.Model):
             "identity of the request."
         ),
     )
-    quantity_manually_edited = models.BooleanField(
-        default=False,
-        help_text=_(
-            "Set when a manager changes the requested quantity by hand. "
-            "The shortage flow stops managing an edited request, so a "
-            "later shortage decision cannot silently overwrite what the "
-            "manager decided."
-        ),
-    )
-
-    part = models.ForeignKey(SparePart, on_delete=models.PROTECT, related_name="purchase_requests")
-    work_order = models.ForeignKey(
-        "maintenance.WorkOrder",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="purchase_requests",
-    )
-    machine = models.ForeignKey(
-        "maintenance.Machine",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="purchase_requests",
-    )
-    component = models.ForeignKey(
-        "maintenance.Machine",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="component_purchase_requests",
-        limit_choices_to={"asset_level": 5},
-    )
-    quantity = models.DecimalField(max_digits=14, decimal_places=3)
     notes = models.TextField(blank=True)
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
         default=Status.PENDING,
         db_index=True,
+    )
+
+    # --- Deprecated -------------------------------------------------------
+    # The part, the quantity and the asset moved to the request's *lines*.
+    # These columns are kept for one release so a rollback needs no schema
+    # work and no data movement — the old values are still in them. They
+    # are read by nothing. A later migration drops them.
+    part = models.ForeignKey(
+        SparePart, on_delete=models.PROTECT, related_name="+",
+        null=True, blank=True,
+        help_text=_("Deprecated — the part lives on the request's lines."),
+    )
+    quantity = models.DecimalField(
+        max_digits=14, decimal_places=3, null=True, blank=True,
+        help_text=_("Deprecated — the quantity lives on the request's lines."),
+    )
+    work_order = models.ForeignKey(
+        "maintenance.WorkOrder", on_delete=models.SET_NULL, related_name="+",
+        null=True, blank=True,
+        help_text=_("Deprecated — the work order lives on the request's lines."),
+    )
+    machine = models.ForeignKey(
+        "maintenance.Machine", on_delete=models.SET_NULL, related_name="+",
+        null=True, blank=True,
+        help_text=_("Deprecated — the machine lives on the request's lines."),
+    )
+    component = models.ForeignKey(
+        "maintenance.Machine", on_delete=models.SET_NULL, related_name="+",
+        null=True, blank=True, limit_choices_to={"asset_level": 5},
+        help_text=_("Deprecated — the component lives on the request's lines."),
+    )
+    unit_price = models.DecimalField(
+        max_digits=12, decimal_places=4, null=True, blank=True,
+        help_text=_("Deprecated — the price lives on the request's lines."),
+    )
+    source_shortage_report = models.ForeignKey(
+        "inventory.PartShortageReport", on_delete=models.SET_NULL, related_name="+",
+        null=True, blank=True,
+        help_text=_("Deprecated — the shortage lives on the request's lines."),
+    )
+    purchase_order = models.ForeignKey(
+        "PurchaseOrder", on_delete=models.SET_NULL, related_name="+",
+        null=True, blank=True,
+        help_text=_(
+            "Deprecated — the orders a request answers are derived from its "
+            "allocations, so a request may be answered by several."
+        ),
+    )
+    quantity_manually_edited = models.BooleanField(
+        default=False,
+        help_text=_(
+            "Deprecated — the flag lives on the request's lines."
+        ),
     )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -187,26 +215,6 @@ class PurchaseRequest(models.Model):
         on_delete=models.SET_NULL,
         related_name="purchase_requests",
     )
-    purchase_order = models.ForeignKey(
-        "PurchaseOrder",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="purchase_requests",
-    )
-    source_shortage_report = models.ForeignKey(
-        "inventory.PartShortageReport",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="purchase_requests",
-        help_text=_(
-            "Set when this PR was auto-created from a shortage decision. "
-            "Null for manual PRs. SET_NULL on delete (closing the shortage "
-            "does not delete the PR)."
-        ),
-    )
-    unit_price = models.DecimalField(max_digits=12, decimal_places=4, null=True, blank=True)
     handled_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -222,7 +230,107 @@ class PurchaseRequest(models.Model):
 
     def __str__(self) -> str:
         label = self.number or f"#{self.pk}"
-        return f"PR {label} — {self.part.sku} x{self.quantity}"
+        lines = list(self.lines.all())
+        if len(lines) == 1:
+            return f"PR {label} — {lines[0].part.sku} x{lines[0].quantity}"
+        return f"PR {label} — {len(lines)} lines"
+
+    @property
+    def primary_line(self):
+        """The first live line — the one a single-line request has.
+
+        Most requests are about one part, and a great deal of the app
+        (the PDF, the notifications, the lists) shows one part. This is
+        that part, without pretending a multi-line request has a single
+        demand.
+        """
+        return self.lines.exclude(cancelled_at__isnull=False).first() \
+            or self.lines.first()
+
+    @property
+    def quantity_ordered(self) -> Decimal:
+        """How much of this request has been committed to a purchase order."""
+        return sum(
+            (line.quantity_ordered for line in self.lines.all()), Decimal("0")
+        )
+
+    @property
+    def quantity_received(self) -> Decimal:
+        """How much of this request has actually arrived."""
+        return sum(
+            (line.quantity_received for line in self.lines.all()), Decimal("0")
+        )
+
+    @property
+    def quantity_requested(self) -> Decimal:
+        """What the request asks for, across all its lines."""
+        return sum(
+            (line.quantity for line in self.lines.all()), Decimal("0")
+        )
+
+    @property
+    def primary_order(self):
+        """The first order this request was allocated on.
+
+        A request may be answered by several orders — one for part of it,
+        another for the rest — so this is the first, not the only one.
+        """
+        orders = self.orders
+        return orders[0] if orders else None
+
+    @property
+    def orders(self):
+        """The purchase orders that answer this request.
+
+        A request may be answered by several orders — one order for part
+        of it, another for the rest — so this is a list, not a link.
+        """
+        return PurchaseOrder.objects.filter(
+            items__allocations__purchase_request=self
+        ).distinct()
+
+    def sync_status(self) -> str:
+        """Recompute the request's status from its lines and save it.
+
+        The request is the document; the lines carry the truth. A request
+        is partly converted when some of its lines are on an order and
+        some are not, and partly fulfilled when some of the goods have
+        arrived. Committing a promise and receiving the goods are
+        different things, and the status says which one has happened.
+        """
+        lines = list(self.lines.all())
+        live = [line for line in lines if not line.cancelled_at]
+        if not live:
+            new_status = self.Status.CANCELLED
+        elif all(
+            line.status == PurchaseRequestLine.Status.RECEIVED for line in live
+        ):
+            new_status = self.Status.FULFILLED
+        elif any(
+            line.status in (
+                PurchaseRequestLine.Status.PARTIALLY_RECEIVED,
+                PurchaseRequestLine.Status.RECEIVED,
+            )
+            for line in live
+        ):
+            new_status = self.Status.PARTIALLY_FULFILLED
+        elif all(
+            line.status in (
+                PurchaseRequestLine.Status.ORDERED,
+                PurchaseRequestLine.Status.PARTIALLY_RECEIVED,
+                PurchaseRequestLine.Status.RECEIVED,
+            )
+            for line in live
+        ):
+            new_status = self.Status.CONVERTED_TO_PO
+        elif any(line.status != PurchaseRequestLine.Status.PENDING for line in live):
+            new_status = self.Status.PARTIALLY_CONVERTED
+        else:
+            new_status = self.Status.PENDING
+        if new_status != self.status:
+            self.status = new_status
+            self.save(update_fields=["status", "updated_at"])
+        return new_status
 
     def save(self, *args, **kwargs):
         """Generate the PR number if it does not have one yet.
@@ -288,6 +396,225 @@ class PurchaseRequest(models.Model):
         from maintenance.validators import validate_component_belongs_to_machine
         if self.machine_id and self.component_id:
             validate_component_belongs_to_machine(self.component, self.machine)
+
+
+
+class PurchaseRequestLine(models.Model):
+    """One spare-part line on a purchase request.
+
+    A request is the document the business raised; a line is the demand
+    for one part. The four quantities are kept apart, because they answer
+    different questions:
+
+        quantity          what the business asked for       (here)
+        quantity_ordered  what procurement committed       (the allocations)
+        quantity_received what actually arrived           (the allocations)
+        quantity_issued   what was moved to a work order   (the allocations)
+
+    The last three are derived from the allocations that answer this
+    line. A line may be answered by several purchase orders, and one
+    purchase order may answer several lines — the allocation is what
+    links them, which is why a request can be partly ordered and still
+    open for more purchasing.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Not ordered yet")
+        PARTIALLY_ORDERED = "partially_ordered", _("Partly ordered")
+        ORDERED = "ordered", _("Ordered")
+        PARTIALLY_RECEIVED = "partially_received", _("Partly received")
+        RECEIVED = "received", _("Received")
+        CANCELLED = "cancelled", _("Cancelled")
+
+    purchase_request = models.ForeignKey(
+        "PurchaseRequest",
+        on_delete=models.CASCADE,
+        related_name="lines",
+    )
+    part = models.ForeignKey(
+        SparePart, on_delete=models.PROTECT, related_name="purchase_request_lines",
+    )
+    quantity = models.DecimalField(max_digits=14, decimal_places=3)
+    work_order = models.ForeignKey(
+        "maintenance.WorkOrder",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="purchase_request_lines",
+    )
+    machine = models.ForeignKey(
+        "maintenance.Machine",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="purchase_request_lines",
+    )
+    component = models.ForeignKey(
+        "maintenance.Machine",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="component_purchase_request_lines",
+        limit_choices_to={"asset_level": 5},
+    )
+    unit_price = models.DecimalField(
+        max_digits=12, decimal_places=4, null=True, blank=True,
+    )
+    notes = models.TextField(blank=True)
+    source_shortage_report = models.ForeignKey(
+        "inventory.PartShortageReport",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="purchase_request_lines",
+        help_text=_(
+            "Set when this line was auto-created from a shortage decision. "
+            "Null for manual lines. SET_NULL on delete (closing the "
+            "shortage does not delete the request)."
+        ),
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    cancelled_at = models.DateTimeField(
+        null=True, blank=True,
+        help_text=_("When the manager withdrew this line from the request."),
+    )
+    quantity_manually_edited = models.BooleanField(
+        default=False,
+        help_text=_(
+            "Set when a manager changes the requested quantity by hand. "
+            "The shortage flow stops managing an edited line, so a later "
+            "shortage decision cannot silently overwrite what the "
+            "manager decided."
+        ),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["pk"]
+
+    def __str__(self) -> str:
+        return f"{self.part.sku} x{self.quantity}"
+
+    # --- the derived quantities ----------------------------------------
+
+    def _allocations(self):
+        return PurchaseOrderAllocation.objects.filter(
+            purchase_request_line=self
+        ).exclude(status=PurchaseOrderAllocation.Status.CANCELLED)
+
+    @property
+    def quantity_ordered(self) -> Decimal:
+        """How much of this demand is committed to a purchase order."""
+        return sum(
+            (a.quantity_allocated or Decimal("0")) for a in self._allocations()
+        )
+
+    @property
+    def quantity_received(self) -> Decimal:
+        """How much of this demand has actually arrived."""
+        return sum(
+            (a.quantity_received or Decimal("0")) for a in self._allocations()
+        )
+
+    @property
+    def quantity_issued(self) -> Decimal:
+        """How much of this demand has been moved onto a work order."""
+        return sum(
+            (a.quantity_issued or Decimal("0")) for a in self._allocations()
+        )
+
+    @property
+    def quantity_uncommitted(self) -> Decimal:
+        """How much of this demand is not on an order yet.
+
+        This is what may still be bought, and what may still be edited:
+        the part of the demand that is already committed belongs to an
+        order and can only be changed by changing that order.
+        """
+        return max(
+            Decimal("0"),
+            (self.quantity or Decimal("0")) - self.quantity_ordered,
+        )
+
+    @property
+    def derived_status(self) -> str:
+        """The status this line's quantities imply.
+
+        Committing a promise and receiving the goods are different
+        things, and the status says which has happened:
+
+            pending            nothing is on order
+            partially_ordered  part of the demand is on order
+            ordered            all of it is on order
+            partially_received some of it has arrived
+            received           all of it has arrived
+        """
+        demand = self.quantity or Decimal("0")
+        ordered = self.quantity_ordered
+        received = self.quantity_received
+        if self.cancelled_at:
+            return self.Status.CANCELLED
+        if demand > 0 and received >= demand:
+            return self.Status.RECEIVED
+        if received > 0:
+            return self.Status.PARTIALLY_RECEIVED
+        if demand > 0 and ordered >= demand:
+            return self.Status.ORDERED
+        if ordered > 0:
+            return self.Status.PARTIALLY_ORDERED
+        return self.Status.PENDING
+
+    def sync_status(self) -> str:
+        """Bring the stored status in line with the allocations."""
+        derived = self.derived_status
+        if derived != self.status:
+            self.status = derived
+            self.save(update_fields=["status", "updated_at"])
+        return derived
+
+    def save(self, *args, **kwargs):
+        """Save the line, then let the request's own columns follow it.
+
+        The request used to hold the part, the quantity and the work
+        order itself. Those columns stay for one release, so a rollback
+        needs no data work, and they now mirror the request's **first
+        line** — the one the old code would have read.
+        """
+        super().save(*args, **kwargs)
+        self.mirror_onto_request()
+
+    def mirror_onto_request(self) -> None:
+        """Write this line's values into the request's own columns.
+
+        Only the request's first line does it: a request with several
+        lines has no single part, and the old columns cannot hold more
+        than one.
+        """
+        request = self.purchase_request
+        if request is None:
+            return
+        primary = request.lines.order_by("pk").first()
+        if primary is None or primary.pk != self.pk:
+            return
+        request.part_id = self.part_id
+        request.quantity = self.quantity
+        request.work_order_id = self.work_order_id
+        request.machine_id = self.machine_id
+        request.component_id = self.component_id
+        request.unit_price = self.unit_price
+        request.source_shortage_report_id = self.source_shortage_report_id
+        request.quantity_manually_edited = self.quantity_manually_edited
+        request.save(update_fields=[
+            "part", "quantity", "work_order", "machine", "component",
+            "unit_price", "source_shortage_report", "quantity_manually_edited",
+            "updated_at",
+        ])
 
 
 class PurchaseOrder(models.Model):
@@ -406,6 +733,25 @@ class PurchaseOrder(models.Model):
             return True
         allowed = self.VALID_TRANSITIONS.get((self.status or "").lower(), set())
         return new_status in allowed
+
+    @property
+    def linked_request_lines(self):
+        """The request lines this order answers.
+
+        An order may answer several lines of a request, and a request line
+        may be answered by several orders — so this is derived from the
+        allocations, not a link on either side.
+        """
+        return PurchaseRequestLine.objects.filter(
+            po_allocations__purchase_order_item__purchase_order=self
+        ).distinct()
+
+    @property
+    def linked_requests(self):
+        """The requests this order answers."""
+        return PurchaseRequest.objects.filter(
+            lines__po_allocations__purchase_order_item__purchase_order=self
+        ).distinct()
 
     def save(self, *args, **kwargs):
         from django.db import IntegrityError, transaction
@@ -654,6 +1000,18 @@ class PurchaseOrderAllocation(models.Model):
         on_delete=models.SET_NULL,
         related_name="po_allocations",
     )
+    purchase_request_line = models.ForeignKey(
+        "PurchaseRequestLine",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="po_allocations",
+        help_text=_(
+            "The line of the request this allocation answers. An order may "
+            "answer several lines of a request, and a request may be "
+            "answered by several orders."
+        ),
+    )
     quantity_allocated = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
     quantity_received = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
     quantity_issued = models.DecimalField(max_digits=14, decimal_places=3, default=Decimal("0"))
@@ -750,3 +1108,20 @@ class PurchaseOrderAllocation(models.Model):
             self.status = self.Status.RECEIVED
         else:
             self.status = self.Status.PARTIALLY_RECEIVED
+
+    def save(self, *args, **kwargs):
+        """An allocation that names a request names its line too.
+
+        A request with one line has only one thing it could mean, so the
+        line is filled in. A request with several lines is left alone:
+        there the caller has to say which line this allocation answers.
+        """
+        if self.purchase_request_line_id is None and self.purchase_request_id:
+            lines = list(
+                PurchaseRequestLine.objects.filter(
+                    purchase_request_id=self.purchase_request_id
+                ).values_list("id", flat=True)[:2]
+            )
+            if len(lines) == 1:
+                self.purchase_request_line_id = lines[0]
+        return super().save(*args, **kwargs)

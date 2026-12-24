@@ -222,8 +222,25 @@ def notify_low_stock(part, *, sku: str, qty) -> None:
 
 
 def notify_procurement_request(pr) -> None:
-    title = _(f"Purchase request #{pr.pk}")
-    body = _(f"{pr.part.sku} × {pr.quantity} — {pr.get_status_display()}.")
+    """Tell procurement that a request is waiting.
+
+    A request may hold several lines, so the message names what was
+    asked for — the parts and their quantities.
+    """
+    title = _(f"Purchase request {pr.number or '#%d' % pr.pk}")
+    lines = list(pr.lines.select_related("part").all())
+    if len(lines) == 1:
+        body = _(
+            f"{lines[0].part.sku} × {lines[0].quantity} — "
+            f"{pr.get_status_display()}."
+        )
+    else:
+        parts = ", ".join(
+            f"{line.part.sku} × {line.quantity}" for line in lines
+        )
+        body = _(
+            f"{parts} — {pr.get_status_display()}."
+        )
     recipients = _procurement_request_recipients()
     _notify_users(
         recipients,

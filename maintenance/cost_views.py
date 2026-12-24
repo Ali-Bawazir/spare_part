@@ -187,7 +187,9 @@ def _procurement_total_for_wos(wo_ids, since) -> Decimal:
     result = (
         PurchaseOrderAllocation.objects
         .filter(
-            Q(work_order_id__in=wo_ids) | Q(purchase_request__work_order_id__in=wo_ids),
+            Q(work_order_id__in=wo_ids)
+            # The work order moved to the request's line.
+            | Q(purchase_request_line__work_order_id__in=wo_ids),
             quantity_received__gt=0,
             status__in=[
                 PurchaseOrderAllocation.Status.OPEN,
@@ -197,7 +199,7 @@ def _procurement_total_for_wos(wo_ids, since) -> Decimal:
         )
         .filter(
             Q(work_order__updated_at__gte=since)
-            | Q(purchase_request__work_order__updated_at__gte=since),
+            | Q(purchase_request_line__work_order__updated_at__gte=since),
         )
         .annotate(
             line_total=F("quantity_received") * F(

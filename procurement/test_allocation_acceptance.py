@@ -56,6 +56,7 @@ from procurement.models import (
     PurchaseRequest,
     Supplier,
 )
+from procurement.factories import make_request
 
 
 class AcceptanceTestCase(TestCase):
@@ -359,7 +360,7 @@ class DocumentAcceptanceTests(AcceptanceTestCase):
         from procurement.test_procurement_pdf import pdf_text
 
         po, item = self._po()
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("6"), created_by=self.manager,
             work_order=self.wo_a,
         )

@@ -405,15 +405,15 @@
     <table class="mms-table">
       <thead><tr><th>PR</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th></tr></thead>
       <tbody>
-      {% for pr in linked_prs %}<tr><td>#{{ pr.id }}</td><td>
-        {% part_primary_image pr.part as img %}
+      {% for pr in linked_prs %}{% for line in pr.lines.all %}<tr><td>{{ pr.number|default:"#" }}{{ pr.pk }}</td><td>
+        {% part_primary_image line.part as img %}
         {% if img %}
-          <a href="{{ pr.part.image_url|default:img }}" target="_blank" rel="noopener" title={% trans "Click to view full size in new tab" %} style="display:inline-block;">
+          <a href="{{ line.part.image_url|default:img }}" target="_blank" rel="noopener" title={% trans "Click to view full size in new tab" %} style="display:inline-block;">
             <img src="{{ img }}" alt="" style="width:24px;height:24px;object-fit:cover;border-radius:3px;vertical-align:middle;margin-right:4px;">
           </a>
         {% endif %}
-        {{ pr.part.name }} ({{ pr.part.sku }})
-      </td><td>{{ pr.quantity }}</td><td><span class="{{ pr.status|pr_status_badge_class }}">{{ pr.get_status_display }}</span></td></tr>{% endfor %}
+        {{ line.part.name }} ({{ line.part.sku }})
+      </td><td>{{ line.quantity }}</td><td><span class="{{ line.status|pr_line_status_badge_class }}">{{ line.get_status_display }}</span></td></tr>{% endfor %}{% endfor %}
       </tbody>
     </table>
   </div>

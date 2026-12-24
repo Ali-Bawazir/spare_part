@@ -24,30 +24,139 @@ from maintenance.services import log_audit
 from maintenance.services_notifications import notify_po_received_summary
 
 from .forms import PurchaseOfficerForm, PurchaseRequestForm, PurchaseOrderForm, SupplierQuickForm
-from .models import PurchaseRequest, PurchaseOrder, PurchaseOrderItem, Supplier
+from .models import (
+    PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestLine,
+    Supplier,
+)
 from mms.utils.time import format_date
 
 logger = logging.getLogger(__name__)
 
 
+def _apply_asset_to_lines(pr, *, machine_id=None, component_id=None) -> None:
+    """Point each line at the asset it is for.
+
+    A line names a work order more often than not, and the work order
+    knows its machine. Only a line with no work order falls back to the
+    machine the request was raised from.
+    """
+    for line in pr.lines.select_related("work_order").all():
+        machine = None
+        component = None
+        if line.work_order_id:
+            machine = line.work_order.machine_id
+            component = getattr(line.work_order, "component_id", None)
+        elif machine_id:
+            machine = machine_id
+            component = component_id
+        if machine and (line.machine_id != machine or line.component_id != component):
+            line.machine_id = machine
+            line.component_id = component
+            line.save(update_fields=["machine", "component"])
+
+
+def _posted_as_one_line(post) -> bool:
+    """Was the request posted in the old, one-part shape?
+
+    A request used to be one part and one quantity. A link from the work
+    order page, a bookmarked form or a script still posts that way, and
+    it must keep working: it becomes a request with one line.
+    """
+    if post.get("lines-TOTAL_FORMS"):
+        return False
+    return bool(post.get("part"))
+
+
+def _posted_id(value):
+    """The id a posted field carries, or None."""
+    value = (value or "").strip()
+    return int(value) if value.isdigit() else None
+
+
 @login_required
 @role_required(User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_request_create(request):
+    """Raise a purchase request.
+
+    A request holds one or more lines: a part and how much of it is
+    needed. The warehouse keeper's list of parts to restock is one
+    request with several lines, not several requests.
+    """
+    from procurement.forms import (
+        PurchaseRequestForm, PurchaseRequestLineForm, PurchaseRequestLineFormSet,
+    )
+
+    # Where the request came from: a machine, a component, a work order.
+    machine_param = request.GET.get("machine")
+    component_param = request.GET.get("component")
+    wo_param = request.GET.get("wo")
+    resolved_machine_id = None
+    resolved_component_id = None
+    # Pre-fill from URL params. If component is level-5, walk the parent
+    # chain to find the level-3 Machine.
+    if component_param:
+        try:
+            comp = Machine.objects.get(pk=int(component_param))
+            resolved_component_id = comp.pk
+            root_machine = comp.get_ancestor_machines()
+            if root_machine:
+                resolved_machine_id = root_machine[0].pk
+            elif comp.asset_level == 3:
+                resolved_machine_id = comp.pk
+        except (Machine.DoesNotExist, ValueError, TypeError):
+            pass
+    if machine_param and not resolved_machine_id:
+        try:
+            m = Machine.objects.get(pk=int(machine_param))
+            if m.asset_level == 3:
+                resolved_machine_id = m.pk
+            elif m.asset_level == 5:
+                resolved_machine_id = m.pk
+                resolved_component_id = m.pk
+        except (Machine.DoesNotExist, ValueError, TypeError):
+            pass
+    # Determine if the user came from a deep-link (asset page). If so,
+    # LOCK the asset so the user cannot accidentally attach the request
+    # to a different one.
+    has_deep_link = bool(machine_param and component_param)
+    lock_asset = has_deep_link
+
     if request.method == "POST":
         form = PurchaseRequestForm(request.POST)
-        # Live stock badge: build {part_id: quantity_available} from the
-        # form's part queryset (used on re-render after validation failure
-        # and on initial GET below).
-        stock_data = {
-            inv.part_id: float(inv.quantity_available)
-            for inv in Inventory.objects.filter(part__in=form.fields["part"].queryset)
-        }
-        import json
-        stock_data_json = json.dumps(stock_data)
-        if form.is_valid():
-            pr = form.save(commit=False)
-            pr.created_by = request.user
+        pr = form.save(commit=False)
+        pr.created_by = request.user
+        one_line_form = None
+        if _posted_as_one_line(request.POST):
+            # The old shape: the part, the quantity and the work order on
+            # the request itself. A link from the work order page, a
+            # bookmarked form or a script still posts that way, and it
+            # must keep working — it becomes a request with one line.
+            one_line_form = PurchaseRequestLineForm(request.POST)
+            formset = None
+        else:
+            one_line_form = None
+            formset = PurchaseRequestLineFormSet(request.POST, instance=pr)
+        forms_ok = form.is_valid() and (
+            one_line_form.is_valid() if one_line_form is not None
+            else formset.is_valid()
+        )
+        if forms_ok:
             pr.save()
+            if one_line_form is not None:
+                line = one_line_form.save(commit=False)
+                line.purchase_request = pr
+                line.save()
+            else:
+                formset.save()
+            # The asset a line is for follows the work order it names, or
+            # the machine the request came from. Nobody types it.
+            _apply_asset_to_lines(
+                pr,
+                machine_id=_posted_id(request.POST.get("machine"))
+                or resolved_machine_id,
+                component_id=_posted_id(request.POST.get("component"))
+                or resolved_component_id,
+            )
             from maintenance.notifications import notify_procurement_request
 
             notify_procurement_request(pr)
@@ -70,89 +179,60 @@ def purchase_request_create(request):
 
             messages.success(request, _("Purchase request sent to procurement."))
             return redirect("purchase_list")
-        # If form is invalid, fall through to render the form with errors.
-        locked_asset = None
-        machine_param = request.GET.get("machine")
-        component_param = request.GET.get("component")
-        has_deep_link = False
-        resolved_machine_id = None
-        resolved_component_id = None
+        # If the form is invalid, fall through and render it with errors.
+        line_forms = [one_line_form] if one_line_form is not None else formset
     else:
         initial = {}
-        wo_id = request.GET.get("wo")
-        if wo_id and wo_id.isdigit():
-            initial["work_order"] = int(wo_id)
-        # Pre-fill from URL params. If component is level-5, walk the parent
-        # chain to find the level-3 Machine.
-        machine_param = request.GET.get("machine")
-        component_param = request.GET.get("component")
-        resolved_machine_id = None
-        resolved_component_id = None
-        if component_param:
-            try:
-                comp = Machine.objects.get(pk=int(component_param))
-                resolved_component_id = comp.pk
-                root_machine = comp.get_ancestor_machines()
-                if root_machine:
-                    resolved_machine_id = root_machine[0].pk
-                elif comp.asset_level == 3:
-                    resolved_machine_id = comp.pk
-            except (Machine.DoesNotExist, ValueError, TypeError):
-                pass
-        if machine_param and not resolved_machine_id:
-            try:
-                m = Machine.objects.get(pk=int(machine_param))
-                if m.asset_level == 3:
-                    resolved_machine_id = m.pk
-                elif m.asset_level == 5:
-                    resolved_machine_id = m.pk
-                    resolved_component_id = m.pk
-            except (Machine.DoesNotExist, ValueError, TypeError):
-                pass
-        if resolved_machine_id:
-            initial["machine"] = resolved_machine_id
-        if resolved_component_id:
-            initial["component"] = resolved_component_id
+        if wo_param and wo_param.isdigit():
+            initial["work_order"] = int(wo_param)
+        form = PurchaseRequestForm()
+        # The first line starts from what the URL said; the rest are blank.
+        formset = PurchaseRequestLineFormSet(
+            initial=[initial] if initial else None
+        )
+        line_forms = formset
 
-        # Determine if the user came from a deep-link (asset page). If so,
-        # LOCK the machine + component fields so the user can't accidentally
-        # attach the record to a different asset.
-        has_deep_link = bool(machine_param and component_param)
-        lock_asset = has_deep_link
-        form = PurchaseRequestForm(initial=initial, lock_asset=lock_asset)
-        locked_asset = None
-        # Live stock badge: build {part_id: quantity_available} from the
-        # form's part queryset. Manager/procurement see current stock
-        # before raising a purchase request.
-        stock_data = {
-            inv.part_id: float(inv.quantity_available)
-            for inv in Inventory.objects.filter(part__in=form.fields["part"].queryset)
-        }
-        import json
-        stock_data_json = json.dumps(stock_data)
+    locked_asset = None
 
-        def _ancestors(node):
-            result = []
-            current = node.parent
-            while current is not None:
-                result.insert(0, current.name)
-                current = current.parent
-            return result
+    def _ancestors(node):
+        result = []
+        current = node.parent
+        while current is not None:
+            result.insert(0, current.name)
+            current = current.parent
+        return result
 
-        if has_deep_link and resolved_machine_id:
-            target = Machine.objects.filter(pk=resolved_component_id or resolved_machine_id).first()
-            if target:
-                breadcrumb = _ancestors(target) + [target.name]
-                locked_asset = {
-                    "machine_pk": resolved_machine_id,
-                    "component_pk": resolved_component_id,
-                    "breadcrumb": " > ".join(breadcrumb),
-                }
+    if has_deep_link and resolved_machine_id:
+        target = Machine.objects.filter(
+            pk=resolved_component_id or resolved_machine_id
+        ).first()
+        if target:
+            breadcrumb = _ancestors(target) + [target.name]
+            locked_asset = {
+                "machine_pk": resolved_machine_id,
+                "component_pk": resolved_component_id,
+                "breadcrumb": " > ".join(breadcrumb),
+            }
+
+    # Live stock badge: build {part_id: quantity_available} from the
+    # line form's part queryset. Manager/procurement see current stock
+    # before raising a purchase request.
+    stock_data = {
+        inv.part_id: float(inv.quantity_available)
+        for inv in Inventory.objects.filter(
+            part__in=formset.form.base_fields["part"].queryset
+        )
+    }
+    import json
+    stock_data_json = json.dumps(stock_data)
+
     return render(
         request,
         "procurement/pr_form.html",
         {
             "form": form,
+            "formset": formset,
+            "line_forms": line_forms,
             "locked_asset": locked_asset,
             "machine": Machine.objects.filter(pk=resolved_machine_id).first() if resolved_machine_id else Machine.objects.filter(parent__isnull=True, is_active=True).order_by("pk").first(),
             "ancestors": [],
@@ -164,31 +244,84 @@ def purchase_request_create(request):
 @login_required
 @role_required(User.Role.MANAGER, User.Role.PROCUREMENT, User.Role.SUPERVISOR, User.Role.SUPER_ADMIN)
 def purchase_list(request):
-    rows = PurchaseRequest.objects.select_related(
-        "part", "created_by", "supplier", "work_order", "purchase_order",
-    ).prefetch_related("purchase_order__items").order_by("-created_at")[:300]
+    requests = PurchaseRequest.objects.select_related(
+        "created_by", "supplier",
+    ).prefetch_related(
+        "lines__part", "lines__work_order",
+    ).order_by("-created_at")[:300]
     # The stage each request has reached, and the counters above the list.
     from procurement.flow import stage_label, stage_of_pr, summary_for_requests
 
-    stages = {pr.pk: stage_label(stage_of_pr(pr)) for pr in rows}
+    stages = {pr.pk: stage_label(stage_of_pr(pr)) for pr in requests}
+    # One row per line. A request may hold several parts, and each line
+    # is a separate demand with its own state — the warehouse keeper's
+    # list of parts to restock is one request with several lines.
+    rows = []
+    for pr in requests:
+        for line in pr.lines.all():
+            rows.append({"pr": pr, "line": line})
     context = {
-        "requests": rows,
+        "requests": requests,
+        "request_rows": rows,
         "stages": stages,
-        "flow_summary": summary_for_requests(rows),
+        "flow_summary": summary_for_requests(requests),
     }
     return render(request, "procurement/pr_list.html", context)
+
+
+def _apply_price_to_primary_line(pr, price) -> None:
+    """Write a posted price onto the request's first line.
+
+    The officer's price belongs to a part, and a part lives on a line.
+    The old form had one price for one part; that price goes to the
+    line the old code would have read.
+    """
+    from decimal import Decimal as _Decimal
+
+    price = (price or "").strip()
+    if not price:
+        return
+    try:
+        amount = _Decimal(price)
+    except Exception:
+        return
+    line = pr.lines.order_by("pk").first()
+    if line is None:
+        return
+    line.unit_price = amount
+    line.save(update_fields=["unit_price"])
 
 
 @login_required
 @role_required(User.Role.MANAGER, User.Role.PROCUREMENT, User.Role.SUPER_ADMIN)
 def purchase_officer(request, pk):
+    """The procurement officer's view of a request.
+
+    The header carries the supplier and the state; the prices are per
+    line, because a request may hold several parts.
+    """
+    from procurement.forms import PurchaseRequestOfficerLineFormSet
+
     pr = get_object_or_404(PurchaseRequest, pk=pk)
     if request.method == "POST":
         form = PurchaseOfficerForm(request.POST, instance=pr)
-        if form.is_valid():
+        if request.POST.get("lines-TOTAL_FORMS"):
+            formset = PurchaseRequestOfficerLineFormSet(request.POST, instance=pr)
+            lines_ok = formset.is_valid()
+        else:
+            # The old shape: the price on the request itself. It belongs
+            # to the request's line — the one the old code would have
+            # read — so that is where it goes.
+            formset = None
+            lines_ok = True
+        if form.is_valid() and lines_ok:
             inst = form.save(commit=False)
             inst.handled_by = request.user
             inst.save()
+            if formset is not None:
+                formset.save()
+            else:
+                _apply_price_to_primary_line(pr, request.POST.get("unit_price"))
             # v4.9.4: link pending voice attachment to this PR (officer's voice)
             pending_voice_id = request.POST.get("voice_attachment_id", "").strip()
             if pending_voice_id and pending_voice_id.isdigit():
@@ -208,7 +341,95 @@ def purchase_officer(request, pk):
             return redirect("purchase_list")
     else:
         form = PurchaseOfficerForm(instance=pr)
-    return render(request, "procurement/pr_officer.html", {"pr": pr, "form": form})
+        formset = PurchaseRequestOfficerLineFormSet(instance=pr)
+    return render(
+        request, "procurement/pr_officer.html",
+        {"pr": pr, "form": form, "formset": formset},
+    )
+
+
+@login_required
+@role_required(User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def purchase_request_edit(request, pk):
+    """Change what a request asks for.
+
+    A request that is finished or withdrawn is locked — its history is
+    not editable. One that is still waiting can have lines added, removed
+    or given a different quantity, as long as the quantity does not fall
+    below what is already on an order.
+    """
+    from procurement.allocation import AllocationError
+    from procurement.forms import PurchaseRequestLineFormSet
+    from procurement.services import edit_purchase_request_lines
+
+    pr = get_object_or_404(
+        PurchaseRequest.objects.prefetch_related("lines__part"), pk=pk,
+    )
+    if pr.status in (
+        PurchaseRequest.Status.CANCELLED,
+        PurchaseRequest.Status.FULFILLED,
+    ):
+        messages.error(
+            request,
+            _("This request is finished and cannot be edited."),
+        )
+        return redirect("pr_detail", pk=pk)
+
+    if request.method == "POST":
+        formset = PurchaseRequestLineFormSet(request.POST, instance=pr)
+        if formset.is_valid():
+            changed = []
+            deleted = []
+            for form in formset.forms:
+                line = form.instance
+                if form.cleaned_data.get("DELETE"):
+                    if line.pk:
+                        deleted.append(line)
+                    continue
+                if line.pk:
+                    changed.append((line, form.cleaned_data.get("quantity")))
+                elif form.cleaned_data.get("part"):
+                    new_line = form.save(commit=False)
+                    new_line.purchase_request = pr
+                    new_line.save()
+            try:
+                edit_purchase_request_lines(
+                    pr=pr, lines_to_save=changed, lines_to_delete=deleted,
+                    actor=request.user,
+                    reason=request.POST.get("reason", ""),
+                )
+            except (ValueError, AllocationError) as e:
+                messages.error(request, str(e))
+                return redirect("pr_detail", pk=pk)
+            messages.success(request, _("Request updated."))
+            return redirect("pr_detail", pk=pk)
+    else:
+        formset = PurchaseRequestLineFormSet(instance=pr)
+
+    return render(
+        request, "procurement/pr_edit.html",
+        {"pr": pr, "formset": formset},
+    )
+
+
+@login_required
+@require_POST
+@role_required(User.Role.MANAGER, User.Role.SUPER_ADMIN)
+def purchase_request_cancel(request, pk):
+    """Withdraw a request that is no longer needed."""
+    from procurement.services import cancel_purchase_request
+
+    pr = get_object_or_404(PurchaseRequest, pk=pk)
+    reason = (request.POST.get("reason") or "").strip()
+    try:
+        cancel_purchase_request(
+            pr=pr, actor=request.user, reason=reason,
+        )
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("pr_detail", pk=pk)
+    messages.success(request, _("Purchase request cancelled."))
+    return redirect("purchase_list")
 
 
 @login_required
@@ -216,36 +437,51 @@ def purchase_officer(request, pk):
 def purchase_request_detail(request, pk):
     pr = get_object_or_404(PurchaseRequest, pk=pk)
 
+    # The request's lines carry the parts, and the assets they are for.
+    # A request is usually about one asset, so the tree follows the first
+    # line; the related records cover every line.
+    request_lines = list(pr.lines.select_related(
+        "part", "machine", "component", "work_order"
+    ).all())
+    primary_line = pr.primary_line
+
     # Compute the vertical chain (ancestors) for the asset tree
     ancestors = []
-    current = pr.component if pr.component_id else pr.machine
+    current = (
+        primary_line.component if primary_line and primary_line.component_id
+        else (primary_line.machine if primary_line else None)
+    )
     if current is not None:
         parent = current.parent
         while parent is not None:
             ancestors.insert(0, parent)
             parent = parent.parent
 
-    tree_node = pr.component if pr.component_id else pr.machine
+    tree_node = current
 
     from maintenance.models import (
         MaintenanceIssue, WorkOrder, PMSchedule, ExternalRepairOrder,
     )
 
-    related_issues = MaintenanceIssue.objects.filter(
-        machine=pr.machine, component=pr.component
-    )[:10]
-    related_wos = WorkOrder.objects.filter(
-        machine=pr.machine, component=pr.component
-    )[:10]
-    related_pms = PMSchedule.objects.filter(
-        machine=pr.machine, component=pr.component
-    )[:10]
-    related_eros = ExternalRepairOrder.objects.filter(
-        machine=pr.machine, component=pr.component
-    )[:10]
+    def _asset_q():
+        """The machine/component pairs the request's lines point at."""
+        q = Q(pk__in=[])
+        for line in request_lines:
+            if line.component_id:
+                q |= Q(machine_id=line.machine_id, component_id=line.component_id)
+            elif line.machine_id:
+                q |= Q(machine_id=line.machine_id, component_id__isnull=True)
+        return q
+
+    asset_q = _asset_q()
+
+    related_issues = MaintenanceIssue.objects.filter(asset_q)[:10]
+    related_wos = WorkOrder.objects.filter(asset_q)[:10]
+    related_pms = PMSchedule.objects.filter(asset_q)[:10]
+    related_eros = ExternalRepairOrder.objects.filter(asset_q)[:10]
     related_prs = PurchaseRequest.objects.filter(
-        machine=pr.machine, component=pr.component
-    ).exclude(pk=pr.pk)[:10]
+        lines__machine_id__in=[l.machine_id for l in request_lines if l.machine_id],
+    ).exclude(pk=pr.pk).distinct()[:10]
 
     from maintenance.models import Attachment
     pr_voice_attachments = Attachment.objects.filter(
@@ -259,6 +495,8 @@ def purchase_request_detail(request, pk):
 
     context = {
         "pr": pr,
+        "request_lines": request_lines,
+        "primary_line": primary_line,
         "ancestors": ancestors,
         "related_issues": related_issues,
         "related_wos": related_wos,
@@ -307,6 +545,15 @@ def create_pr_from_shortage(request, shortage_id):
         return redirect("work_order_detail", pk=shortage.work_order_id)
 
     pr = PurchaseRequest.objects.create(
+        status=PurchaseRequest.Status.PENDING,
+        created_by=request.user,
+        notes=_(
+            "Backorder PR created from shortage #%(shortage)s on WO-%(wo)s."
+        )
+        % {"shortage": shortage.pk, "wo": shortage.work_order.number},
+    )
+    PurchaseRequestLine.objects.create(
+        purchase_request=pr,
         part=shortage.part,
         # The work order as well as the machine: without it the request
         # cannot take part in the auto-issue path, and the cost rollup
@@ -315,12 +562,6 @@ def create_pr_from_shortage(request, shortage_id):
         machine=shortage.work_order.machine if shortage.work_order_id else None,
         quantity=shortage.shortage_qty,
         source_shortage_report=shortage,
-        status=PurchaseRequest.Status.PENDING,
-        created_by=request.user,
-        notes=_(
-            "Backorder PR created from shortage #%(shortage)s on WO-%(wo)s."
-        )
-        % {"shortage": shortage.pk, "wo": shortage.work_order.number},
     )
     log_audit(
         actor=request.user,
@@ -329,14 +570,14 @@ def create_pr_from_shortage(request, shortage_id):
         object_id=pr.pk,
         payload={
             "shortage_id": shortage.pk,
-            "quantity": float(pr.quantity),
+            "quantity": float(pr.quantity_requested),
             "work_order_id": shortage.work_order_id,
         },
     )
     messages.success(
         request,
         _("Purchase Request #%(pk)s created (qty %(qty)s) for shortage #%(shortage)s.")
-        % {"pk": pr.pk, "qty": pr.quantity, "shortage": shortage.pk},
+        % {"pk": pr.pk, "qty": pr.quantity_requested, "shortage": shortage.pk},
     )
     return redirect("pr_detail", pk=pr.pk)
 
@@ -390,7 +631,7 @@ def purchase_order_list(request):
 
     qs = PurchaseOrder.objects.select_related(
         "supplier", "created_by", "handled_by"
-    ).prefetch_related("items", "purchase_requests")
+    ).prefetch_related("items")
 
     # Status filter
     status_filter = request.GET.get("status", "").strip()
@@ -592,7 +833,7 @@ def _make_line_allocator(request):
     from procurement.allocation import AllocationError, allocated_total, allocate
 
     def _allocate_line(line, *, work_order=None, purchase_request=None,
-                       quantity=None, note=""):
+                       purchase_request_line=None, quantity=None, note=""):
         if quantity is None:
             quantity = (line.ordered_qty or Decimal("0")) - allocated_total(line)
         if quantity <= 0:
@@ -603,6 +844,7 @@ def _make_line_allocator(request):
                 quantity=quantity,
                 work_order=work_order,
                 purchase_request=purchase_request,
+                purchase_request_line=purchase_request_line,
                 actor=request.user,
                 note=note,
             )
@@ -696,41 +938,60 @@ def purchase_order_create(request):
                 if work_order is not None:
                     _allocate_line(line, work_order=work_order, note="ordered for")
 
-            # Handle PR selections
+            # Handle the request line selections. A request may hold
+            # several parts, so it is a line the order answers.
             selected_pr_ids = request.POST.getlist("selected_prs")
             if selected_pr_ids:
-                from procurement.models import PurchaseRequest
-                prs = PurchaseRequest.objects.filter(pk__in=selected_pr_ids, status=PurchaseRequest.Status.PENDING)
-                for pr in prs:
-                    # Aggregate same-part PRs into one PO line; create a new line for new parts.
-                    existing = po.items.filter(part=pr.part).first()
+                from procurement.models import (
+                    PurchaseRequest, PurchaseRequestLine,
+                )
+                pr_lines = PurchaseRequestLine.objects.filter(
+                    pk__in=selected_pr_ids,
+                    purchase_request__status=PurchaseRequest.Status.PENDING,
+                ).select_related("part", "purchase_request")
+                for pr_line in pr_lines:
+                    pr = pr_line.purchase_request
+                    # Aggregate same-part request lines into one PO line;
+                    # create a new line for new parts.
+                    existing = po.items.filter(part=pr_line.part).first()
                     if existing:
-                        existing.ordered_qty = (existing.ordered_qty or Decimal("0")) + (pr.quantity or Decimal("0"))
+                        existing.ordered_qty = (
+                            (existing.ordered_qty or Decimal("0"))
+                            + (pr_line.quantity or Decimal("0"))
+                        )
                         existing.sync_backordered()
                         if existing.negotiated_unit_price is not None:
-                            existing.total_price = existing.ordered_qty * existing.negotiated_unit_price
-                        existing.save(update_fields=["ordered_qty", "backordered_qty", "total_price"])
+                            existing.total_price = (
+                                existing.ordered_qty * existing.negotiated_unit_price
+                            )
+                        existing.save(update_fields=[
+                            "ordered_qty", "backordered_qty", "total_price",
+                        ])
                     else:
-                        unit_price = pr.unit_price or pr.part.last_purchase_cost or Decimal("0")
-                        new_line = PurchaseOrderItem(
-                            purchase_order=po,
-                            part=pr.part,
-                            ordered_qty=pr.quantity,
-                            negotiated_unit_price=unit_price,
-                            total_price=pr.quantity * unit_price,
+                        unit_price = (
+                            pr_line.unit_price
+                            or pr_line.part.last_purchase_cost
+                            or Decimal("0")
                         )
-                        new_line.sync_backordered()
-                        new_line.save()
-                    pr.purchase_order = po
-                    pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
-                    pr.save(update_fields=["purchase_order", "status"])
+                        existing = PurchaseOrderItem(
+                            purchase_order=po,
+                            part=pr_line.part,
+                            ordered_qty=pr_line.quantity,
+                            negotiated_unit_price=unit_price,
+                            total_price=pr_line.quantity * unit_price,
+                        )
+                        existing.sync_backordered()
+                        existing.save()
                     _allocate_line(
-                        existing or new_line,
+                        existing,
                         purchase_request=pr,
-                        work_order=pr.work_order,
-                        quantity=pr.quantity,
+                        purchase_request_line=pr_line,
+                        work_order=pr_line.work_order,
+                        quantity=pr_line.quantity,
                         note="from request",
                     )
+                    pr_line.sync_status()
+                    pr.sync_status()
 
             # Whatever is left of a line is general stock: it is never
             # charged to a work order.
@@ -740,10 +1001,12 @@ def purchase_order_create(request):
             messages.success(request, _("Purchase order %(po)s created.") % {"po": po.po_number})
             return redirect("purchase_order_detail", pk=po.pk)
 
-    # Available PENDING PRs for selection
-    pending_prs = PurchaseRequest.objects.filter(
-        status=PurchaseRequest.Status.PENDING
-    ).select_related("part", "created_by").order_by("-created_at")[:50]
+    # The PENDING request lines available for selection — a request may
+    # hold several parts, and it is a line the order answers.
+    pending_prs = PurchaseRequestLine.objects.filter(
+        purchase_request__status=PurchaseRequest.Status.PENDING,
+    ).select_related("part", "purchase_request", "purchase_request__created_by"
+    ).order_by("-purchase_request__created_at")[:50]
 
     return render(request, "procurement/po_form.html", {
         "form": form,
@@ -769,36 +1032,46 @@ def purchase_order_create_from_pr(request, pr_pk):
             po = form.save(commit=False)
             po.created_by = request.user
             po.save()
-            new_line = PurchaseOrderItem(
-                purchase_order=po,
-                part=pr.part,
-                ordered_qty=pr.quantity,
-                negotiated_unit_price=pr.unit_price or pr.part.last_purchase_cost or Decimal("0"),
-                total_price=pr.quantity * (pr.unit_price or pr.part.last_purchase_cost or Decimal("0")),
-            )
-            new_line.sync_backordered()
-            new_line.save()
-            pr.purchase_order = po
-            pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
-            pr.save(update_fields=["purchase_order", "status"])
-
-            # The line has to be allocated, or the quantity arrives with
-            # nowhere to land: the receive page falls back to per-line
-            # fields and nothing is ever issued to the work order. This
-            # path did not allocate at all — PO-2026-0014 in production is
-            # what that looks like.
             _allocate_line = _make_line_allocator(request)
-            _allocate_line(
-                new_line,
-                work_order=pr.work_order,
-                purchase_request=pr,
-                quantity=pr.quantity,
-                # A note is stored, so it is not translated at write time —
-                # the same convention the other allocation paths use.
-                note="from request",
-            )
-            # Whatever is left of the line is general stock.
-            _allocate_line(new_line, note="general stock")
+            for pr_line in pr.lines.select_related("part").all():
+                new_line = PurchaseOrderItem(
+                    purchase_order=po,
+                    part=pr_line.part,
+                    ordered_qty=pr_line.quantity,
+                    negotiated_unit_price=(
+                        pr_line.unit_price
+                        or pr_line.part.last_purchase_cost
+                        or Decimal("0")
+                    ),
+                    total_price=pr_line.quantity * (
+                        pr_line.unit_price
+                        or pr_line.part.last_purchase_cost
+                        or Decimal("0")
+                    ),
+                )
+                new_line.sync_backordered()
+                new_line.save()
+
+                # The line has to be allocated, or the quantity arrives
+                # with nowhere to land: the receive page falls back to
+                # per-line fields and nothing is ever issued to the work
+                # order. This path did not allocate at all — PO-2026-0014
+                # in production is what that looks like.
+                _allocate_line(
+                    new_line,
+                    work_order=pr_line.work_order,
+                    purchase_request=pr,
+                    purchase_request_line=pr_line,
+                    quantity=pr_line.quantity,
+                    # A note is stored, so it is not translated at write
+                    # time — the same convention the other allocation
+                    # paths use.
+                    note="from request",
+                )
+                # Whatever is left of the line is general stock.
+                _allocate_line(new_line, note="general stock")
+                pr_line.sync_status()
+            pr.sync_status()
 
             messages.success(request, _("PO %(po)s created from PR #%(pk)d.") % {"po": po.po_number, "pk": pr.pk})
             return redirect("purchase_order_detail", pk=po.pk)
@@ -962,7 +1235,8 @@ def purchase_order_detail(request, pk):
         # The steps the order has passed through, and the requests it
         # came from — an order without its request is a dead end.
         "flow_steps": flow_for_po(po),
-        "linked_requests": list(po.purchase_requests.all()),
+        "linked_requests": list(po.linked_requests),
+        "linked_request_lines": list(po.linked_request_lines),
         "allocations_by_line": allocations_by_line,
     })
 
@@ -1020,7 +1294,7 @@ def purchase_order_receive(request, pk):
 
     po = get_object_or_404(
         PurchaseOrder.objects.prefetch_related(
-            "items", "items__part", "purchase_requests", "items__allocations"
+            "items", "items__part", "items__allocations"
         ),
         pk=pk,
     )
@@ -1339,33 +1613,23 @@ def purchase_order_receive(request, pk):
             po.status = PurchaseOrder.Status.PARTIAL_RECEIVED
         po.save(update_fields=["status", "received_at", "updated_at"])
 
-        # Update the request statuses. A request is fulfilled by what
-        # was received **for it** — its own allocations — not by the
+        # Update the request statuses. A request line is fulfilled by
+        # what was received **for it** — its own allocations — not by the
         # order's state: one order can serve several requests, and a
-        # request can be fulfilled by several orders.
-        from procurement.allocation import allocated_for_request
+        # request line can be answered by several orders.
+        #
+        # Committing a promise and receiving the goods are different
+        # things. A line that is on an order but has nothing arrived
+        # yet is *ordered*; it is not *received*. The line says which,
+        # and the request says how far its lines have got.
+        from procurement.allocation import allocated_for_line
 
-        requests_with_allocations = PurchaseRequest.objects.filter(
+        request_lines = PurchaseRequestLine.objects.filter(
             po_allocations__purchase_order_item__purchase_order=po,
         ).distinct()
-        for pr in requests_with_allocations:
-            allocations = list(
-                pr.po_allocations.exclude(
-                    status=PurchaseOrderAllocation.Status.CANCELLED,
-                )
-            )
-            if not allocations:
-                continue
-            received_for_pr = sum(
-                (a.quantity_received or Decimal("0")) for a in allocations
-            )
-            if received_for_pr <= 0:
-                pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
-            elif received_for_pr >= (pr.quantity or Decimal("0")):
-                pr.status = PurchaseRequest.Status.FULFILLED
-            else:
-                pr.status = PurchaseRequest.Status.PARTIALLY_FULFILLED
-            pr.save(update_fields=["status"])
+        for pr_line in request_lines:
+            pr_line.sync_status()
+            pr_line.purchase_request.sync_status()
 
         # Phase 7.7: auto-fulfill open PartIssueLines on WOs the linked
         # PRs are attached to. This closes the loop between the receive
@@ -1548,30 +1812,74 @@ def purchase_request_pdf(request, pk):
             _("Handled by"),
             pr.handled_by.get_full_name() or pr.handled_by.username,
         ))
-    if pr.work_order_id:
-        rows.append(("Work order", "WO-%s" % pr.work_order.number))
-    if pr.machine_id:
-        rows.append(("Machine", pr.machine.name))
-    if pr.component_id:
-        rows.append(("Component", pr.component.name))
+    request_lines = list(
+        pr.lines.select_related("part", "work_order", "machine").all()
+    )
+    primary_line = pr.primary_line
+    if primary_line is not None:
+        if primary_line.work_order_id:
+            rows.append((
+                "Work order", "WO-%s" % primary_line.work_order.number
+            ))
+        if primary_line.machine_id:
+            rows.append(("Machine", primary_line.machine.name))
+        if primary_line.component_id:
+            rows.append(("Component", primary_line.component.name))
     rows.append(("Notes", pr.notes or "—"))
     elements.append(_field_table(rows))
 
     # --- what was asked for -------------------------------------------------
-    elements += _section("Requested item")
-    total = None
-    if pr.unit_price is not None:
-        total = (pr.quantity or Decimal("0")) * pr.unit_price
-    item_rows = [
-        ("Part", f"{pr.part.sku} — {pr.part.name}" if pr.part_id else "—"),
-        ("Quantity", f"{pr.quantity} {pr.part.unit if pr.part_id else ''}".strip()),
-    ]
-    if pr.unit_price is not None:
-        item_rows.append(("Unit price", money(pr.unit_price, currency)))
-        item_rows.append(("Total", money(total, currency)))
+    elements += _section("Requested items")
+    if len(request_lines) > 1:
+        lines_data = [[
+            Paragraph("<b>Part</b>", styles["Normal"]),
+            Paragraph("<b>Qty</b>", styles["Normal"]),
+            Paragraph("<b>For</b>", styles["Normal"]),
+            Paragraph("<b>Unit price</b>", styles["Normal"]),
+        ]]
+        for line in request_lines:
+            lines_data.append([
+                f"{line.part.sku} — {line.part.name}" if line.part_id else "—",
+                f"{line.quantity} {line.part.unit if line.part_id else ''}".strip(),
+                ("WO-%s" % line.work_order.number) if line.work_order_id else "—",
+                money(line.unit_price, currency) if line.unit_price is not None
+                else _("not priced yet"),
+            ])
+        lines_table = Table(
+            lines_data,
+            colWidths=[62 * mm, 30 * mm, 28 * mm, 38 * mm],
+            repeatRows=1,
+        )
+        lines_table.setStyle(TableStyle([
+            ("GRID", (0, 0), (-1, -2), 0.4, colors.HexColor("#d5dce2")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2a3f83")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8.6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+            ("ALIGN", (3, 0), (3, -1), "RIGHT"),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ]))
+        elements.append(lines_table)
     else:
-        item_rows.append(("Unit price", _("not priced yet")))
-    elements.append(_field_table(item_rows))
+        line = primary_line
+        total = None
+        if line is not None and line.unit_price is not None:
+            total = (line.quantity or Decimal("0")) * line.unit_price
+        item_rows = [
+            ("Part", f"{line.part.sku} — {line.part.name}" if line and line.part_id else "—"),
+            ("Quantity", f"{line.quantity} {line.part.unit if line and line.part_id else ''}".strip()),
+        ]
+        if line is not None and line.unit_price is not None:
+            item_rows.append(("Unit price", money(line.unit_price, currency)))
+            item_rows.append(("Total", money(total, currency)))
+        else:
+            item_rows.append(("Unit price", _("not priced yet")))
+        elements.append(_field_table(item_rows))
 
     # --- where it is going ---------------------------------------------------
     request_allocations = list(
@@ -1617,7 +1925,15 @@ def purchase_request_pdf(request, pk):
 
     # --- what it became -----------------------------------------------------
     elements += _section("Order")
-    po = pr.purchase_order
+    # A request may be answered by several orders — one for part of it,
+    # another for the rest — so this is a list.
+    request_orders = list(pr.orders)
+    po = request_orders[0] if request_orders else None
+    if len(request_orders) > 1:
+        elements.append(_field_table([
+            ("Purchase orders", ", ".join(o.po_number for o in request_orders)),
+        ]))
+        po = None
     if po is not None:
         elements.append(_field_table([
             ("Purchase order", po.po_number),
@@ -1947,27 +2263,24 @@ def purchase_order_close_short(request, pk):
         # received means the request was partly fulfilled, nothing received
         # means procurement has to order again — the same treatment the
         # cancel flow gives them.
-        received_total = sum(
-            (item.received_qty or Decimal("0")) for item in po.items.all()
+        # The part of the order that never arrived will not arrive. The
+        # promise is released so the demand is visible again — what did
+        # arrive is never touched, and neither are the receipts, the
+        # issues or the cost ledger.
+        from procurement.allocation import release_unreceived
+
+        release_unreceived(
+            purchase_order=po, actor=request.user,
+            reason="order closed short",
         )
-        for pr in po.purchase_requests.all():
-            # Don't touch requests that are already finished or cancelled.
-            # CONVERTED_TO_PO is NOT skipped: those are the requests that
-            # were converted into *this* order — skipping them left the
-            # work order waiting for procurement that was just cancelled,
-            # with its "Awaiting Procurement" blocker open forever.
-            pr_status = (
-                PurchaseRequest.Status.PARTIALLY_FULFILLED
-                if received_total > 0
-                else PurchaseRequest.Status.PENDING
-            )
-            # A fulfilled or cancelled request is not reopened: the goods
-            # arrived, or the request was already finished.
-            if not pr.can_transition_to(pr_status):
-                continue
-            pr.status = pr_status
-            pr.save(update_fields=["status", "updated_at"])
-            # Phase UC-06: tell the SHORTAGE WO Blocker (if any) that this
+        # The lines now say what is left to buy: what arrived stays
+        # received, and the rest is uncommitted again.
+        for pr_line in po.linked_request_lines:
+            pr_line.sync_status()
+            pr_line.purchase_request.sync_status()
+        for pr in po.linked_requests:
+            # Phase UC-06: the SHORTAGE blocker may have been waiting on
+            # this order. tell the SHORTAGE WO Blocker (if any) that this
             # PR's wait ended via PO close-short. Missing this event left
             # the "Awaiting Procurement" panel stuck OPEN.
             try:
@@ -2129,28 +2442,35 @@ def purchase_order_link_pr(request, pk):
         linked = 0
         rejected = []
         for pr_id in pr_ids:
-            pr = PurchaseRequest.objects.filter(
-                pk=pr_id, status=PurchaseRequest.Status.PENDING,
-            ).first()
-            if pr is None:
+            pr_line = PurchaseRequestLine.objects.filter(
+                pk=pr_id,
+                purchase_request__status=PurchaseRequest.Status.PENDING,
+            ).select_related("part", "purchase_request").first()
+            if pr_line is None:
                 rejected.append(_("Purchase request #%(pk)s is no longer pending.") % {"pk": pr_id})
                 continue
-            if pr.part_id not in open_qty_by_part:
+            pr = pr_line.purchase_request
+            if pr_line.part_id not in open_qty_by_part:
                 rejected.append(
-                    _("Purchase request #%(pk)s is for a part that is not on this PO.") % {"pk": pr.pk}
+                    _("Purchase request #%(pk)s is for a part that is not on this PO.") % {
+                        "pk": pr.pk,
+                    }
                 )
                 continue
-            # What is left of the request after what it already has
+            # What is left of the line after what it already has
             # allocated elsewhere.
-            from procurement.allocation import allocated_for_request
+            from procurement.allocation import allocated_for_line
 
-            wanted = (pr.quantity or Decimal("0")) - allocated_for_request(pr)
-            if wanted > open_qty_by_part[pr.part_id]:
+            wanted = (
+                pr_line.quantity or Decimal("0")
+            ) - allocated_for_line(pr_line)
+            if wanted > open_qty_by_part[pr_line.part_id]:
                 rejected.append(
-                    _("Purchase request #%(pk)s asks for %(qty)s but this PO only orders %(open)s left.") % {
+                    _("Purchase request #%(pk)s asks for %(qty)s but this PO only orders "
+                      "%(open)s left.") % {
                         "pk": pr.pk,
                         "qty": wanted,
-                        "open": open_qty_by_part[pr.part_id],
+                        "open": open_qty_by_part[pr_line.part_id],
                     }
                 )
                 continue
@@ -2163,16 +2483,19 @@ def purchase_order_link_pr(request, pk):
             # The allocation is what the receipt and the cost follow.
             from procurement.allocation import allocate
 
-            item = po.items.filter(part=pr.part).first()
+            item = po.items.filter(part=pr_line.part).first()
             if item is None:
                 rejected.append(
-                    _("Purchase request #%(pk)s is for a part that is not on this PO.") % {"pk": pr.pk}
+                    _("Purchase request #%(pk)s is for a part that is not on this PO.") % {
+                        "pk": pr.pk,
+                    }
                 )
                 continue
             try:
                 allocate(
                     item=item, quantity=wanted, purchase_request=pr,
-                    work_order=pr.work_order, actor=request.user,
+                    purchase_request_line=pr_line,
+                    work_order=pr_line.work_order, actor=request.user,
                     note="allocated to this order",
                 )
             except Exception as exc:
@@ -2182,11 +2505,9 @@ def purchase_order_link_pr(request, pk):
                     }
                 )
                 continue
-            if pr.purchase_order_id is None:
-                pr.purchase_order = po
-            pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
-            pr.save(update_fields=["purchase_order", "status", "updated_at"])
-            open_qty_by_part[pr.part_id] -= wanted
+            pr_line.sync_status()
+            pr.sync_status()
+            open_qty_by_part[pr_line.part_id] -= wanted
             linked += 1
         if linked:
             messages.success(
@@ -2199,10 +2520,14 @@ def purchase_order_link_pr(request, pk):
             messages.warning(request, problem)
         return redirect("purchase_order_detail", pk=pk)
 
-    candidates = PurchaseRequest.objects.filter(
-        status=PurchaseRequest.Status.PENDING,
+    # The candidates are request *lines*: a request may hold several
+    # parts, and it is a line that the order answers.
+    candidates = PurchaseRequestLine.objects.filter(
+        purchase_request__status=PurchaseRequest.Status.PENDING,
         part_id__in=[pid for pid, q in open_qty_by_part.items() if q > 0],
-    ).select_related("part", "work_order").order_by("-created_at")[:50]
+    ).select_related(
+        "part", "work_order", "purchase_request",
+    ).order_by("-purchase_request__created_at")[:50]
     return render(
         request,
         "procurement/po_link_pr.html",
@@ -2237,8 +2562,21 @@ def purchase_order_cancel(request, pk):
             po.status = PurchaseOrder.Status.CANCELLED
             po.cancellation_reason = reason
             po.save(update_fields=["status", "cancellation_reason", "updated_at"])
+            # The order is gone, so its promises go with it: the demand
+            # is visible again and can be bought on another order. What
+            # already arrived is never touched — a received order cannot
+            # be cancelled at all.
+            from procurement.allocation import release_unreceived
+
+            release_unreceived(
+                purchase_order=po, actor=request.user,
+                reason="order cancelled",
+            )
             released = 0
-            for pr in po.purchase_requests.all():
+            for pr_line in po.linked_request_lines:
+                pr_line.sync_status()
+                pr_line.purchase_request.sync_status()
+            for pr in po.linked_requests:
                 # A fulfilled or cancelled request is not reopened: the
                 # goods arrived, or the request was already finished.
                 if pr.can_transition_to(PurchaseRequest.Status.PENDING):

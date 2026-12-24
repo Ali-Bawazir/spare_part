@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% trans "Edit purchase request" %}{% endblock %}
+{% block page_heading %}{% trans "Edit purchase request" %} — {{ pr.number|default:"#" }}{{ pr.pk }}{% endblock %}
+{% block content %}
+<p class="mms-page-lead">
+  {% trans "Change what this request asks for. A line that is already on a purchase order cannot go below what was ordered, and cannot be removed." %}
+</p>
+<div class="mms-card mms-form-stack">
+  <div class="mms-card-body">
+    <form method="post" class="mms-form">
+      {% csrf_token %}
+      {{ formset.management_form }}
+      <table class="mms-table">
+        <thead><tr>
+          <th>{% trans "Part" %}</th>
+          <th>{% trans "Qty" %}</th>
+          <th>{% trans "Work order" %}</th>
+          <th>{% trans "Unit price" %}</th>
+          <th>{% trans "Ordered" %}</th>
+          <th></th>
+        </tr></thead>
+        <tbody>
+          {% for line_form in formset %}
+          <tr>
+            <td>
+              {{ line_form.part }}
+              {% if line_form.part.errors %}<div class="mms-field-error">{{ line_form.part.errors }}</div>{% endif %}
+            </td>
+            <td>
+              {{ line_form.quantity }}
+              {% if line_form.quantity.errors %}<div class="mms-field-error">{{ line_form.quantity.errors }}</div>{% endif %}
+            </td>
+            <td>{{ line_form.work_order }}</td>
+            <td>{{ line_form.unit_price }}</td>
+            <td>
+              {% if line_form.instance.pk %}
+                {{ line_form.instance.quantity_ordered }}
+                {% if line_form.instance.quantity_ordered > 0 %}
+                  <small class="text-muted">({% trans "committed" %})</small>
+                {% endif %}
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if line_form.pk %}{{ line_form.DELETE }}{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if formset.non_form_errors %}<div class="mms-field-error">{{ formset.non_form_errors }}</div>{% endif %}
+
+      <div class="mms-form-row" style="margin-top:1rem">
+        <label for="reason">{% trans "Reason (optional, recorded in the audit trail)" %}</label>
+        <input type="text" id="reason" name="reason" maxlength="500" class="form-control"
+               placeholder="{% trans 'Why the request changed' %}">
+      </div>
+
+      <div class="mms-form-actions">
+        <button class="mms-btn mms-btn--primary" type="submit">{% trans "Save" %}</button>
+        <a class="mms-btn mms-btn--ghost" href="{% url 'pr_detail' pr.pk %}">{% trans "Cancel" %}</a>
+      </div>
+    </form>
+  </div>
+</div>
+<a class="mms-link-back" href="{% url 'pr_detail' pr.pk %}">{% trans "← Back to the request" %}</a>
+{% endblock %}

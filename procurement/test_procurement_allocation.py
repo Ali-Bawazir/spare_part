@@ -48,6 +48,7 @@ from procurement.models import (
     PurchaseRequest,
     Supplier,
 )
+from procurement.factories import link_request_to_order, make_request
 
 
 class AllocationTestCase(TestCase):
@@ -74,6 +75,16 @@ class AllocationTestCase(TestCase):
             purchase_order=self.po, part=self.part, ordered_qty=Decimal("15"),
         )
 
+    def _link_the_old_way(self, pr, po):
+        """Link a request to an order the way the rows do it today.
+
+        A request that has no allocation yet says which order it belongs
+        to in its own column. That is the link the backfill reads.
+        """
+        pr.purchase_order = po
+        pr.save(update_fields=["purchase_order"])
+        return pr
+
     def _pr(self, quantity=Decimal("10"), **kwargs):
         defaults = {
             "part": self.part,
@@ -81,7 +92,7 @@ class AllocationTestCase(TestCase):
             "created_by": self.manager,
         }
         defaults.update(kwargs)
-        return PurchaseRequest.objects.create(**defaults)
+        return make_request(**defaults)
 
 
 class AllocateTests(AllocationTestCase):
@@ -135,11 +146,10 @@ class AllocateTests(AllocationTestCase):
         pr = self._pr(quantity=Decimal("10"))
         with self.assertRaises(AllocationError):
             allocate(item=self.item, quantity=Decimal("12"), purchase_request=pr, actor=self.manager)
-        revise_request_quantity(
-            pr=pr, new_quantity=Decimal("12"), actor=self.manager, reason="the need grew",
+        revise_request_quantity(line=pr.primary_line, new_quantity=Decimal("12"), actor=self.manager, reason="the need grew",
         )
         pr.refresh_from_db()
-        self.assertEqual(pr.quantity, Decimal("12"))
+        self.assertEqual(pr.primary_line.quantity, Decimal("12"))
         allocation = allocate(
             item=self.item, quantity=Decimal("12"), purchase_request=pr, actor=self.manager,
         )
@@ -149,7 +159,7 @@ class AllocateTests(AllocationTestCase):
         pr = self._pr(quantity=Decimal("10"))
         allocate(item=self.item, quantity=Decimal("10"), purchase_request=pr, actor=self.manager)
         with self.assertRaises(AllocationError):
-            revise_request_quantity(pr=pr, new_quantity=Decimal("4"), actor=self.manager)
+            revise_request_quantity(line=pr.primary_line, new_quantity=Decimal("4"), actor=self.manager)
 
     def test_a_work_order_destination_is_recorded(self):
         from maintenance.models import WorkOrder
@@ -282,11 +292,15 @@ class ConstraintTests(AllocationTestCase):
 
 class BackfillTests(AllocationTestCase):
     def test_the_remainder_becomes_general_stock(self):
-        """Ordered 15, a request for 10, 15 received."""
+        """Ordered 15, a request for 10, 15 received.
+
+        The link the backfill reads is the old one — a column on the
+        request — because that is what the rows it repairs look like.
+        """
         pr = self._pr(quantity=Decimal("10"))
-        pr.purchase_order = self.po
+        self._link_the_old_way(pr, self.po)
         pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
-        pr.save(update_fields=["purchase_order", "status"])
+        pr.save(update_fields=["status"])
         self.item.received_qty = Decimal("15")
         self.item.save(update_fields=["received_qty"])
 
@@ -311,9 +325,9 @@ class BackfillTests(AllocationTestCase):
             avg_cost=Decimal("10"), last_purchase_cost=Decimal("10"),
         )
         pr = self._pr(quantity=Decimal("2"), part=other_part)
-        pr.purchase_order = self.po
+        self._link_the_old_way(pr, self.po)
         pr.status = PurchaseRequest.Status.CONVERTED_TO_PO
-        pr.save(update_fields=["purchase_order", "status"])
+        pr.save(update_fields=["status"])
 
         backfill_allocations()
 
@@ -325,8 +339,7 @@ class BackfillTests(AllocationTestCase):
 
     def test_the_backfill_is_idempotent(self):
         pr = self._pr(quantity=Decimal("10"))
-        pr.purchase_order = self.po
-        pr.save(update_fields=["purchase_order"])
+        self._link_the_old_way(pr, self.po)
         backfill_allocations()
         count = self.item.allocations.count()
         backfill_allocations()
@@ -334,8 +347,7 @@ class BackfillTests(AllocationTestCase):
 
     def test_the_reconciliation_reports_every_line(self):
         pr = self._pr(quantity=Decimal("10"))
-        pr.purchase_order = self.po
-        pr.save(update_fields=["purchase_order"])
+        self._link_the_old_way(pr, self.po)
         backfill_allocations()
         rows = reconcile_allocations()
         self.assertEqual(len(rows), 1)

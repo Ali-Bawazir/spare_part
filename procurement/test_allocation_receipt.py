@@ -26,6 +26,7 @@ from procurement.models import (
     PurchaseRequest,
     Supplier,
 )
+from procurement.factories import make_request
 
 
 class AllocationReceiptTests(TestCase):
@@ -60,7 +61,7 @@ class AllocationReceiptTests(TestCase):
             machine=self.machine, created_by=self.manager, number=501,
             lifecycle_status=WorkOrder.LifecycleStatus.ASSIGNED,
         )
-        self.pr = PurchaseRequest.objects.create(
+        self.pr = make_request(
             part=self.part, work_order=self.work_order, quantity=Decimal("6"),
             created_by=self.manager, status=PurchaseRequest.Status.CONVERTED_TO_PO,
         )

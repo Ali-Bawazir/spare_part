@@ -79,4 +79,4 @@ class PurchaseRequestOptionalWOTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         pr = PurchaseRequest.objects.filter(work_order=wo).first()
         self.assertIsNotNone(pr)
-        self.assertEqual(pr.work_order_id, wo.pk)
+        self.assertEqual(pr.primary_line.work_order_id, wo.pk)

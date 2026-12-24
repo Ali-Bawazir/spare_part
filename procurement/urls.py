@@ -8,7 +8,9 @@ urlpatterns = [
     path("new/", views.purchase_request_create, name="purchase_create"),    # /procurement/new/ → Create PR
     path("pr/<int:pk>/", views.purchase_request_detail, name="pr_detail"),  # /procurement/pr/1/ → PR detail
     path("pr/<int:pk>/pdf/", views.purchase_request_pdf, name="purchase_request_pdf"),  # /procurement/pr/1/pdf/ → PR PDF
-    path("pr/<int:pk>/officer/", views.purchase_officer, name="purchase_officer"),  # /procurement/pr/1/officer/
+    path("pr/<int:pk>/officer/", views.purchase_officer, name="purchase_officer"),
+    path("pr/<int:pk>/edit/", views.purchase_request_edit, name="purchase_request_edit"),
+    path("pr/<int:pk>/cancel/", views.purchase_request_cancel, name="purchase_request_cancel"),  # /procurement/pr/1/officer/
     path("pr/<int:pk>/add-voice/", views.purchase_request_add_voice, name="purchase_request_add_voice"),  # /procurement/pr/1/add-voice/
     path("shortage/<int:shortage_id>/create-pr/", views.create_pr_from_shortage, name="shortage_create_pr"),  # /procurement/shortage/2/create-pr/
 

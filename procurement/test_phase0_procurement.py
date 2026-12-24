@@ -27,6 +27,7 @@ from procurement.models import (
     PurchaseOrder, PurchaseOrderAllocation, PurchaseOrderItem, PurchaseRequest,
     Supplier,
 )
+from procurement.factories import make_request
 
 
 def _user(username, role):
@@ -78,7 +79,7 @@ class PurchaseRequestNumberTests(TestCase):
         self.part, _ = _part("PO0-PART")
 
     def test_a_new_request_gets_a_number(self):
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.mgr, status=PurchaseRequest.Status.PENDING,
         )
@@ -88,7 +89,7 @@ class PurchaseRequestNumberTests(TestCase):
     def test_the_numbers_are_sequential(self):
         numbers = []
         for _ in range(3):
-            numbers.append(PurchaseRequest.objects.create(
+            numbers.append(make_request(
                 part=self.part, quantity=Decimal("1"),
                 created_by=self.mgr, status=PurchaseRequest.Status.PENDING,
             ).number)
@@ -97,12 +98,12 @@ class PurchaseRequestNumberTests(TestCase):
         self.assertEqual(suffixes, sorted(suffixes), "the numbers count up")
 
     def test_an_existing_number_is_not_regenerated(self):
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.mgr, status=PurchaseRequest.Status.PENDING,
         )
         original = pr.number
-        pr.quantity = Decimal("7")
+        pr.primary_line.quantity = Decimal("7")
         pr.save()
         pr.refresh_from_db()
         self.assertEqual(pr.number, original)
@@ -116,7 +117,7 @@ class TransitionTableTests(TestCase):
         self.part, _ = _part("PO0-PART")
 
     def _pr(self, status):
-        return PurchaseRequest.objects.create(
+        return make_request(
             part=self.part, quantity=Decimal("5"), created_by=self.mgr,
             status=status,
         )
@@ -179,7 +180,7 @@ class CreateOrderFromRequestTests(TestCase):
         self.part, _ = _part("PO0-PART")
         self.supplier = _supplier()
         self.wo = _work_order(self.tech, self.mgr)
-        self.pr = PurchaseRequest.objects.create(
+        self.pr = make_request(
             part=self.part, quantity=Decimal("2"), work_order=self.wo,
             created_by=self.mgr, status=PurchaseRequest.Status.PENDING,
         )
@@ -192,7 +193,9 @@ class CreateOrderFromRequestTests(TestCase):
              "notes": "", "handled_by": "", "invoice_ref": ""},
         )
         self.assertEqual(response.status_code, 302)
-        item = PurchaseOrderItem.objects.get(purchase_order__purchase_requests=self.pr)
+        item = PurchaseOrderItem.objects.get(
+            purchase_order__items__allocations__purchase_request_line__purchase_request=self.pr
+        )
         allocs = PurchaseOrderAllocation.objects.filter(
             purchase_order_item=item
         )
@@ -246,7 +249,7 @@ class ShortageRequestWorkOrderTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         pr = PurchaseRequest.objects.get(source_shortage_report=self.report)
-        self.assertEqual(pr.work_order_id, self.wo.pk)
+        self.assertEqual(pr.primary_line.work_order_id, self.wo.pk)
 
 
 class ManualEditProtectionTests(TestCase):
@@ -271,7 +274,7 @@ class ManualEditProtectionTests(TestCase):
             wo_priority_snapshot="", reason="", is_emergency=False,
             reported_by=self.tech, status=PartShortageReport.Status.APPROVED,
         )
-        self.pr = PurchaseRequest.objects.create(
+        self.pr = make_request(
             part=self.part, quantity=Decimal("20"), work_order=self.wo,
             created_by=self.mgr, status=PurchaseRequest.Status.PENDING,
             source_shortage_report=self.report,
@@ -280,21 +283,23 @@ class ManualEditProtectionTests(TestCase):
     def test_an_edited_request_is_not_overwritten(self):
         from inventory.services_amendment import _sync_shortage_purchase_request
 
-        self.pr.quantity = Decimal("7")
-        self.pr.quantity_manually_edited = True
-        self.pr.save(update_fields=["quantity", "quantity_manually_edited"])
+        line = self.pr.primary_line
+        line.quantity = Decimal("7")
+        line.quantity_manually_edited = True
+        line.save(update_fields=["quantity", "quantity_manually_edited"])
 
         _sync_shortage_purchase_request(
             report=self.report, procure_qty=Decimal("12"), manager=self.mgr,
         )
         self.pr.refresh_from_db()
-        self.assertEqual(self.pr.quantity, Decimal("7"),
+        self.assertEqual(self.pr.primary_line.quantity, Decimal("7"),
                          "the manager's quantity must stand")
         self.assertEqual(self.pr.status, PurchaseRequest.Status.PENDING,
                          "and the request is not cancelled either")
         self.assertTrue(
             AuditEntry.objects.filter(
-                action="purchase_request_sync_skipped", object_id=str(self.pr.pk)
+                action="purchase_request_sync_skipped",
+                object_id=str(self.pr.primary_line.pk),
             ).exists(),
             "the skip must be recorded",
         )
@@ -306,7 +311,7 @@ class ManualEditProtectionTests(TestCase):
             report=self.report, procure_qty=Decimal("12"), manager=self.mgr,
         )
         self.pr.refresh_from_db()
-        self.assertEqual(self.pr.quantity, Decimal("12"))
+        self.assertEqual(self.pr.primary_line.quantity, Decimal("12"))
         self.assertTrue(
             AuditEntry.objects.filter(
                 action="purchase_request_qty_synced", object_id=str(self.pr.pk)
@@ -359,7 +364,7 @@ class ReconcileProcurementTests(TestCase):
         )
 
     def test_it_finds_a_request_ordered_without_an_allocation(self):
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"), created_by=self.mgr,
             status=PurchaseRequest.Status.CONVERTED_TO_PO,
         )

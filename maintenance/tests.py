@@ -12,6 +12,7 @@ from maintenance.models import (
     ExternalRepairOrder, Machine, MaintenanceIssue, Notification, Site,
     WorkOrder, WorkOrderCost,
 )
+from procurement.factories import make_request
 
 
 class MaintenanceFlowTests(TestCase):
@@ -792,7 +793,7 @@ class MaintenanceFlowTests(TestCase):
     def test_pr_detail_shows_tree(self):
         """The PR detail page includes the asset tree widget in its context."""
         from procurement.models import PurchaseRequest
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             machine=self.machine, component=self.component_a,
             part=self.part1, quantity=1, created_by=self.manager,
         )
@@ -927,16 +928,19 @@ class MaintenanceFlowTests(TestCase):
         self.assertIsNotNone(response.context['locked_asset'])
 
     def test_create_pr_locks_asset_when_deep_linked(self):
-        """PR form locks machine+component when deep-linked."""
+        """PR form locks machine+component when deep-linked.
+
+        The asset is not typed any more — it follows the work order the
+        line names — so the lock is shown on the page rather than in a
+        field that could be changed.
+        """
         self.client.force_login(self.manager)
         response = self.client.get(
             reverse('purchase_create'),
             {'machine': self.component_a.pk, 'component': self.component_a.pk}
         )
-        form = response.context['form']
-        self.assertTrue(form.fields['machine'].disabled)
-        self.assertTrue(form.fields['component'].disabled)
         self.assertIsNotNone(response.context['locked_asset'])
+        self.assertContains(response, "Asset locked")
 
     def test_create_issue_locks_asset_when_deep_linked(self):
         """Issue form locks machine+component when deep-linked (consistency with other forms)."""
@@ -3667,7 +3671,7 @@ class V48ShortageDecisionTests(TestCase):
         self.assertEqual(self.inventory.compute_quantity_reserved(), Decimal("2"))
         pr = PurchaseRequest.objects.filter(source_shortage_report=report).first()
         self.assertIsNotNone(pr)
-        self.assertEqual(pr.quantity, Decimal("3"))
+        self.assertEqual(pr.primary_line.quantity, Decimal("3"))
 
     # ---- Scenario 2: edit decision before execution ----
 
@@ -4007,7 +4011,7 @@ class V48ShortageDecisionTests(TestCase):
         report.refresh_from_db()
         pr = PurchaseRequest.objects.get(source_shortage_report=report)
         self.assertEqual(report.decision.approved_procurement_qty, Decimal("3.000"))
-        self.assertEqual(pr.quantity, Decimal("3.000"))
+        self.assertEqual(pr.primary_line.quantity, Decimal("3.000"))
 
     # ---- Scenario 13: mark_shortage_fulfilled does NOT check PR status (v4.8) ----
 
@@ -4220,7 +4224,7 @@ class V49FixesAndFeaturesTests(TestCase):
         """v4.9 A2/6: Free-standing PR (no asset) does not crash template."""
         from procurement.models import PurchaseRequest
         from procurement.views import purchase_request_detail
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.manager, status="PENDING",
         )
@@ -4775,7 +4779,7 @@ class V49FixesAndFeaturesTests(TestCase):
         from procurement.views import purchase_officer
         from maintenance.models import Attachment
         from django.core.files.uploadedfile import SimpleUploadedFile
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.manager, status="PENDING",
         )
@@ -4805,7 +4809,7 @@ class V49FixesAndFeaturesTests(TestCase):
     def test_pr_officer_voice_partial_renders(self):
         """v4.9.4: GET /procurement/pr/<pk>/officer/ shows the voice recorder UI."""
         from procurement.models import PurchaseRequest
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.manager, status="PENDING",
         )
@@ -4824,7 +4828,7 @@ class V49FixesAndFeaturesTests(TestCase):
         from procurement.views import purchase_request_add_voice
         from maintenance.models import Attachment
         from django.core.files.uploadedfile import SimpleUploadedFile
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.manager, status="PENDING",
         )
@@ -4853,7 +4857,7 @@ class V49FixesAndFeaturesTests(TestCase):
         from procurement.models import PurchaseRequest
         from maintenance.models import Attachment
         from django.core.files.uploadedfile import SimpleUploadedFile
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.manager, status="PENDING",
         )
@@ -4878,7 +4882,7 @@ class V49FixesAndFeaturesTests(TestCase):
     def test_pr_detail_voice_partial_renders(self):
         """v4.9.4: GET /procurement/pr/<pk>/ shows the Add voice note section."""
         from procurement.models import PurchaseRequest
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"),
             created_by=self.manager, status="PENDING",
         )

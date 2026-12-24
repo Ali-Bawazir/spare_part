@@ -282,8 +282,8 @@
                         <div class="mms-form-row">
                           <label for="edit_approved_procurement_qty_{{ r.pk }}">{% trans "Procure (via PR)" %}</label>
                           <input type="number" id="edit_approved_procurement_qty_{{ r.pk }}" name="approved_procurement_qty" min="0" step="0.001" value="{{ r.decision.approved_procurement_qty |unlocalize }}" class="form-control">
-                          {% if r.purchase_requests.first %}
-                            <small style="color:#b45309">⚠ PR #{{ r.purchase_requests.first.pk }} already created. Procurement qty cannot be changed.</small>
+                          {% if r.purchase_request %}
+                            <small style="color:#b45309">⚠ PR #{{ r.purchase_request.pk }} already created. Procurement qty cannot be changed.</small>
                           {% endif %}
                         </div>
                         <div class="mms-form-row">
@@ -343,7 +343,7 @@
           <ul style="margin:.25rem 0 0 1rem; padding:0">
             {% for r in approved_shortage_reports %}
               {% if r.decision and r.decision.decision_type == "approve" and r.decision.approved_procurement_qty > 0 %}
-                {% with pr=r.purchase_requests.first %}
+                {% with pr=r.purchase_request %}
                   <li>
                     {{ r.decision.approved_procurement_qty }} × {{ r.part.name }} —
                     {% if r.expected_availability_date %}

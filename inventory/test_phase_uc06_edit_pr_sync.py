@@ -92,7 +92,7 @@ class EditDecisionProcurementSyncsPRTests(TestCase):
             decided_by=self.mgr,
         )
         pr = PurchaseRequest.objects.get(source_shortage_report=psr)
-        self.assertEqual(pr.quantity, Decimal("3.000"))
+        self.assertEqual(pr.primary_line.quantity, Decimal("3.000"))
         # 3. Manager edits decision: proc from 3 to 2.
         edit_shortage_decision(
             report=psr,
@@ -108,7 +108,7 @@ class EditDecisionProcurementSyncsPRTests(TestCase):
             psr.decision.approved_procurement_qty,
             Decimal("2.000"),
         )
-        self.assertEqual(pr.quantity, Decimal("2.000"))
+        self.assertEqual(pr.primary_line.quantity, Decimal("2.000"))
 
     def test_same_procurement_qty_is_a_noop(self):
         result = request_part_on_wo(
@@ -133,4 +133,4 @@ class EditDecisionProcurementSyncsPRTests(TestCase):
             edited_by=self.mgr,
         )
         pr.refresh_from_db()
-        self.assertEqual(pr.quantity, Decimal("3.000"))
+        self.assertEqual(pr.primary_line.quantity, Decimal("3.000"))

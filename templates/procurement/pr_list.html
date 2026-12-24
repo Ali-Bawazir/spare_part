@@ -24,15 +24,20 @@
 <div class="mms-card">
   <div class="mms-table-wrap">
     <table class="mms-table">
-      <thead><tr><th>{% trans "Request" %}</th><th>WO</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th><th>{% trans "Stage" %}</th><th>{% trans "Linked PO" %}</th><th></th></tr></thead>
+      <thead><tr><th>{% trans "Request" %}</th><th>WO</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Ordered" %}</th><th>{% trans "Received" %}</th><th>{% trans "Status" %}</th><th>{% trans "Stage" %}</th><th>{% trans "Linked PO" %}</th><th></th></tr></thead>
       <tbody>
-      {% for r in requests %}
+      {# One row per line: a request may hold several parts, and each
+         line is a separate demand with its own state. #}
+      {% for row in request_rows %}
+      {% with r=row.pr line=row.line %}
       <tr style="cursor:pointer" onclick="window.location='{% url 'pr_detail' r.pk %}'">
         <td>{% if r.number %}{{ r.number }}{% else %}#{{ r.id }}{% endif %}</td>
-        <td>{% if r.work_order %}{% if perm_view_work_orders %}<a href="{% url 'work_order_detail' r.work_order_id %}">WO-{{ r.work_order.number }}</a>{% else %}WO-{{ r.work_order.number }}{% endif %}{% else %}—{% endif %}</td>
-        <td>{{ r.part.sku }}</td>
-        <td>{{ r.quantity }}</td>
-        <td><span class="{{ r.status|pr_status_badge_class }}">{{ r.get_status_display }}</span></td>
+        <td>{% if line.work_order %}{% if perm_view_work_orders %}<a href="{% url 'work_order_detail' line.work_order_id %}">WO-{{ line.work_order.number }}</a>{% else %}WO-{{ line.work_order.number }}{% endif %}{% else %}—{% endif %}</td>
+        <td>{{ line.part.sku }}</td>
+        <td>{{ line.quantity }}</td>
+        <td>{{ line.quantity_ordered }}</td>
+        <td>{{ line.quantity_received }}</td>
+        <td><span class="{{ line.status|pr_line_status_badge_class }}">{{ line.get_status_display }}</span></td>
 
         <td>
           {% with stage=stages|dict_get:r.pk %}
@@ -41,11 +46,11 @@
         </td>
 
         <td>
-          {% if r.purchase_order %}
-            <a href="{% url 'purchase_order_detail' r.purchase_order.pk %}">{{ r.purchase_order.po_number }}</a>
-          {% else %}
-            —
-          {% endif %}
+          {% with orders=r.orders %}
+            {% for po in orders %}
+              <a href="{% url 'purchase_order_detail' po.pk %}">{{ po.po_number }}</a>{% if not forloop.last %}, {% endif %}
+            {% endfor %}
+          {% endwith %}
         </td>
         <td onclick="event.stopPropagation()">
           {% if perm_procurement_officer_update %}
@@ -61,7 +66,8 @@
           {% endif %}
         </td>
       </tr>
-      {% empty %}<tr><td colspan="7" class="mms-empty">{% trans "No requests." %}</td></tr>{% endfor %}
+      {% endwith %}
+      {% empty %}<tr><td colspan="9" class="mms-empty">{% trans "No requests." %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>

@@ -220,7 +220,7 @@
   <div class="mms-card-body">
     <ul>
       {% for pr in recent_prs %}
-      <li>PR #{{ pr.pk }} — {{ pr.part.sku }} x{{ pr.quantity }} — {{ pr.created_at|mms_date }}</li>
+      <li>{{ pr.number|default:"PR #" }}{{ pr.pk }} — {% for line in pr.lines.all %}{{ line.part.sku }} x{{ line.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %} — {{ pr.created_at|mms_date }}</li>
       {% endfor %}
     </ul>
   </div>

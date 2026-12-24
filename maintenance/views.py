@@ -490,7 +490,9 @@ def dashboard(request):
         ctx["supply_low_stock"] = low_stock_count
 
         # Queue items
-        ctx["supply_queue_pr"] = PurchaseRequest.objects.filter(status=PurchaseRequest.Status.PENDING).order_by("-created_at")[:10]
+        ctx["supply_queue_pr"] = PurchaseRequest.objects.filter(
+            status=PurchaseRequest.Status.PENDING,
+        ).prefetch_related("lines__part").order_by("-created_at")[:10]
         ctx["supply_queue_ero_draft"] = ExternalRepairOrder.objects.filter(status=ExternalRepairOrder.Status.DRAFT).order_by("-created_at")[:10]
         ctx["supply_queue_ero_sent"] = ExternalRepairOrder.objects.filter(status=ExternalRepairOrder.Status.SENT_TO_VENDOR).order_by("-created_at")[:10]
         ctx["supply_queue_ero_returned"] = ExternalRepairOrder.objects.filter(status=ExternalRepairOrder.Status.RETURNED).order_by("-created_at")[:10]
@@ -807,9 +809,13 @@ def machine_detail(request, pk):
         Q(machine=machine) | Q(component=machine)
     ).select_related("machine", "component").order_by("-created_at")[:20]
 
+    # The machine moved to the request's lines, so the requests that
+    # concern this machine are the ones with a line for it.
     related_prs = PurchaseRequest.objects.filter(
-        Q(machine=machine) | Q(component=machine)
-    ).select_related("machine", "component", "part", "supplier").order_by("-created_at")[:50]
+        Q(lines__machine=machine) | Q(lines__component=machine)
+    ).select_related("supplier").prefetch_related(
+        "lines__part", "lines__machine", "lines__component",
+    ).distinct().order_by("-created_at")[:50]
 
     # Cost rollup for the Costs tab (Phase 3). Live aggregation from
     # the CostTransaction ledger. Same shape for machines and components.
@@ -1710,7 +1716,11 @@ def work_order_detail(request, pk):
             "date": m["created_at"].strftime("%b %d, %Y %I:%M %p"),
         }
     last_prices_json = json.dumps(last_prices_by_part)
-    linked_prs = wo.purchase_requests.select_related("part", "supplier")[:25]
+    # A request names its parts on its lines, so the work order's
+    # requests are the ones its lines belong to.
+    linked_prs = PurchaseRequest.objects.filter(
+        lines__work_order=wo,
+    ).select_related("supplier").prefetch_related("lines__part").distinct()[:25]
     active_conflict = None
     emergency_blocks_resume = False
     if request.user.role == User.Role.TECHNICIAN and wo.assigned_technician_id == request.user.id:
@@ -1943,11 +1953,18 @@ def work_order_detail(request, pk):
         # warehouse-issue panel can render an "On order — ETA <date>"
         # badge when free stock is zero but a PO is already in flight.
         linked_pr = _pr_by_part.get(line.part_id)
-        linked_po = (
-            linked_pr.purchase_order
-            if linked_pr and getattr(linked_pr, "purchase_order_id", None)
-            else None
-        )
+        # A request may be answered by several orders; the panel shows the
+        # one that is still in flight.
+        linked_po = None
+        if linked_pr is not None:
+            for candidate in linked_pr.orders:
+                if candidate.status in (
+                    PurchaseOrder.Status.DRAFT,
+                    PurchaseOrder.Status.SENT,
+                    PurchaseOrder.Status.PARTIAL_RECEIVED,
+                ):
+                    linked_po = candidate
+                    break
         eta_date = (
             getattr(linked_po, "expected_delivery", None)
             if linked_po
@@ -2111,7 +2128,7 @@ def work_order_detail(request, pk):
                 work_order=wo,
                 status=PartShortageReport.Status.CLOSED,
                 shortage_qty__gt=0,
-                purchase_requests__isnull=True,
+                purchase_request_lines__isnull=True,
             ).distinct().select_related("part").order_by("-reviewed_at"),
             "can_create_pr_from_shortage": request.user.role in (
                 User.Role.MANAGER, User.Role.PROCUREMENT, User.Role.SUPER_ADMIN,
@@ -3388,9 +3405,10 @@ def supplier_detail(request, pk):
     supplier = get_object_or_404(Supplier, pk=pk)
 
     linked_parts = supplier.parts.order_by("name")[:50]
-    recent_prs = supplier.purchase_requests.filter(
-        status=PurchaseRequest.Status.PENDING
-    ).order_by("-created_at")[:10]
+    recent_prs = PurchaseRequest.objects.filter(
+        supplier=supplier,
+        status=PurchaseRequest.Status.PENDING,
+    ).prefetch_related("lines__part").order_by("-created_at")[:10]
 
     # Repair history (FK match; vendor_name snapshot rows with NULL FK
     # are surfaced too, marked "(legacy)").
@@ -3644,9 +3662,12 @@ def spare_part_detail(request, pk):
         .order_by("-created_at")[:10]
     )
 
-    recent_prs = part.purchase_requests.filter(
-        status=PurchaseRequest.Status.PENDING
-    ).order_by("-created_at")[:5]
+    # The part moved to the request's lines, so the requests that want
+    # this part are the ones with a line for it.
+    recent_prs = PurchaseRequest.objects.filter(
+        lines__part=part,
+        status=PurchaseRequest.Status.PENDING,
+    ).select_related("supplier").distinct().order_by("-created_at")[:5]
 
     tool_pool_summary = None
     if part.item_type == SparePart.ItemType.REUSABLE_TOOL:

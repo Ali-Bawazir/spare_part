@@ -56,7 +56,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         from procurement.models import (
             PurchaseOrder, PurchaseOrderAllocation, PurchaseOrderItem,
-            PurchaseRequest,
+            PurchaseRequest, PurchaseRequestLine,
         )
 
         only_part = (options.get("part") or "").strip()
@@ -104,15 +104,15 @@ class Command(BaseCommand):
         )
 
         requested = {}
-        for pr in PurchaseRequest.objects.select_related("part").exclude(
-            status=PurchaseRequest.Status.CANCELLED
-        ):
-            if only_part and pr.part.sku != only_part:
+        for pr_line in PurchaseRequestLine.objects.select_related(
+            "part", "purchase_request"
+        ).exclude(purchase_request__status=PurchaseRequest.Status.CANCELLED):
+            if only_part and pr_line.part.sku != only_part:
                 continue
-            if only_wo and pr.work_order_id != only_wo:
+            if only_wo and pr_line.work_order_id != only_wo:
                 continue
-            requested.setdefault(pr.part_id, [pr.part.sku, ZERO])[1] += (
-                pr.quantity or ZERO
+            requested.setdefault(pr_line.part_id, [pr_line.part.sku, ZERO])[1] += (
+                pr_line.quantity or ZERO
             )
 
         ordered = {}
@@ -159,36 +159,56 @@ class Command(BaseCommand):
         def note(code, subject, detail):
             problems.append((code, subject, detail))
 
-        # A request says it was ordered, but nothing was ever promised.
-        for pr in PurchaseRequest.objects.exclude(
-            status__in=[
+        # A request line says it was ordered, but nothing was ever
+        # promised for it.
+        for pr_line in PurchaseRequestLine.objects.exclude(
+            purchase_request__status__in=[
                 PurchaseRequest.Status.PENDING,
                 PurchaseRequest.Status.CANCELLED,
             ]
         ):
             if not PurchaseOrderAllocation.objects.filter(
-                purchase_request=pr
+                purchase_request_line=pr_line
             ).exists():
+                pr = pr_line.purchase_request
                 note(
                     "request-ordered-without-allocation",
-                    f"PR #{pr.pk} ({pr.part.sku if pr.part_id else '?'})",
+                    f"{pr.number or ('PR #%s' % pr.pk)} line #{pr_line.pk} "
+                    f"({pr_line.part.sku if pr_line.part_id else '?'})",
                     "the request says it was converted to an order, but no "
-                    "allocation points at it — the quantity has nowhere to "
-                    "land and nothing can be issued to the work order",
+                    "allocation points at the line — the quantity has "
+                    "nowhere to land and nothing can be issued to the work "
+                    "order",
                 )
 
-        # A request says nothing is on order, but something is.
-        for pr in PurchaseRequest.objects.filter(
-            status=PurchaseRequest.Status.PENDING
+        # A request line says nothing is on order, but something is.
+        for pr_line in PurchaseRequestLine.objects.filter(
+            purchase_request__status=PurchaseRequest.Status.PENDING
         ):
             if PurchaseOrderAllocation.objects.filter(
-                purchase_request=pr
+                purchase_request_line=pr_line
             ).exists():
+                pr = pr_line.purchase_request
                 note(
                     "request-pending-with-allocation",
-                    f"PR #{pr.pk} ({pr.part.sku if pr.part_id else '?'})",
+                    f"{pr.number or ('PR #%s' % pr.pk)} line #{pr_line.pk} "
+                    f"({pr_line.part.sku if pr_line.part_id else '?'})",
                     "the request says nothing is on order, but an "
                     "allocation promises its quantity",
+                )
+
+        # A line whose stored status disagrees with its own quantities.
+        for pr_line in PurchaseRequestLine.objects.select_related(
+            "part", "purchase_request"
+        ):
+            derived = pr_line.derived_status
+            if derived != pr_line.status:
+                note(
+                    "line-status-disagrees-with-its-quantities",
+                    f"{pr_line.purchase_request.number or ('PR #%s' % pr_line.purchase_request_id)}"
+                    f" line #{pr_line.pk} ({pr_line.part.sku if pr_line.part_id else '?'})",
+                    f"the line says {pr_line.status} but its quantities say "
+                    f"{derived}",
                 )
 
         for alloc in PurchaseOrderAllocation.objects.select_related(

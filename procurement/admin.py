@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 
 from mms.admin_mixins import MMSAdminPermission
 
-from .models import PurchaseRequest, Supplier
+from .models import PurchaseRequest, PurchaseRequestLine, Supplier
 
 
 @admin.register(Supplier)
@@ -58,30 +58,56 @@ class SupplierAdmin(MMSAdminPermission, admin.ModelAdmin):
 @admin.register(PurchaseRequest)
 class PurchaseRequestAdmin(MMSAdminPermission, admin.ModelAdmin):
     list_display = (
-        "id",
-        "part",
-        "quantity",
+        "number",
         "status",
-        "work_order",
+        "line_summary",
         "supplier",
-        "unit_price",
         "created_by",
         "handled_by",
         "created_at",
     )
     list_filter = ("status",)
     search_fields = (
+        "number",
         "notes",
-        "part__sku",
-        "part__name",
+        "lines__part__sku",
+        "lines__part__name",
         "created_by__username",
         "handled_by__username",
     )
-    readonly_fields = ("created_at", "updated_at")
-    raw_id_fields = ("part", "work_order", "created_by", "handled_by")
+    readonly_fields = ("created_at", "updated_at", "number")
+    raw_id_fields = ("created_by", "handled_by")
     autocomplete_fields = ("supplier",)
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
+
+    @admin.display(description=_("Parts"))
+    def line_summary(self, obj):
+        """What the request asks for, in one line."""
+        return ", ".join(
+            f"{line.part.sku} x{line.quantity}" for line in obj.lines.all()
+        )
+
+
+@admin.register(PurchaseRequestLine)
+class PurchaseRequestLineAdmin(MMSAdminPermission, admin.ModelAdmin):
+    list_display = (
+        "purchase_request",
+        "part",
+        "quantity",
+        "status",
+        "work_order",
+        "unit_price",
+    )
+    list_filter = ("status",)
+    search_fields = (
+        "purchase_request__number",
+        "part__sku",
+        "part__name",
+    )
+    raw_id_fields = ("purchase_request", "part", "work_order")
+    autocomplete_fields = ("purchase_request",)
+    ordering = ("purchase_request", "pk")
 
     fieldsets = (
         (

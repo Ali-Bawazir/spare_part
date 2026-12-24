@@ -78,10 +78,6 @@ def orders_of_request(pr: PurchaseRequest) -> list[PurchaseOrder]:
         po = allocation.purchase_order_item.purchase_order
         if po is not None and all(existing.pk != po.pk for existing in orders):
             orders.append(po)
-    if not orders:
-        po = getattr(pr, "purchase_order", None)
-        if po is not None:
-            orders.append(po)
     return orders
 
 
@@ -113,12 +109,26 @@ def flow_for_pr(pr: PurchaseRequest) -> list[dict]:
     """The state of every step, seen from the request."""
     steps = []
 
-    # 1. The request itself.
+    # 1. The request itself — what it asks for, line by line.
+    request_lines = list(pr.lines.select_related("part").all())
+    if len(request_lines) == 1:
+        request_label = "%(sku)s × %(qty)s" % {
+            "sku": request_lines[0].part.sku if request_lines[0].part_id else "—",
+            "qty": request_lines[0].quantity,
+        }
+    else:
+        request_label = ", ".join(
+            "%(sku)s × %(qty)s" % {
+                "sku": line.part.sku if line.part_id else "—",
+                "qty": line.quantity,
+            }
+            for line in request_lines
+        )
     steps.append(_step(
         "request", DONE,
-        "#%(id)s · %(sku)s × %(qty)s" % {
-            "id": pr.pk, "sku": pr.part.sku if pr.part_id else "—",
-            "qty": pr.quantity,
+        "%(number)s · %(items)s" % {
+            "number": pr.number or "#%d" % pr.pk,
+            "items": request_label,
         },
         reverse("pr_detail", kwargs={"pk": pr.pk}),
     ))
@@ -208,15 +218,21 @@ def flow_for_pr(pr: PurchaseRequest) -> list[dict]:
                 reverse("purchase_order_detail", kwargs={"pk": po.pk}),
             ))
 
-        # 6. Cost booked against the work order.
-        if pr.work_order_id:
+        # 6. Cost booked against the work order. The work order is the
+        #    one the request's lines are for.
+        _wo = None
+        for _line in pr.lines.select_related("work_order").all():
+            if _line.work_order_id:
+                _wo = _line.work_order
+                break
+        if _wo is not None:
             steps.append(_step(
                 "cost", DONE if received else WAITING,
                 _("%(value)s booked to %(wo)s") % {
                     "value": _money(po.total_received_value),
-                    "wo": "WO-%s" % pr.work_order.number,
+                    "wo": "WO-%s" % _wo.number,
                 },
-                reverse("work_order_detail", kwargs={"pk": pr.work_order_id}),
+                reverse("work_order_detail", kwargs={"pk": _wo.pk}),
             ))
         else:
             steps.append(_step(
@@ -232,7 +248,7 @@ def flow_for_pr(pr: PurchaseRequest) -> list[dict]:
 
 def flow_for_po(po: PurchaseOrder) -> list[dict]:
     """The state of every step, seen from the order."""
-    prs = list(po.purchase_requests.all())
+    prs = list(po.linked_requests)
     ordered = sum((i.ordered_qty or Decimal("0")) for i in po.items.all())
     received = sum((i.received_qty or Decimal("0")) for i in po.items.all())
 

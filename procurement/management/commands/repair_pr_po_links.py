@@ -32,7 +32,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from procurement.models import PurchaseOrder, PurchaseRequest
+from procurement.models import PurchaseOrder, PurchaseRequest, PurchaseRequestLine
 
 
 class Command(BaseCommand):
@@ -77,18 +77,26 @@ class Command(BaseCommand):
             self.stderr.write("--po needs --pr: a link needs both sides.")
             return
 
+        # A request line claims an order when its request's status says
+        # so, but the link IS the allocation — a line with no allocation
+        # has nothing on order, whatever the header says.
         broken = list(
-            PurchaseRequest.objects.filter(
-                status__in=(
+            PurchaseRequestLine.objects.filter(
+                purchase_request__status__in=(
                     PurchaseRequest.Status.CONVERTED_TO_PO,
                     PurchaseRequest.Status.PARTIALLY_FULFILLED,
                     PurchaseRequest.Status.FULFILLED,
                 ),
-                purchase_order__isnull=True,
-            ).select_related("part", "supplier", "work_order").order_by("id")
+                po_allocations__isnull=True,
+            ).select_related(
+                "part", "work_order", "purchase_request",
+                "purchase_request__supplier",
+                "purchase_request__created_by",
+            ).order_by("id")
         )
         if only_pr is not None:
-            broken = [pr for pr in broken if pr.pk == only_pr]
+            broken = [pr_line for pr_line in broken
+                      if pr_line.purchase_request_id == only_pr]
 
         if not broken:
             self.stdout.write(self.style.SUCCESS(
@@ -97,25 +105,29 @@ class Command(BaseCommand):
             return
 
         self.stdout.write(self.style.WARNING(
-            "%d purchase request(s) claim an order but carry no link:" % len(broken)
+            "%d request line(s) claim an order but carry no link:" % len(broken)
         ))
 
         linked = 0
-        for pr in broken:
+        for pr_line in broken:
+            pr = pr_line.purchase_request
             self.stdout.write("")
-            self.stdout.write("  PR #%s — %s" % (
-                pr.pk, pr.part.sku if pr.part_id else "?",
+            self.stdout.write("  %s line #%s — %s" % (
+                pr.number or ("PR #%s" % pr.pk), pr_line.pk,
+                pr_line.part.sku if pr_line.part_id else "?",
             ))
             self.stdout.write("    status      : %s" % pr.get_status_display())
-            self.stdout.write("    quantity    : %s" % pr.quantity)
+            self.stdout.write("    quantity    : %s" % pr_line.quantity)
             self.stdout.write("    requested   : %s" % (
                 pr.created_by.get_full_name() or pr.created_by.username
             ))
             self.stdout.write("    created     : %s" % pr.created_at)
-            if pr.work_order_id:
-                self.stdout.write("    work order  : WO-%s" % pr.work_order.number)
+            if pr_line.work_order_id:
+                self.stdout.write(
+                    "    work order  : WO-%s" % pr_line.work_order.number
+                )
 
-            candidates, reasons = self._candidates(pr, options["days"])
+            candidates, reasons = self._candidates(pr_line, options["days"])
 
             if only_po is not None:
                 candidates = [po for po in candidates if po.pk == only_po]
@@ -133,26 +145,29 @@ class Command(BaseCommand):
                     self.stdout.write("         %s — %s" % (
                         po.po_number, reasons.get(po.pk, ""),
                     ))
-                self.stdout.write("       link it with --pr %s --po <id> --apply" % pr.pk)
+                self.stdout.write(
+                    "       link it with --pr %s --po <id> --apply" % pr.pk
+                )
                 continue
 
             po = candidates[0]
             self.stdout.write("    -> %s (%s)" % (po.po_number, reasons.get(po.pk, "")))
-            self._report_differences(pr, po)
+            self._report_differences(pr_line, po)
 
             if not apply:
                 self.stdout.write("       not changed (use --apply)")
                 continue
 
             with transaction.atomic():
-                fresh = PurchaseRequest.objects.select_for_update().get(pk=pr.pk)
-                if fresh.purchase_order_id is not None:
+                fresh = PurchaseRequestLine.objects.select_for_update().get(
+                    pk=pr_line.pk
+                )
+                if fresh.po_allocations.exists():
                     self.stdout.write(self.style.ERROR(
                         "       the request was linked in the meantime; skipped."
                     ))
                     continue
-                # The allocation is what the receipt and the cost follow;
-                # the link is kept for the history.
+                # The allocation is what the receipt and the cost follow.
                 from procurement.allocation import allocate
 
                 item = po.items.filter(part=fresh.part).first()
@@ -165,7 +180,8 @@ class Command(BaseCommand):
                     allocate(
                         item=item,
                         quantity=fresh.quantity,
-                        purchase_request=fresh,
+                        purchase_request=fresh.purchase_request,
+                        purchase_request_line=fresh,
                         work_order=fresh.work_order,
                         note="repaired link",
                     )
@@ -174,10 +190,12 @@ class Command(BaseCommand):
                         "       the request could not be allocated: %s" % exc,
                     ))
                     continue
-                fresh.purchase_order = po
-                fresh.save(update_fields=["purchase_order", "updated_at"])
+                fresh.sync_status()
+                fresh.purchase_request.sync_status()
             self.stdout.write(self.style.SUCCESS(
-                "       linked PR #%s to %s" % (pr.pk, po.po_number)
+                "       linked %s line #%s to %s" % (
+                    pr.number or ("PR #%s" % pr.pk), pr_line.pk, po.po_number,
+                )
             ))
             linked += 1
 
@@ -189,7 +207,7 @@ class Command(BaseCommand):
 
     # --- the matching ------------------------------------------------------
 
-    def _candidates(self, pr: PurchaseRequest, days: int):
+    def _candidates(self, pr_line, days: int):
         """The orders that could be the one this request became.
 
         Two signals count, and both have to be there:
@@ -202,6 +220,7 @@ class Command(BaseCommand):
         On top of that the order must be unclaimed, without a receipt,
         and created after the request.
         """
+        pr = pr_line.purchase_request
         window_start = pr.created_at
         window_end = pr.created_at + timedelta(days=days)
 
@@ -217,13 +236,19 @@ class Command(BaseCommand):
         for po in orders:
             # An order that is already claimed, or that has been
             # received against, is not ours to link.
-            if po.purchase_requests.exists():
+            if po.linked_requests.exists():
+                continue
+            # A request that claims the order in its own (deprecated)
+            # column holds it too — the order is not ours to take.
+            if PurchaseRequest.objects.filter(
+                purchase_order=po
+            ).exclude(pk=pr.pk).exists():
                 continue
             if any((i.received_qty or Decimal("0")) > 0 for i in po.items.all()):
                 continue
 
             named = self._names_the_request(po, pr)
-            same_part = self._covers_the_part(po, pr)
+            same_part = self._covers_the_part(po, pr_line)
             if named:
                 candidates.append(po)
                 reasons[po.pk] = "it names the request (%s)" % po.invoice_ref
@@ -243,22 +268,23 @@ class Command(BaseCommand):
         ]
         return any(re.search(p, reference) for p in patterns)
 
-    def _covers_the_part(self, po: PurchaseOrder, pr: PurchaseRequest) -> bool:
-        if not pr.part_id:
+    def _covers_the_part(self, po: PurchaseOrder, pr_line) -> bool:
+        if not pr_line.part_id:
             return False
         covered = sum(
             (i.ordered_qty or Decimal("0"))
             for i in po.items.all()
-            if i.part_id == pr.part_id
+            if i.part_id == pr_line.part_id
         )
-        return covered >= (pr.quantity or Decimal("0"))
+        return covered >= (pr_line.quantity or Decimal("0"))
 
     # --- the differences ---------------------------------------------------
 
-    def _report_differences(self, pr: PurchaseRequest, po: PurchaseOrder) -> None:
+    def _report_differences(self, pr_line, po: PurchaseOrder) -> None:
         """What does not match between the request and the order."""
+        pr = pr_line.purchase_request
         lines = {i.part_id: i for i in po.items.all()}
-        line = lines.get(pr.part_id)
+        line = lines.get(pr_line.part_id)
         if line is None:
             ordered_parts = ", ".join(
                 f"{i.part.sku if i.part_id else '?'} × {i.ordered_qty}"
@@ -266,17 +292,17 @@ class Command(BaseCommand):
             )
             self.stdout.write(self.style.WARNING(
                 "       note: the order carries %s, not the requested %s."
-                % (ordered_parts, pr.part.sku if pr.part_id else "?")
+                % (ordered_parts, pr_line.part.sku if pr_line.part_id else "?")
             ))
             self.stdout.write(
                 "       the link is restored as asked; the part on the order "
                 "is a decision for the procurement officer."
             )
             return
-        if (line.ordered_qty or Decimal("0")) != (pr.quantity or Decimal("0")):
+        if (line.ordered_qty or Decimal("0")) != (pr_line.quantity or Decimal("0")):
             self.stdout.write(self.style.WARNING(
                 "       note: the order asks for %s, the request for %s."
-                % (line.ordered_qty, pr.quantity)
+                % (line.ordered_qty, pr_line.quantity)
             ))
         if pr.supplier_id and po.supplier_id and pr.supplier_id != po.supplier_id:
             self.stdout.write(self.style.WARNING(

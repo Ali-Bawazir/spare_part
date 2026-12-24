@@ -28,20 +28,20 @@
                     </tr>
                 </thead>
                 <tbody>
-                {% for pr in candidates %}
+                {% for line in candidates %}
                     <tr>
                         <td>
-                            <input type="checkbox" name="pr_ids" value="{{ pr.pk }}"
-                                   id="pr-{{ pr.pk }}"
-                                   aria-label="{% trans 'Link request %(pk)s' %} % {'pk': pr.pk}">
+                            <input type="checkbox" name="pr_ids" value="{{ line.pk }}"
+                                   id="pr-{{ line.pk }}"
+                                   aria-label="{% trans 'Link request %(pk)s' %} % {'pk': line.purchase_request_id}">
                         </td>
-                        <td><label for="pr-{{ pr.pk }}">PR #{{ pr.pk }}</label></td>
-                        <td>{{ pr.part.sku }} — {{ pr.part.name }}</td>
-                        <td>{{ pr.quantity }}</td>
-                        <td>{{ open_qty_by_part|get_item:pr.part_id }}</td>
+                        <td><label for="pr-{{ line.pk }}">{{ line.purchase_request.number|default:"PR #" }}{{ line.purchase_request_id }}</label></td>
+                        <td>{{ line.part.sku }} — {{ line.part.name }}</td>
+                        <td>{{ line.quantity }}</td>
+                        <td>{{ open_qty_by_part|get_item:line.part_id }}</td>
                         <td>
-                            {% if pr.work_order %}
-                                <a href="{% url 'work_order_detail' pr.work_order.pk %}">WO-{{ pr.work_order.number }}</a>
+                            {% if line.work_order %}
+                                <a href="{% url 'work_order_detail' line.work_order.pk %}">WO-{{ line.work_order.number }}</a>
                             {% else %}
                                 <span class="text-muted">—</span>
                             {% endif %}

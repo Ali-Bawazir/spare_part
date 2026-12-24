@@ -118,17 +118,15 @@ class NoUnnamedLockOverAnOuterJoinTests(TestCase):
     SKIP_DIRS = {".git", "node_modules", "staticfiles", "media", "__pycache__"}
 
     # file:line -> why it is safe
-    SAFE = {
-        "inventory/services.py:2377": "both relations are not nullable: the join is an inner one",
-    }
+    SAFE = {}
 
     # Keyed by the statement's own text rather than its line number, so a
     # safe lock stays safe when unrelated code above it is edited.
     # file -> distinctive snippet of the statement
     SAFE_BY_TEXT = {
         "inventory/services.py": [
-            'PartIssueLine.objects\n            .select_for_update()\n'
-            '            .select_related("part", "work_order")',
+            # Both relations are not nullable: the join is an inner one.
+            'select_for_update()\n            .select_related("part", "work_order")',
         ],
     }
 

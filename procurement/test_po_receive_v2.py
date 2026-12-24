@@ -37,6 +37,7 @@ from procurement.models import (
     PurchaseRequest,
     Supplier,
 )
+from procurement.factories import make_request
 
 
 def _to_decimal(value) -> Decimal:
@@ -99,7 +100,7 @@ class PurchaseOrderReceiveV2Tests(TestCase):
             machine=self.machine, created_by=self.manager,
             lifecycle_status=WorkOrder.LifecycleStatus.ASSIGNED,
         )
-        self.pr = PurchaseRequest.objects.create(
+        self.pr = make_request(
             part=self.part_a, work_order=self.wo,
             quantity=Decimal("10"), status=PurchaseRequest.Status.CONVERTED_TO_PO,
             created_by=self.procurement, purchase_order=self.po,

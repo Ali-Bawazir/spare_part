@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 
 from maintenance.services import log_audit
 
-from .models import PurchaseRequest
+from .models import PurchaseRequest, PurchaseRequestLine
 from mms.utils.time import format_date
 
 
@@ -30,15 +30,12 @@ def auto_create_pr_for_shortage(*, report, decision, actor) -> PurchaseRequest |
         return None
 
     existing = PurchaseRequest.objects.filter(
-        source_shortage_report=report,
+        lines__source_shortage_report=report,
     ).first()
     if existing is not None:
         return existing
 
     pr = PurchaseRequest.objects.create(
-        part=report.part,
-        work_order=report.work_order,
-        quantity=decision.approved_procurement_qty,
         notes=_(
             "Auto-created from shortage decision #%(decision_pk)s "
             "(qty requested: %(qty_requested)s, "
@@ -50,6 +47,12 @@ def auto_create_pr_for_shortage(*, report, decision, actor) -> PurchaseRequest |
         },
         status=PurchaseRequest.Status.PENDING,
         created_by=actor,
+    )
+    PurchaseRequestLine.objects.create(
+        purchase_request=pr,
+        part=report.part,
+        work_order=report.work_order,
+        quantity=decision.approved_procurement_qty,
         source_shortage_report=report,
     )
     log_audit(
@@ -67,12 +70,12 @@ def auto_create_pr_for_shortage(*, report, decision, actor) -> PurchaseRequest |
     # The SHORTAGE blocker resolves when the PR transitions to FULFILLED
     # (see procurement/views.py purchase_order_receive and the SHORTAGE_FULFILLED
     # event emitter wired there).
-    if pr.work_order_id and report is not None:
+    if report.work_order_id and report is not None:
         try:
             from maintenance.models import WorkOrderBlocker
             from maintenance.services_blocker import WorkOrderBlockerService
             WorkOrderBlockerService.open_blocker(
-                work_order=pr.work_order,
+                work_order=report.work_order,
                 kind=WorkOrderBlocker.Kind.SHORTAGE,
                 external_obj=report,
                 opened_by=actor,
@@ -89,6 +92,92 @@ def auto_create_pr_for_shortage(*, report, decision, actor) -> PurchaseRequest |
             )
     return pr
 
+
+
+@transaction.atomic
+def cancel_purchase_request(*, pr, actor, reason: str = "") -> PurchaseRequest:
+    """Withdraw a request that is no longer needed.
+
+    Only a request with nothing on order can be withdrawn this way: once a
+    line is on a purchase order, the commitment is the supplier's, and
+    undoing it is cancelling the order — a decision for the procurement
+    officer, not for the manager who raised the request.
+
+    The lines keep their history; only the request's state changes.
+    """
+    from .models import PurchaseRequestLine
+
+    committed = PurchaseRequestLine.objects.filter(
+        purchase_request=pr,
+    ).exclude(
+        po_allocations__isnull=True,
+    )
+    if committed.exists():
+        raise ValueError(
+            _("Part of this request is already on a purchase order. "
+              "Cancel the order instead — the supplier has been asked "
+              "for it.")
+        )
+    if pr.status == PurchaseRequest.Status.CANCELLED:
+        return pr
+
+    pr.status = PurchaseRequest.Status.CANCELLED
+    pr.handled_by = actor
+    pr.save(update_fields=["status", "handled_by", "updated_at"])
+    PurchaseRequestLine.objects.filter(purchase_request=pr).update(
+        status=PurchaseRequestLine.Status.CANCELLED,
+    )
+    log_audit(
+        actor=actor, action="purchase_request_cancelled",
+        entity="PurchaseRequest", object_id=str(pr.pk),
+        payload={"reason": reason[:200]},
+    )
+    return pr
+
+
+@transaction.atomic
+def edit_purchase_request_lines(
+    *, pr, lines_to_save, lines_to_delete, actor, reason: str = "",
+) -> PurchaseRequest:
+    """Change what a request asks for.
+
+    A line may be added, removed or given a different quantity. What a
+    line may not do is fall below what is already committed to an order —
+    that quantity belongs to the supplier now, and only changing the order
+    can release it.
+
+    A line with nothing committed may be removed outright.
+    """
+    from procurement.allocation import allocated_for_line, revise_request_quantity
+    from .models import PurchaseRequestLine
+
+    for line in lines_to_delete:
+        if allocated_for_line(line) > 0:
+            raise ValueError(
+                _("%(sku)s is already on a purchase order and cannot be "
+                  "removed from the request.") % {"sku": line.part.sku}
+            )
+        line.delete()
+
+    for line, new_quantity in lines_to_save:
+        if new_quantity is None:
+            continue
+        # The quantity the line had is read from the database, not from
+        # the form: a bound form has already put the posted quantity on
+        # the instance it was given.
+        current = (
+            PurchaseRequestLine.objects.values_list("quantity", flat=True)
+            .get(pk=line.pk)
+        )
+        if new_quantity != current:
+            revise_request_quantity(
+                line=line, new_quantity=new_quantity, actor=actor,
+                reason=reason or "request edited",
+            )
+
+    pr.refresh_from_db()
+    pr.sync_status()
+    return pr
 
 import logging
 log = logging.getLogger(__name__)

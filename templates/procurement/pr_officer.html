@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block title %}Supply update{% endblock %}
-{% block page_heading %}{% if pr.number %}{{ pr.number }}{% else %}PR #{{ pr.id }}{% endif %} — {{ pr.part }}{% endblock %}
+{% block page_heading %}{% if pr.number %}{{ pr.number }}{% else %}PR #{{ pr.id }}{% endif %} — {% trans "Supply update" %}{% endblock %}
 {% block content %}
 <div class="mms-card mms-form-stack">
   <div class="mms-card-body">
@@ -9,6 +9,28 @@
       {% csrf_token %}
       {{ form.as_p }}
       <button type="button" onclick="document.getElementById('addSupplierModal').style.display='block'">{% trans "+ Add New Supplier" %}</button>
+
+      {# ---- The prices, one per line. What the business asked for is
+             shown, not edited — the officer sets the price. ---- #}
+      <div class="mms-form-row" style="margin-top:1rem">
+        <label style="font-weight:600">{% trans "Prices" %}</label>
+        <table class="mms-table">
+          <thead><tr>
+            <th>{% trans "Part" %}</th>
+            <th>{% trans "Qty asked" %}</th>
+            <th>{% trans "Unit price" %}</th>
+          </tr></thead>
+          <tbody>
+            {% for line_form in formset %}
+            <tr>
+              <td>{{ line_form.part }}</td>
+              <td>{{ line_form.quantity }}</td>
+              <td>{{ line_form.unit_price }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
 
       <div class="mms-form-row" style="margin-top:1rem;padding-top:1rem;border-top:1px dashed #e5e7eb">
         <small class="form-text text-muted" style="color:#6b7280;margin-bottom:0.5rem;display:block">

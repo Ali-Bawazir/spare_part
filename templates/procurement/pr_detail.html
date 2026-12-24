@@ -75,34 +75,60 @@
 {% endif %}
 
 <div class="mms-card" style="margin-bottom:1rem">
+    <div class="mms-card-header"><h5>{% trans "Requested items" %}</h5></div>
+    <div class="mms-card-body">
+        <table class="mms-table">
+            <thead><tr>
+                <th>{% trans "Part" %}</th>
+                <th>{% trans "Qty" %}</th>
+                <th>{% trans "Ordered" %}</th>
+                <th>{% trans "Received" %}</th>
+                <th>{% trans "Issued" %}</th>
+                <th>{% trans "Status" %}</th>
+                <th>{% trans "For" %}</th>
+                <th>{% trans "Unit Price" %}</th>
+            </tr></thead>
+            <tbody>
+            {% for line in request_lines %}
+                <tr>
+                    <td>
+                        {% part_primary_image line.part as img %}
+                        {% if img %}
+                        <a href="{{ img }}" target="_blank" rel="noopener" title={% trans "Click to view full size in new tab" %} style="display:inline-block;">
+                            <img src="{{ img }}" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px;">
+                        </a>
+                        {% endif %}
+                        <a href="{% url 'spare_part_detail' line.part.pk %}">{{ line.part.name }}</a>
+                        <small class="text-muted">({{ line.part.sku }})</small>
+                    </td>
+                    <td>{{ line.quantity }} {{ line.part.unit }}</td>
+                    <td>{{ line.quantity_ordered }}</td>
+                    <td>{{ line.quantity_received }}</td>
+                    <td>{{ line.quantity_issued }}</td>
+                    <td><span class="{{ line.status|pr_line_status_badge_class }}">{{ line.get_status_display }}</span></td>
+                    <td>
+                        {% if line.work_order %}
+                            <a href="{% url 'work_order_detail' line.work_order.pk %}">WO-{{ line.work_order.number }}</a>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td>{{ line.unit_price|default:"—" }}</td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="mms-empty">{% trans "This request asks for nothing." %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="mms-card" style="margin-bottom:1rem">
     <div class="mms-card-body">
         <dl style="margin:0; display:grid; grid-template-columns: 150px 1fr; gap:0.5rem">
-            <dt>{% trans "Part" %}</dt>
-            <dd>
-                {% part_primary_image pr.part as img %}
-                {% if img %}
-                <a href="{{ img }}" target="_blank" rel="noopener" title={% trans "Click to view full size in new tab" %} style="display:inline-block;">
-                    <img src="{{ img }}" alt="" style="width:32px;height:32px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:6px;">
-                </a>
-                {% endif %}
-                <a href="{% url 'spare_part_detail' pr.part.pk %}">{{ pr.part.name }}</a> ({{ pr.part.sku }})
-            </dd>
-            <dt>{% trans "Quantity" %}</dt><dd>{{ pr.quantity }} {{ pr.part.unit }}</dd>
-
             <dt>{% trans "Status" %}</dt>
             <dd><span class="{{ pr.status|pr_status_badge_class }}">{{ pr.get_status_display }}</span></dd>
             <dt>{% trans "Supplier" %}</dt><dd>{{ pr.supplier.name|default:"—" }}</dd>
-            <dt>{% trans "Unit Price" %}</dt><dd>{{ pr.unit_price|default:"—" }}</dd>
             <dt>{% trans "Created By" %}</dt><dd>{{ pr.created_by.get_full_name|default:pr.created_by.username }}</dd>
             <dt>{% trans "Created" %}</dt><dd>{{ pr.created_at|mms_datetime }}</dd>
-            <dt>{% trans "Linked Work Order" %}</dt>
-            <dd>
-                {% if pr.work_order %}
-                    <a href="{% url 'work_order_detail' pr.work_order.pk %}">WO-{{ pr.work_order.number }}</a>
-                {% else %}
-                    —
-                {% endif %}
-            </dd>
             <dt>{% trans "Orders" %}</dt>
             <dd>
                 {% if orders %}
@@ -110,17 +136,6 @@
                         <a href="{% url 'purchase_order_detail' po.pk %}">{{ po.po_number }}</a>{% if not forloop.last %}, {% endif %}
                     {% endfor %}
                 {% else %}—{% endif %}
-            </dd>
-            <dt>{% trans "Linked PO" %}</dt>
-            <dd>
-                {% if pr.purchase_order %}
-                    <a href="{% url 'purchase_order_detail' pr.purchase_order.pk %}">{{ pr.purchase_order.po_number }}</a>
-                    ({{ pr.purchase_order.get_status_display }})
-                {% elif pr.status == 'converted_to_po' or pr.status == 'partially_fulfilled' or pr.status == 'fulfilled' %}
-                    <span class="mms-badge mms-badge--danger">{% trans "status says converted, but the order link is missing" %}</span>
-                {% else %}
-                    —
-                {% endif %}
             </dd>
             <dt>{% trans "Notes" %}</dt><dd>{{ pr.notes|default:"—"|linebreaks }}</dd>
         </dl>
@@ -158,6 +173,19 @@
 <div class="mms-form-actions">
     {% if pr.status == 'pending' %}
     <a href="{% url 'purchase_order_create_from_pr' pr.pk %}" class="mms-btn mms-btn--primary">{% trans "Create PO from this PR" %}</a>
+    {% endif %}
+    {% if perm_create_purchase_request and pr.status != 'cancelled' and pr.status != 'fulfilled' %}
+    <a href="{% url 'purchase_request_edit' pr.pk %}" class="mms-btn mms-btn--ghost">{% trans "✎ Edit request" %}</a>
+    {% endif %}
+    {% if perm_create_purchase_request and pr.status == 'pending' %}
+    <form method="post" action="{% url 'purchase_request_cancel' pr.pk %}" style="display:inline">
+        {% csrf_token %}
+        <input type="hidden" name="reason" value="{% trans 'No longer needed' %}">
+        <button class="mms-btn mms-btn--ghost" type="submit"
+                title="{% trans 'Withdraw this request' %}">
+          ✗ {% trans "Cancel request" %}
+        </button>
+    </form>
     {% endif %}
     {% if perm_procurement_pdf %}
     <a href="{% url 'purchase_request_pdf' pr.pk %}" class="mms-btn mms-btn--ghost" target="_blank">{% trans "📄 Download PDF" %}</a>

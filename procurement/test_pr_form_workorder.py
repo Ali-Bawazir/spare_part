@@ -19,8 +19,8 @@ from django.test import TestCase
 from accounts.models import User
 from inventory.models import Inventory, SparePart
 from maintenance.models import Machine, Site, WorkOrder
-from procurement.forms import PurchaseRequestForm
-from procurement.models import Supplier
+from procurement.forms import PurchaseRequestLineForm
+from procurement.models import PurchaseRequest, Supplier
 
 
 def _make_user(username, role):
@@ -62,29 +62,28 @@ class PurchaseRequestFormWorkOrderTests(TestCase):
         cls.supplier = Supplier.objects.create(name="PRFormSupplier")
 
     def test_form_accepts_valid_work_order_pk(self):
-        """A PR with a work_order selected saves cleanly."""
+        """A request line with a work_order selected saves cleanly."""
         wo = WorkOrder.objects.create(
             machine=self.machine, lifecycle_status="in_progress",
             assigned_technician=self.technician, created_by=self.manager,
         )
-        form = PurchaseRequestForm(data={
+        form = PurchaseRequestLineForm(data={
             "part": str(self.part.pk),
-            "machine": "",
-            "component": "",
             "work_order": str(wo.pk),
             "quantity": "5",
             "notes": "regression test",
         })
         self.assertTrue(form.is_valid(), f"errors: {form.errors.as_json()}")
-        pr = form.save(commit=False)
-        pr.created_by = self.manager
-        pr.save()
-        self.assertEqual(pr.work_order_id, wo.pk)
+        pr = PurchaseRequest.objects.create(created_by=self.manager)
+        line = form.save(commit=False)
+        line.purchase_request = pr
+        line.save()
+        self.assertEqual(pr.primary_line.work_order_id, wo.pk)
 
     def test_form_widget_choices_bounded_to_500(self):
         """The rendered dropdown is bounded to 500 WOs even if the
         underlying queryset is not sliced."""
-        form = PurchaseRequestForm()
+        form = PurchaseRequestLineForm()
         wo_field = form.fields["work_order"]
         # Underlying queryset should be un-sliced (this is the bug fix):
         # a sliced queryset raises TypeError on .get(pk=val).
@@ -108,10 +107,8 @@ class PurchaseRequestFormWorkOrderTests(TestCase):
             assigned_technician=self.technician, created_by=self.manager,
         )
         # Use a real POST-like data dict
-        form = PurchaseRequestForm(data={
+        form = PurchaseRequestLineForm(data={
             "part": str(self.part.pk),
-            "machine": "",
-            "component": "",
             "work_order": str(wo.pk),
             "quantity": "1",
             "notes": "",

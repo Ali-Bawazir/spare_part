@@ -15,6 +15,7 @@ from accounts.models import User
 from inventory.models import Inventory, SparePart
 from maintenance.models import Site
 from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from procurement.factories import make_request
 
 
 class RepairPrPoLinksTests(TestCase):
@@ -45,7 +46,7 @@ class RepairPrPoLinksTests(TestCase):
             "status": PurchaseRequest.Status.CONVERTED_TO_PO,
         }
         defaults.update(kwargs)
-        return PurchaseRequest.objects.create(**defaults)
+        return make_request(**defaults)
 
     def _po(self, **kwargs):
         defaults = {
@@ -69,11 +70,11 @@ class RepairPrPoLinksTests(TestCase):
         pr = self._pr()
         po = self._po()
         output = self._run()
-        self.assertIn(f"PR #{pr.pk}", output)
+        self.assertIn(pr.number, output)
         self.assertIn(po.po_number, output)
         self.assertIn("Nothing was changed", output)
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
 
     def test_it_links_the_order_the_request_names(self):
         """The order says which request it is: "invoice 2"."""
@@ -81,14 +82,14 @@ class RepairPrPoLinksTests(TestCase):
         po = self._po(invoice_ref=f"invoice {pr.pk}")
         self._run("--apply")
         pr.refresh_from_db()
-        self.assertEqual(pr.purchase_order_id, po.pk)
+        self.assertEqual((pr.primary_order.pk if pr.primary_order else None), po.pk)
 
     def test_it_links_the_order_that_orders_the_requested_part(self):
         pr = self._pr()
         po = self._po()
         self._run("--apply")
         pr.refresh_from_db()
-        self.assertEqual(pr.purchase_order_id, po.pk)
+        self.assertEqual((pr.primary_order.pk if pr.primary_order else None), po.pk)
 
     def test_it_refuses_an_order_that_has_been_received(self):
         pr = self._pr()
@@ -98,7 +99,7 @@ class RepairPrPoLinksTests(TestCase):
         item.save(update_fields=["received_qty"])
         self._run("--apply")
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
 
     def test_it_refuses_an_order_that_another_request_already_has(self):
         pr = self._pr()
@@ -108,7 +109,7 @@ class RepairPrPoLinksTests(TestCase):
         other.save(update_fields=["purchase_order"])
         self._run("--apply")
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
 
     def test_it_refuses_an_order_created_before_the_request(self):
         pr = self._pr()
@@ -118,7 +119,7 @@ class RepairPrPoLinksTests(TestCase):
         )
         self._run("--apply")
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
 
     def test_it_links_nothing_when_two_orders_could_be_the_one(self):
         pr = self._pr()
@@ -126,7 +127,7 @@ class RepairPrPoLinksTests(TestCase):
         po2 = self._po(invoice_ref=f"invoice {pr.pk}")
         output = self._run("--apply")
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
         self.assertIn("could be the one", output)
 
     def test_a_named_pair_whose_part_differs_is_not_allocated(self):
@@ -145,17 +146,17 @@ class RepairPrPoLinksTests(TestCase):
         )
         self._run("--pr", str(pr.pk), "--po", str(po.pk), "--apply")
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
         self.assertEqual(pr.po_allocations.count(), 0)
 
     def test_it_leaves_a_request_that_has_no_order_alone(self):
         pr = self._pr()
         self._run("--apply")
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
         self.assertEqual(pr.status, PurchaseRequest.Status.CONVERTED_TO_PO)
 
     def test_the_check_command_finds_the_same_rows(self):
         pr = self._pr()
         output = self._run()
-        self.assertIn(f"PR #{pr.pk}", output)
+        self.assertIn(pr.number, output)

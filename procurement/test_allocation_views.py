@@ -25,6 +25,7 @@ from procurement.models import (
     PurchaseRequest,
     Supplier,
 )
+from procurement.factories import make_request
 
 
 class AllocationCreationTests(TestCase):
@@ -87,7 +88,7 @@ class AllocationCreationTests(TestCase):
         self.assertEqual(allocation.quantity_allocated, Decimal("10"))
 
     def test_a_request_merged_into_an_order_gets_its_own_allocation(self):
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("4"), created_by=self.manager,
             work_order=self.work_order, status=PurchaseRequest.Status.PENDING,
         )
@@ -176,7 +177,7 @@ class AllocationViewTests(TestCase):
     def test_the_request_document_carries_the_allocations(self):
         from procurement.test_procurement_pdf import pdf_text
 
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=Decimal("5"), created_by=self.manager,
         )
         PurchaseOrderAllocation.objects.create(

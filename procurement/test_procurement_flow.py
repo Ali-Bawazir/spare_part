@@ -31,6 +31,7 @@ from procurement.flow import (
     summary_for_requests,
 )
 from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from procurement.factories import link_request_to_order, make_request
 
 
 class FlowTestCase(TestCase):
@@ -60,7 +61,7 @@ class FlowTestCase(TestCase):
             "created_by": self.manager,
         }
         defaults.update(kwargs)
-        return PurchaseRequest.objects.create(**defaults)
+        return make_request(**defaults)
 
     def _po(self, **kwargs):
         defaults = {
@@ -105,7 +106,7 @@ class RequestFlowTests(FlowTestCase):
     def test_a_request_with_an_order_shows_the_order(self):
         pr = self._pr()
         po = self._po()
-        pr.purchase_order = po
+        link_request_to_order(pr=pr, po=po)
         pr.save(update_fields=["purchase_order"])
         steps = {s["key"]: s for s in flow_for_pr(pr)}
         self.assertEqual(steps["order"]["state"], DONE)
@@ -120,7 +121,7 @@ class RequestFlowTests(FlowTestCase):
     def test_the_stage_follows_the_order(self):
         pr = self._pr()
         po = self._po()
-        pr.purchase_order = po
+        link_request_to_order(pr=pr, po=po)
         pr.save(update_fields=["purchase_order"])
         self.assertEqual(stage_of_pr(pr), "receiving")
 
@@ -183,17 +184,17 @@ class CrossLinkTests(FlowTestCase):
     def test_the_order_list_shows_the_request_it_came_from(self):
         pr = self._pr()
         po = self._po()
-        pr.purchase_order = po
+        link_request_to_order(pr=pr, po=po)
         pr.save(update_fields=["purchase_order"])
         response = self.client.get(reverse("purchase_order_list"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, reverse("pr_detail", kwargs={"pk": pr.pk}))
-        self.assertEqual(list(response.context["pos"][0].purchase_requests.all()), [pr])
+        self.assertEqual(list(response.context["pos"][0].linked_requests), [pr])
 
     def test_the_order_detail_lists_its_requests(self):
         pr = self._pr()
         po = self._po()
-        pr.purchase_order = po
+        link_request_to_order(pr=pr, po=po)
         pr.save(update_fields=["purchase_order"])
         response = self.client.get(reverse("purchase_order_detail", kwargs={"pk": po.pk}))
         self.assertEqual(response.status_code, 200)

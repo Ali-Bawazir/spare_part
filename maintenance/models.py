@@ -1400,7 +1400,9 @@ class WorkOrderCost(models.Model):
             PurchaseOrderAllocation.objects
             .filter(
                 Q(work_order_id=self.work_order_id)
-                | Q(purchase_request__work_order_id=self.work_order_id),
+                # The work order moved to the request's line, so the join
+                # goes through the line.
+                | Q(purchase_request_line__work_order_id=self.work_order_id),
                 quantity_received__gt=0,
                 status__in=[
                     PurchaseOrderAllocation.Status.OPEN,

@@ -266,7 +266,7 @@
         {% if supply_queue_pr %}
         <div>
           <p style="font-size:.75rem;font-weight:600;color:var(--mms-muted);margin-bottom:.25rem">{% trans "Purchase Requests" %}</p>
-          <ul style="margin:0;padding-left:1.1rem;font-size:.875rem">{% for pr in supply_queue_pr %}<li><a href="{% url 'pr_detail' pr.pk %}">PR#{{ pr.id }}</a> — {{ pr.part.name }} × {{ pr.quantity }} <span class="mms-badge mms-badge--muted">{{ pr.get_status_display }}</span></li>{% endfor %}</ul>
+          <ul style="margin:0;padding-left:1.1rem;font-size:.875rem">{% for pr in supply_queue_pr %}<li><a href="{% url 'pr_detail' pr.pk %}">{{ pr.number|default:"PR#" }}{{ pr.pk }}</a> — {% for line in pr.lines.all %}{{ line.part.name }} × {{ line.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %} <span class="mms-badge mms-badge--muted">{{ pr.get_status_display }}</span></li>{% endfor %}</ul>
         </div>
         {% endif %}
         {% if supply_queue_ero_draft %}

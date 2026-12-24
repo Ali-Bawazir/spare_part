@@ -1894,13 +1894,13 @@ def transition_shortage_status(report: PartShortageReport, new_status: str, *, a
                 f"Released {released_count} reservation(s) on shortage CLOSED "
                 f"(report #{report.pk}, part {report.part.sku}, WO #{report.work_order.number})"
             )
-        from procurement.models import PurchaseRequest
-        for pr in PurchaseRequest.objects.filter(
+        from procurement.models import PurchaseRequest, PurchaseRequestLine
+        for pr_line in PurchaseRequestLine.objects.filter(
             source_shortage_report=report,
-            status=PurchaseRequest.Status.PENDING,
+            purchase_request__status=PurchaseRequest.Status.PENDING,
         ):
-            pr.status = PurchaseRequest.Status.CANCELLED
-            pr.save(update_fields=["status"])
+            pr_line.purchase_request.status = PurchaseRequest.Status.CANCELLED
+            pr_line.purchase_request.save(update_fields=["status"])
 
     # Phase UC-06: when the PSR reaches a terminal state, close the SHORTAGE
     # WO Blocker keyed to this report. Without this, the WO page shows a
@@ -2212,17 +2212,22 @@ def edit_shortage_decision(
     # reallocation path. Caller (the manager edit view) can still
     # overrule by setting approved_procurement_qty to its current
     # decision value (no-op).
-    from procurement.models import PurchaseRequest
-    existing_pr = PurchaseRequest.objects.filter(source_shortage_report=report).first()
-    if existing_pr is not None and approved_procurement_qty != decision.approved_procurement_qty:
-        old_pr_qty = existing_pr.quantity
-        existing_pr.quantity = approved_procurement_qty
-        existing_pr.save(update_fields=["quantity"])
+    from procurement.models import PurchaseRequestLine
+    existing_line = PurchaseRequestLine.objects.filter(
+        source_shortage_report=report,
+    ).first()
+    if existing_line is not None and (
+        approved_procurement_qty != decision.approved_procurement_qty
+    ):
+        old_pr_qty = existing_line.quantity
+        existing_line.quantity = approved_procurement_qty
+        existing_line.save(update_fields=["quantity"])
         log_audit(
             actor=edited_by, action="purchase_request_qty_synced",
-            entity="PurchaseRequest", object_id=str(existing_pr.pk),
+            entity="PurchaseRequestLine", object_id=str(existing_line.pk),
             payload={
                 "from": str(old_pr_qty), "to": str(approved_procurement_qty),
+                "purchase_request": str(existing_line.purchase_request_id),
                 "source_shortage_report": str(report.pk),
             },
         )

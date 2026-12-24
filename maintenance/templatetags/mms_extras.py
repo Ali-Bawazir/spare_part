@@ -106,6 +106,7 @@ def ero_status_badge_class(value):
 
 PR_STATUS_BADGE = {
     "pending": "mms-badge mms-badge--warning",
+    "partially_converted": "mms-badge mms-badge--info",
     "converted_to_po": "mms-badge mms-badge--info",
     "partially_fulfilled": "mms-badge mms-badge--accent",
     "fulfilled": "mms-badge mms-badge--success",
@@ -116,6 +117,24 @@ PR_STATUS_BADGE = {
 @register.filter
 def pr_status_badge_class(value):
     return PR_STATUS_BADGE.get(value, "mms-badge mms-badge--muted")
+
+
+# A request line's badge says how far the *line* has got. Committing a
+# promise and receiving the goods are different things, and the badge
+# tells which one has happened.
+PR_LINE_STATUS_BADGE = {
+    "pending": "mms-badge mms-badge--warning",
+    "partially_ordered": "mms-badge mms-badge--info",
+    "ordered": "mms-badge mms-badge--info",
+    "partially_received": "mms-badge mms-badge--accent",
+    "received": "mms-badge mms-badge--success",
+    "cancelled": "mms-badge mms-badge--muted",
+}
+
+
+@register.filter
+def pr_line_status_badge_class(value):
+    return PR_LINE_STATUS_BADGE.get(value, "mms-badge mms-badge--muted")
 
 
 PO_STATUS_BADGE = {

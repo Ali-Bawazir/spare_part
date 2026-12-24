@@ -31,6 +31,7 @@ from procurement.models import (
     PurchaseOrder, PurchaseOrderAllocation, PurchaseOrderItem,
     PurchaseRequest, Supplier,
 )
+from procurement.factories import make_request
 
 
 def _make_user(username, role):
@@ -106,8 +107,8 @@ def _create_po(supplier, prs, part, qty, manager, unit_price=Decimal("12.00")):
             purchase_order_item=item,
             purpose=PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST,
             purchase_request=pr,
-            work_order=pr.work_order,
-            quantity_allocated=pr.quantity,
+            work_order=pr.primary_line.work_order,
+            quantity_allocated=pr.primary_line.quantity,
         )
     return po
 
@@ -132,7 +133,7 @@ def _set_received(po, good_qty):
     else:
         po.status = PurchaseOrder.Status.PARTIAL_RECEIVED
     po.save()
-    for pr in po.purchase_requests.all():
+    for pr in po.linked_requests:
         pr.status = (
             PurchaseRequest.Status.FULFILLED
             if po.status == PurchaseOrder.Status.RECEIVED
@@ -163,7 +164,7 @@ class AutoFulfillmentTests(TestCase):
         line = _create_open_line(self.wo, self.part, 5, self.tech, self.mgr, status="allocated")
         line.unit_cost = Decimal("12.00")
         line.save(update_fields=["unit_cost"])
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=5, work_order=self.wo,
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,
@@ -198,7 +199,7 @@ class AutoFulfillmentTests(TestCase):
 
     def test_auto_fulfill_skipped_for_stock_only_pr(self):
         """Stock-only PRs (work_order_id IS NULL) are NOT auto-issued."""
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=10, work_order=None,  # stock-only
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,
@@ -218,7 +219,7 @@ class AutoFulfillmentTests(TestCase):
         `min(received, remaining)` from the received stock. The remainder
         of the line stays awaiting-warehouse-issue."""
         line = _create_open_line(self.wo, self.part, 10, self.tech, self.mgr, status="allocated")
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=10, work_order=self.wo,
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,
@@ -245,7 +246,7 @@ class AutoFulfillmentTests(TestCase):
         """When settings.PO_AUTO_ISSUE is False, stock is added but
         no auto-issue happens."""
         line = _create_open_line(self.wo, self.part, 5, self.tech, self.mgr, status="allocated")
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=5, work_order=self.wo,
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,
@@ -270,7 +271,7 @@ class AutoFulfillmentTests(TestCase):
         line2 = _create_open_line(self.wo, self.part, 4, self.tech, self.mgr, status="allocated")
         self.assertGreater(line2.pk, line1.pk, "line2 should have higher pk")
 
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=7, work_order=self.wo,
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,
@@ -301,7 +302,7 @@ class AutoFulfillmentTests(TestCase):
         """Each auto-issue creates a part_auto_issued_from_po audit entry."""
         from maintenance.models import AuditEntry
         line = _create_open_line(self.wo, self.part, 3, self.tech, self.mgr, status="allocated")
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=3, work_order=self.wo,
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,
@@ -339,7 +340,7 @@ class AutoFulfillmentTests(TestCase):
         )
         self.assertEqual(blocker.status, WorkOrderBlocker.Status.OPEN)
 
-        pr = PurchaseRequest.objects.create(
+        pr = make_request(
             part=self.part, quantity=5, work_order=self.wo,
             machine=self.machine, created_by=self.mgr,
             supplier=self.supplier, status=PurchaseRequest.Status.PENDING,

@@ -40,6 +40,7 @@ from .models import (
     PurchaseOrderAllocation,
     PurchaseOrderItem,
     PurchaseRequest,
+    PurchaseRequestLine,
 )
 
 
@@ -69,20 +70,40 @@ def received_total(item) -> Decimal:
     )
 
 
+def allocated_for_line(line) -> Decimal:
+    """How much of a request line's quantity is allocated across all orders.
+
+    A line may be answered by several purchase orders — one order for
+    part of it, another for the rest — so this is the sum over every
+    allocation that names the line.
+    """
+    return sum(
+        (a.quantity_allocated or ZERO)
+        for a in line.po_allocations.exclude(
+            status=PurchaseOrderAllocation.Status.CANCELLED
+        )
+    )
+
+
 def allocated_for_request(pr) -> Decimal:
     """How much of a request's quantity is allocated across all orders."""
     return sum(
-        (a.quantity_allocated or ZERO)
-        for a in pr.po_allocations.exclude(status=PurchaseOrderAllocation.Status.CANCELLED)
+        (line.quantity_ordered for line in pr.lines.all()), ZERO
     )
 
 
 def _line_remaining(item) -> Decimal:
+    """How much of an order line is still free to allocate."""
     return max(ZERO, (item.ordered_qty or ZERO) - allocated_total(item))
 
 
-def _request_remaining(pr) -> Decimal:
-    return max(ZERO, (pr.quantity or ZERO) - allocated_for_request(pr))
+def _request_remaining(line) -> Decimal:
+    """How much of a request line's demand is not committed to an order yet.
+
+    A line may be answered by several orders, so this is the demand less
+    everything allocated against it across all of them.
+    """
+    return max(ZERO, (line.quantity or ZERO) - allocated_for_line(line))
 
 
 # --- writing ---------------------------------------------------------------
@@ -95,29 +116,50 @@ def allocate(
     quantity: Decimal,
     work_order=None,
     purchase_request=None,
+    purchase_request_line=None,
     actor=None,
     note: str = "",
     purpose: str | None = None,
 ) -> PurchaseOrderAllocation:
-    """Allocate part of a line's quantity to a destination.
+    """Allocate part of an order line's quantity to a destination.
 
-    The quantity may not exceed what the line has left, nor what the
-    request asked for. A request that is allocated beyond its own
-    quantity has to be revised first — an explicit, audited act.
+    The quantity may not exceed what the order line has left, nor what
+    the request line asked for. A request line allocated beyond its own
+    demand has to be revised first — an explicit, audited act.
+
+    Ordering MORE than the demand is not a mistake: the surplus is
+    allocated to general stock (or to a work order the officer names), so
+    the extra quantity has a home of its own rather than inflating what
+    the request is owed.
     """
     quantity = Decimal(quantity)
     if quantity <= 0:
         raise AllocationError(_("The allocated quantity must be more than zero."))
 
-    # Lock the line and, when the destination is a request, the request
-    # too. "of=('self',)" matters: a lock that reaches a nullable side of
-    # an outer join is refused by PostgreSQL.
+    # Lock the line and, when the destination is a request line, that
+    # line too. "of=('self',)" matters: a lock that reaches a nullable
+    # side of an outer join is refused by PostgreSQL.
     locked_item = PurchaseOrderItem.objects.select_for_update(of=("self",)).get(pk=item.pk)
+
+    if purchase_request_line is not None and purchase_request is None:
+        purchase_request = purchase_request_line.purchase_request
+
+    if purchase_request_line is None and purchase_request is not None:
+        # The caller named a request but not a line. When the request has
+        # one line, that line is the only thing it could have meant.
+        # Several lines, though, and the caller must say which one.
+        lines = list(purchase_request.lines.all())
+        if len(lines) == 1:
+            purchase_request_line = lines[0]
+        elif len(lines) > 1:
+            raise AllocationError(
+                _("That request has several lines: name the line you mean.")
+            )
 
     if purpose is None:
         # A request comes first: it names the work order it belongs to,
         # so an allocation that names both is a request allocation.
-        if purchase_request is not None:
+        if purchase_request_line is not None or purchase_request is not None:
             purpose = PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST
         elif work_order is not None:
             purpose = PurchaseOrderAllocation.Purpose.WORK_ORDER
@@ -125,16 +167,20 @@ def allocate(
             purpose = PurchaseOrderAllocation.Purpose.STOCK
 
     if purpose == PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST:
-        if purchase_request is None:
-            raise AllocationError(_("An allocation for a request must name the request."))
-        locked_pr = PurchaseRequest.objects.select_for_update().get(pk=purchase_request.pk)
-        remaining = _request_remaining(locked_pr)
+        if purchase_request_line is None:
+            raise AllocationError(
+                _("An allocation for a request must name the line of the request.")
+            )
+        locked_line = PurchaseRequestLine.objects.select_for_update().get(
+            pk=purchase_request_line.pk
+        )
+        remaining = _request_remaining(locked_line)
         if quantity > remaining:
             raise AllocationError(
-                _("That would allocate %(qty)s against request #%(pk)s, which asked for %(asked)s "
-                  "(%(left)s is still free). Revise the request first.") % {
-                    "qty": quantity, "pk": locked_pr.pk,
-                    "asked": locked_pr.quantity, "left": remaining,
+                _("That would allocate %(qty)s against request #%(pk)s, which asked for "
+                  "%(asked)s (%(left)s is still free). Revise the request first.") % {
+                    "qty": quantity, "pk": locked_line.purchase_request_id,
+                    "asked": locked_line.quantity, "left": remaining,
                 }
             )
 
@@ -152,6 +198,7 @@ def allocate(
         purpose=purpose,
         work_order=work_order,
         purchase_request=purchase_request,
+        purchase_request_line=purchase_request_line,
         quantity_allocated=quantity,
         status=PurchaseOrderAllocation.Status.OPEN,
         note=note,
@@ -168,10 +215,27 @@ def allocate(
             "purpose": purpose,
             "work_order": work_order.number if work_order is not None else None,
             "purchase_request": purchase_request.pk if purchase_request is not None else None,
+            "purchase_request_line": (
+                purchase_request_line.pk if purchase_request_line is not None else None
+            ),
             "quantity": str(quantity),
         },
     )
+    if purchase_request_line is not None:
+        _sync_line_and_request_status(purchase_request_line)
     return allocation
+
+
+def _sync_line_and_request_status(line) -> None:
+    """Keep a request line and its request in step with the allocations.
+
+    The line says how far it has got — ordered, partly received, received
+    — and the request says how far its lines have got. Committing a
+    promise and receiving the goods are different things, and neither is
+    confused with the other.
+    """
+    line.sync_status()
+    line.purchase_request.sync_status()
 
 
 @transaction.atomic
@@ -205,16 +269,20 @@ def adjust(*, allocation: PurchaseOrderAllocation, new_quantity: Decimal, actor=
         raise AllocationError(
             _("That would allocate more than the ordered quantity of this line.")
         )
-    if locked.purchase_request_id:
-        locked_pr = PurchaseRequest.objects.select_for_update().get(pk=locked.purchase_request_id)
-        others_for_pr = sum(
+    if locked.purchase_request_line_id:
+        locked_line = PurchaseRequestLine.objects.select_for_update().get(
+            pk=locked.purchase_request_line_id
+        )
+        others_for_line = sum(
             (a.quantity_allocated or ZERO)
-            for a in locked_pr.po_allocations.exclude(pk=locked.pk)
+            for a in locked_line.po_allocations.exclude(pk=locked.pk)
             .exclude(status=PurchaseOrderAllocation.Status.CANCELLED)
         )
-        if others_for_pr + new_quantity > (locked_pr.quantity or ZERO):
+        if others_for_line + new_quantity > (locked_line.quantity or ZERO):
             raise AllocationError(
-                _("That would allocate more than request #%(pk)s asked for.") % {"pk": locked_pr.pk}
+                _("That would allocate more than request #%(pk)s asked for.") % {
+                    "pk": locked_line.purchase_request_id,
+                }
             )
 
     before = locked.quantity_allocated
@@ -388,8 +456,8 @@ def reverse_issued(*, allocation: PurchaseOrderAllocation, quantity: Decimal, ac
 
     item = locked.purchase_order_item
     work_order = locked.work_order
-    if work_order is None and locked.purchase_request_id:
-        work_order = locked.purchase_request.work_order
+    if work_order is None and locked.purchase_request_line_id:
+        work_order = locked.purchase_request_line.work_order
 
     if work_order is not None:
         _reverse_issued_lines(
@@ -513,6 +581,8 @@ def cancel(*, allocation: PurchaseOrderAllocation, actor=None, reason: str = "")
         )
     locked.status = PurchaseOrderAllocation.Status.CANCELLED
     locked.save(update_fields=["status", "updated_at"])
+    if locked.purchase_request_line_id:
+        _sync_line_and_request_status(locked.purchase_request_line)
     log_audit(
         actor=actor,
         action="po_allocation_cancelled",
@@ -525,6 +595,73 @@ def cancel(*, allocation: PurchaseOrderAllocation, actor=None, reason: str = "")
         },
     )
     return locked
+
+
+@transaction.atomic
+def release_unreceived(*, purchase_order, actor=None, reason: str = "") -> list:
+    """Give back the quantity an order will not deliver.
+
+    When an order is closed short, the part of it that never arrived
+    will not arrive. The promise is released so the demand is visible
+    again — and the rows stay, because the history is not rewritten.
+
+    What has already arrived is never touched: only the outstanding part
+    moves. An allocation with nothing against it is cancelled outright;
+    one with some of it has its promise reduced to what arrived.
+
+    Neither the receipts nor the issues are touched, and neither is the
+    cost ledger.
+    """
+    released = []
+    allocations = PurchaseOrderAllocation.objects.select_for_update(
+        of=("self",)
+    ).filter(
+        purchase_order_item__purchase_order=purchase_order,
+    ).exclude(status=PurchaseOrderAllocation.Status.CANCELLED)
+
+    for allocation in allocations:
+        received = allocation.quantity_received or ZERO
+        if allocation.quantity_allocated <= received:
+            # Nothing outstanding — the promise is already what arrived.
+            continue
+        if received <= 0:
+            allocation.status = PurchaseOrderAllocation.Status.CANCELLED
+            allocation.save(update_fields=["status", "updated_at"])
+            released.append(allocation)
+            log_audit(
+                actor=actor,
+                action="po_allocation_released",
+                entity="PurchaseOrderAllocation",
+                object_id=str(allocation.pk),
+                payload={
+                    "po_number": purchase_order.po_number,
+                    "quantity": str(allocation.quantity_allocated),
+                    "reason": reason,
+                },
+            )
+        else:
+            before = allocation.quantity_allocated
+            allocation.quantity_allocated = received
+            allocation.sync_status()
+            allocation.save(update_fields=[
+                "quantity_allocated", "status", "updated_at",
+            ])
+            released.append(allocation)
+            log_audit(
+                actor=actor,
+                action="po_allocation_reduced",
+                entity="PurchaseOrderAllocation",
+                object_id=str(allocation.pk),
+                payload={
+                    "po_number": purchase_order.po_number,
+                    "before": str(before),
+                    "after": str(received),
+                    "reason": reason,
+                },
+            )
+        if allocation.purchase_request_line_id:
+            _sync_line_and_request_status(allocation.purchase_request_line)
+    return released
 
 
 @transaction.atomic
@@ -543,35 +680,45 @@ def apply_receipt(*, allocation: PurchaseOrderAllocation, quantity: Decimal, act
     locked.quantity_received = (locked.quantity_received or ZERO) + quantity
     locked.sync_status()
     locked.save(update_fields=["quantity_received", "status", "updated_at"])
+    if locked.purchase_request_line_id:
+        _sync_line_and_request_status(locked.purchase_request_line)
     return locked
 
 
 @transaction.atomic
-def revise_request_quantity(*, pr: PurchaseRequest, new_quantity: Decimal, actor=None, reason: str = "") -> PurchaseRequest:
-    """Change how much a request asks for.
+def revise_request_quantity(*, line, new_quantity: Decimal, actor=None, reason: str = "") -> PurchaseRequestLine:
+    """Change how much a request line asks for.
 
-    Raising a request above what is allocated against it is the only way
-    to allocate beyond its original quantity, and it is recorded.
+    Raising a line above what is allocated against it is the only way to
+    allocate beyond its original quantity, and it is recorded. It cannot
+    go below what is already committed: that quantity belongs to an
+    order, and only changing that order can release it.
     """
     new_quantity = Decimal(new_quantity)
     if new_quantity < 0:
         raise AllocationError(_("The requested quantity cannot be negative."))
-    locked = PurchaseRequest.objects.select_for_update().get(pk=pr.pk)
-    allocated = allocated_for_request(locked)
+    locked = PurchaseRequestLine.objects.select_for_update().get(pk=line.pk)
+    allocated = allocated_for_line(locked)
     if new_quantity < allocated:
         raise AllocationError(
-            _("%(allocated)s is already allocated against this request; the request cannot be "
-              "reduced below that.") % {"allocated": allocated}
+            _("%(allocated)s is already allocated against this line; it cannot be reduced "
+              "below that.") % {"allocated": allocated}
         )
     before = locked.quantity
     locked.quantity = new_quantity
-    locked.save(update_fields=["quantity", "updated_at"])
+    locked.quantity_manually_edited = True
+    locked.save(update_fields=[
+        "quantity", "quantity_manually_edited", "updated_at",
+    ])
     log_audit(
         actor=actor,
         action="purchase_request_quantity_revised",
-        entity="PurchaseRequest",
+        entity="PurchaseRequestLine",
         object_id=str(locked.pk),
-        payload={"before": str(before), "after": str(new_quantity), "reason": reason},
+        payload={
+            "purchase_request": locked.purchase_request_id,
+            "before": str(before), "after": str(new_quantity), "reason": reason,
+        },
     )
     return locked
 
@@ -595,29 +742,46 @@ def backfill_allocations(*, report=None) -> dict:
 
     lines = PurchaseOrderItem.objects.select_related(
         "purchase_order", "part",
-    ).prefetch_related("purchase_order__purchase_requests")
+    ).prefetch_related(
+        "allocations__purchase_request_line",
+    )
 
     created = 0
     for item in lines:
         if item.allocations.exists():
             continue
 
-        requests = [
-            pr for pr in item.purchase_order.purchase_requests.all()
-            if pr.part_id == item.part_id
+        # The request lines this order answers: the ones for the same
+        # part that are allocated (or were) against this order.
+        request_lines = [
+            a.purchase_request_line
+            for a in item.allocations.all()
+            if a.purchase_request_line_id
+            and a.purchase_request_line.part_id == item.part_id
         ]
+        request_lines = [rl for rl in request_lines if rl is not None]
+        # Lines that are linked to this order but have no allocation yet
+        # (a request converted before the allocations existed).
+        if not request_lines:
+            for pr_line in PurchaseRequestLine.objects.filter(
+                part_id=item.part_id,
+                purchase_request__purchase_order=item.purchase_order,
+            ).distinct():
+                request_lines.append(pr_line)
+
         ordered = item.ordered_qty or ZERO
         allocated = ZERO
 
-        for pr in requests:
-            wanted = min(pr.quantity or ZERO, ordered - allocated)
+        for pr_line in request_lines:
+            wanted = min(pr_line.quantity or ZERO, ordered - allocated)
             if wanted <= 0:
                 continue
             PurchaseOrderAllocation.objects.create(
                 purchase_order_item=item,
                 purpose=PurchaseOrderAllocation.Purpose.PURCHASE_REQUEST,
-                purchase_request=pr,
-                work_order=pr.work_order,
+                purchase_request=pr_line.purchase_request,
+                purchase_request_line=pr_line,
+                work_order=pr_line.work_order,
                 quantity_allocated=wanted,
                 quantity_received=ZERO,
                 status=PurchaseOrderAllocation.Status.OPEN,

@@ -31,6 +31,7 @@ from accounts.models import User
 from inventory.models import Inventory, SparePart, StockMovement
 from maintenance.models import Site
 from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from procurement.factories import make_request
 
 
 def _make_user(username: str, role: str) -> User:
@@ -230,7 +231,7 @@ class LinkPurchaseRequestTests(TestCase):
         self.url = reverse("purchase_order_link_pr", kwargs={"pk": self.po.pk})
 
     def _pr(self, part, qty):
-        return PurchaseRequest.objects.create(
+        return make_request(
             part=part, quantity=Decimal(qty), created_by=self.procurement,
             status=PurchaseRequest.Status.PENDING,
         )
@@ -240,7 +241,7 @@ class LinkPurchaseRequestTests(TestCase):
         self.client.force_login(self.procurement)
         self.client.post(self.url, {"pr_ids": [str(pr.pk)]})
         pr.refresh_from_db()
-        self.assertEqual(pr.purchase_order_id, self.po.pk)
+        self.assertEqual((pr.primary_order.pk if pr.primary_order else None), self.po.pk)
         self.assertEqual(pr.status, PurchaseRequest.Status.CONVERTED_TO_PO)
 
     def test_rejects_a_request_for_a_part_not_on_the_po(self):
@@ -248,7 +249,7 @@ class LinkPurchaseRequestTests(TestCase):
         self.client.force_login(self.procurement)
         self.client.post(self.url, {"pr_ids": [str(pr.pk)]})
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
         self.assertEqual(pr.status, PurchaseRequest.Status.PENDING)
 
     def test_rejects_a_request_larger_than_the_ordered_quantity(self):
@@ -256,7 +257,7 @@ class LinkPurchaseRequestTests(TestCase):
         self.client.force_login(self.procurement)
         self.client.post(self.url, {"pr_ids": [str(pr.pk)]})
         pr.refresh_from_db()
-        self.assertIsNone(pr.purchase_order_id)
+        self.assertIsNone((pr.primary_order.pk if pr.primary_order else None))
         self.assertEqual(pr.status, PurchaseRequest.Status.PENDING)
 
     def test_does_not_link_the_same_request_twice(self):
@@ -265,7 +266,7 @@ class LinkPurchaseRequestTests(TestCase):
         self.client.post(self.url, {"pr_ids": [str(pr.pk)]})
         self.client.post(self.url, {"pr_ids": [str(pr.pk)]})
         pr.refresh_from_db()
-        self.assertEqual(pr.purchase_order_id, self.po.pk)
+        self.assertEqual((pr.primary_order.pk if pr.primary_order else None), self.po.pk)
 
 
 class RepairPoStatusCommandTests(TestCase):

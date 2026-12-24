@@ -24,6 +24,7 @@ from accounts.models import User
 from inventory.models import PartShortageReport
 from maintenance.models import Machine, Site, WorkOrder, WorkOrderBlocker
 from procurement.models import PurchaseOrder, PurchaseOrderItem, PurchaseRequest, Supplier
+from procurement.factories import make_request
 
 
 class CloseShortTests(TestCase):
@@ -64,10 +65,34 @@ class CloseShortTests(TestCase):
         )
 
     def _pr(self, po, part, *, status=PurchaseRequest.Status.CONVERTED_TO_PO):
-        return PurchaseRequest.objects.create(
+        """A request the order answers.
+
+        The link between a request and an order is the allocation: it
+        says how much of the order goes to the request, and what arrived
+        against it.
+        """
+        from procurement.allocation import allocate
+
+        pr = make_request(
             part=part, work_order=self.wo, quantity=Decimal("10"),
             created_by=self.procurement, status=status, purchase_order=po,
         )
+        item = po.items.filter(part=part).first()
+        if item is None:
+            # The order does not carry the part: the request is not
+            # answered by it.
+            return pr
+        allocation = allocate(
+            item=item, quantity=Decimal("10"), purchase_request=pr,
+            actor=self.procurement,
+        )
+        if item.received_qty:
+            # What arrived is recorded against the allocation, the way
+            # a receipt records it.
+            allocation.quantity_received = item.received_qty
+            allocation.sync_status()
+            allocation.save(update_fields=["quantity_received", "status"])
+        return pr
 
     # ------------------------------------------------------------------
     def test_the_button_opens_the_confirmation_page(self):
@@ -133,8 +158,9 @@ class CloseShortTests(TestCase):
             wo_priority_snapshot="", reason="", is_emergency=False,
             reported_by=self.procurement, status=PartShortageReport.Status.PENDING_REVIEW,
         )
-        pr.source_shortage_report = report
-        pr.save(update_fields=["source_shortage_report"])
+        line = pr.primary_line
+        line.source_shortage_report = report
+        line.save(update_fields=["source_shortage_report"])
 
         # The blocker is opened through the service, so it is linked to the
         # shortage report the way the application does it.

@@ -24,6 +24,7 @@ from inventory.models import (
 )
 from maintenance.models import Site
 from procurement.models import PurchaseRequest
+from procurement.factories import make_request
 
 
 class WorkOrderReconciliationTests(TestCase):
@@ -181,8 +182,8 @@ class WorkOrderReconciliationTests(TestCase):
             PurchaseRequest.objects.filter(source_shortage_report=shortage).exists()
         )
         pr = PurchaseRequest.objects.get(source_shortage_report=shortage)
-        self.assertEqual(pr.quantity, Decimal("4"))
-        self.assertEqual(pr.part, self.part)
+        self.assertEqual(pr.primary_line.quantity, Decimal("4"))
+        self.assertEqual(pr.primary_line.part, self.part)
         self.assertEqual(pr.status, PurchaseRequest.Status.PENDING)
 
     def test_create_pr_blocked_for_technician(self):
@@ -214,16 +215,16 @@ class WorkOrderReconciliationTests(TestCase):
         # With no PR yet
         self.assertTrue(shortage.shortage_qty > 0)
         # With PR — query must exclude it
-        PurchaseRequest.objects.create(
+        make_request(
             part=self.part, machine=self.machine, quantity=Decimal("4"),
             source_shortage_report=shortage, status=PurchaseRequest.Status.PENDING,
             created_by=self.manager,
         )
-        # The view's outstanding_shortages queryset filters purchase_requests__isnull=True
+        # The view's outstanding_shortages queryset filters purchase_request_lines__isnull=True
         outstanding = PartShortageReport.objects.filter(
             work_order=self.wo,
             status=PartShortageReport.Status.CLOSED,
             shortage_qty__gt=0,
-            purchase_requests__isnull=True,
+            purchase_request_lines__isnull=True,
         )
         self.assertEqual(outstanding.count(), 0)

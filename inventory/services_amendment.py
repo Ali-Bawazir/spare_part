@@ -341,23 +341,27 @@ def _sync_shortage_purchase_request(*, report, procure_qty: Decimal, manager) ->
     skip is recorded, so the disagreement is visible in the audit trail
     rather than hidden.
     """
-    from procurement.models import PurchaseRequest
+    from procurement.models import PurchaseRequest, PurchaseRequestLine
 
-    pr = PurchaseRequest.objects.filter(source_shortage_report=report).first()
-    if pr is None:
+    pr_line = PurchaseRequestLine.objects.filter(
+        source_shortage_report=report,
+    ).first()
+    if pr_line is None:
         return
+    pr = pr_line.purchase_request
 
-    if pr.quantity_manually_edited:
-        if pr.quantity != procure_qty or procure_qty <= 0:
+    if pr_line.quantity_manually_edited:
+        if pr_line.quantity != procure_qty or procure_qty <= 0:
             log_audit(
                 actor=manager,
                 action="purchase_request_sync_skipped",
-                entity="PurchaseRequest",
-                object_id=str(pr.pk),
+                entity="PurchaseRequestLine",
+                object_id=str(pr_line.pk),
                 payload={
+                    "purchase_request": str(pr.pk),
                     "source_shortage_report": str(report.pk),
                     "requested_by_shortage": str(procure_qty),
-                    "request_quantity": str(pr.quantity),
+                    "request_quantity": str(pr_line.quantity),
                     "reason": (
                         "The request was edited by hand; the shortage flow "
                         "does not manage it."
@@ -381,16 +385,17 @@ def _sync_shortage_purchase_request(*, report, procure_qty: Decimal, manager) ->
                 },
             )
         return
-    if pr.quantity != procure_qty:
-        old_qty = pr.quantity
-        pr.quantity = procure_qty
-        pr.save(update_fields=["quantity"])
+    if pr_line.quantity != procure_qty:
+        old_qty = pr_line.quantity
+        pr_line.quantity = procure_qty
+        pr_line.save(update_fields=["quantity"])
         log_audit(
             actor=manager,
             action="purchase_request_qty_synced",
-            entity="PurchaseRequest",
-            object_id=str(pr.pk),
+            entity="PurchaseRequestLine",
+            object_id=str(pr_line.pk),
             payload={
+                "purchase_request": str(pr.pk),
                 "from": str(old_qty),
                 "to": str(procure_qty),
                 "source_shortage_report": str(report.pk),

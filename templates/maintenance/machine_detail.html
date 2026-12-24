@@ -299,15 +299,15 @@
           <tr><th>#</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Status" %}</th><th>{% trans "Supplier" %}</th></tr>
         </thead>
         <tbody>
-          {% for pr in related_prs %}
+          {% for pr in related_prs %}{% for line in pr.lines.all %}
             <tr>
-              <td><a href="{% url 'pr_detail' pr.pk %}">#{{ pr.pk }}</a></td>
-              <td>{{ pr.part.name }} <small class="mms-text-muted">({{ pr.part.sku }})</small></td>
-              <td>{{ pr.quantity|floatformat:3 }}</td>
-              <td>{{ pr.get_status_display }}</td>
+              <td><a href="{% url 'pr_detail' pr.pk %}">{{ pr.number|default:"#" }}{{ pr.pk }}</a></td>
+              <td>{{ line.part.name }} <small class="mms-text-muted">({{ line.part.sku }})</small></td>
+              <td>{{ line.quantity|floatformat:3 }}</td>
+              <td>{{ line.get_status_display }}</td>
               <td>{% if pr.supplier %}{{ pr.supplier.name }}{% else %}—{% endif %}</td>
             </tr>
-          {% empty %}
+          {% endfor %}{% empty %}
             <tr><td colspan="5" class="mms-empty">{% trans "No purchase requests yet." %}</td></tr>
           {% endfor %}
         </tbody>
