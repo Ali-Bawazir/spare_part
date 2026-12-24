@@ -159,27 +159,36 @@ class Command(BaseCommand):
         def note(code, subject, detail):
             problems.append((code, subject, detail))
 
-        # A request line says it was ordered, but nothing was ever
-        # promised for it.
-        for pr_line in PurchaseRequestLine.objects.exclude(
-            purchase_request__status__in=[
-                PurchaseRequest.Status.PENDING,
-                PurchaseRequest.Status.CANCELLED,
-            ]
-        ):
-            if not PurchaseOrderAllocation.objects.filter(
-                purchase_request_line=pr_line
+        # A request that claims an order — by its status, or by naming
+        # an order in its own column — with no allocation pointing back
+        # at it. The claim is what the reconciliation reads: the request
+        # says it was converted, but nothing links the two, so the
+        # quantity has nowhere to land and nothing can be issued to the
+        # work order.
+        for pr in PurchaseRequest.objects.prefetch_related("lines"):
+            if pr.status == PurchaseRequest.Status.CANCELLED:
+                continue
+            claims = (
+                pr.status != PurchaseRequest.Status.PENDING
+                or pr.purchase_order_id is not None
+            )
+            if not claims:
+                continue
+            if PurchaseOrderAllocation.objects.filter(
+                purchase_request_line__purchase_request=pr
             ).exists():
-                pr = pr_line.purchase_request
-                note(
-                    "request-ordered-without-allocation",
-                    f"{pr.number or ('PR #%s' % pr.pk)} line #{pr_line.pk} "
-                    f"({pr_line.part.sku if pr_line.part_id else '?'})",
-                    "the request says it was converted to an order, but no "
-                    "allocation points at the line — the quantity has "
-                    "nowhere to land and nothing can be issued to the work "
-                    "order",
-                )
+                continue
+            line = pr.lines.order_by("pk").first()
+            note(
+                "request-ordered-without-allocation",
+                f"{pr.number or ('PR #%s' % pr.pk)}"
+                + (f" line #{line.pk}" if line else "")
+                + (f" ({line.part.sku if line and line.part_id else '?'})"
+                   if line else ""),
+                "the request says it was converted to an order, but no "
+                "allocation points at its line — the quantity has nowhere "
+                "to land and nothing can be issued to the work order",
+            )
 
         # A request line says nothing is on order, but something is.
         for pr_line in PurchaseRequestLine.objects.filter(

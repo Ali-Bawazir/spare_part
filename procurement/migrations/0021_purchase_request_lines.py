@@ -46,22 +46,6 @@ def _derive_line_status(demand, ordered, received, cancelled):
     return "pending"
 
 
-def _derive_request_status(line_statuses):
-    """The status a request's lines imply."""
-    live = [s for s in line_statuses if s != "cancelled"]
-    if not live:
-        return "cancelled"
-    if all(s == "received" for s in live):
-        return "fulfilled"
-    if any(s in ("partially_received", "received") for s in live):
-        return "partially_fulfilled"
-    if all(s in ("ordered", "partially_received", "received") for s in live):
-        return "converted_to_po"
-    if any(s != "pending" for s in live):
-        return "partially_converted"
-    return "pending"
-
-
 def copy_to_lines(apps, schema_editor):
     """Give every request a line, and every allocation a pointer to it."""
     PurchaseRequest = apps.get_model("procurement", "PurchaseRequest")
@@ -117,10 +101,12 @@ def copy_to_lines(apps, schema_editor):
             if derived != line.status:
                 line.status = derived
                 line.save(update_fields=["status"])
-        new_status = _derive_request_status([l.status for l in lines])
-        if new_status != pr.status:
-            pr.status = new_status
-            pr.save(update_fields=["status"])
+        # The request's own status is left alone. It says what happened
+        # to the request — "converted to an order" — and that is history
+        # even where the order it names has no allocation pointing back
+        # at it. The reconciliation reads that claim, and a request that
+        # is quietly rewritten would take the evidence with it. The lines
+        # carry the truth; the header keeps the record.
 
 
 def restore_headers(apps, schema_editor):
@@ -378,9 +364,6 @@ class Migration(migrations.Migration):
                 "ordering": ["pk"],
             },
         ),
-        # The data moves here: the lines exist, and the request's own
-        # columns still hold the values.
-        migrations.RunPython(copy_to_lines, restore_headers),
         migrations.AddField(
             model_name="purchaseorderallocation",
             name="purchase_request_line",
@@ -393,4 +376,8 @@ class Migration(migrations.Migration):
                 to="procurement.purchaserequestline",
             ),
         ),
+        # The data moves here: the lines exist, the allocations know how
+        # to point at them, and the request's own columns still hold the
+        # values.
+        migrations.RunPython(copy_to_lines, restore_headers),
     ]
