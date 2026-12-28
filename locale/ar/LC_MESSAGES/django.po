@@ -1253,7 +1253,7 @@ msgstr "جيدة"
 
 #: inventory/models_tools.py:25 maintenance/forms.py:919
 msgid "Fair"
-msgstr ""
+msgstr "مقبولة"
 
 #: inventory/models_tools.py:26 inventory/models_tools.py:164
 #: maintenance/forms.py:947 templates/procurement/po_receive.html:69
@@ -1263,11 +1263,11 @@ msgstr "تالفة"
 
 #: inventory/models_tools.py:75
 msgid "Cannot set condition_in without return_at."
-msgstr ""
+msgstr "لا يمكن ضبط حالة الإرجاع دون وقت الإرجاع."
 
 #: inventory/models_tools.py:77
 msgid "Return time cannot be before checkout time."
-msgstr ""
+msgstr "وقت الإرجاع لا يمكن أن يسبق وقت الصرف."
 
 #: inventory/models_tools.py:91 maintenance/models.py:1880
 #: procurement/models.py:978
@@ -1859,59 +1859,45 @@ msgstr "تم رفعه تلقائياً عند استبدال القطعة."
 
 #: inventory/services_tools.py:77
 msgid "Only reusable-tool parts can be issued to the tool pool."
-msgstr ""
+msgstr "لا يمكن صرف سوى قطع الأدوات القابلة لإعادة الاستخدام إلى مجمع الأدوات."
 
 #: inventory/services_tools.py:85
-#, fuzzy
-#| msgid "No default site configured."
 msgid "No site configured."
-msgstr "لم يتم تكوين موقع افتراضي."
+msgstr "لم يُضبط أي موقع."
 
 #: inventory/services_tools.py:94
-#, fuzzy
-#| msgid "No inventory record at this site."
 msgid "No inventory record for this part at this site."
-msgstr "لا يوجد سجل مخزون في هذا الموقع."
+msgstr "لا يوجد سجل مخزون لهذه القطعة في هذا الموقع."
 
 #: inventory/services_tools.py:97
 #, python-format
 msgid "Insufficient stock: %(have)s available, %(need)s requested."
-msgstr ""
+msgstr "المخزون غير كافٍ: المتاح %(have)s والمطلوب %(need)s."
 
 #: inventory/services_tools.py:168
-#, fuzzy
-#| msgid "Tool saved."
 msgid "Tool is inactive."
-msgstr "تم حفظ الأداة."
+msgstr "الأداة غير نشطة."
 
 #: inventory/services_tools.py:171
 #, python-format
 msgid "Tool is not available (current status: %(status)s)."
-msgstr ""
+msgstr "الأداة غير متاحة (الحالة الحالية: %(status)s)."
 
 #: inventory/services_tools.py:176
-#, fuzzy
-#| msgid "Open assignments"
 msgid "Tool already has an open assignment."
-msgstr "الإسنادات المفتوحة"
+msgstr "للأداة إسناد مفتوح بالفعل."
 
 #: inventory/services_tools.py:215
-#, fuzzy
-#| msgid "Issue is already archived."
 msgid "Assignment is already closed."
-msgstr "المشكلة مُؤرشفة بالفعل."
+msgstr "الإسناد مغلق بالفعل."
 
 #: inventory/services_tools.py:217
-#, fuzzy
-#| msgid "Return reason is required."
 msgid "Return condition is required."
-msgstr "سبب الإعادة مطلوب."
+msgstr "حالة الإرجاع مطلوبة."
 
 #: inventory/services_tools.py:229
-#, fuzzy
-#| msgid "Rejection reason is required when returning to technician."
 msgid "Damage reason is required when returning damaged."
-msgstr "سبب الرفض مطلوب عند الإعادة إلى الفني."
+msgstr "سبب التلف مطلوب عند الإرجاع تالفًا."
 
 #: inventory/services_tools.py:283
 #, fuzzy
@@ -1920,10 +1906,8 @@ msgid "Damage reason is required."
 msgstr "سبب الإعادة مطلوب."
 
 #: inventory/services_tools.py:311
-#, fuzzy
-#| msgid "Only PENDING requests can be edited."
 msgid "Only open reports can be repaired."
-msgstr "يمكن تعديل الطلبات المعلَّقة فقط."
+msgstr "لا يمكن إصلاح سوى التقارير المفتوحة."
 
 #: inventory/services_tools.py:313
 #, fuzzy
@@ -1932,16 +1916,12 @@ msgid "Repair cost is required."
 msgstr "كود المورد مطلوب."
 
 #: inventory/services_tools.py:315
-#, fuzzy
-#| msgid "Quantities cannot be negative."
 msgid "Repair cost cannot be negative."
-msgstr "لا يمكن أن تكون الكميات سالبة."
+msgstr "تكلفة الإصلاح لا يمكن أن تكون سالبة."
 
 #: inventory/services_tools.py:341
-#, fuzzy
-#| msgid "Only approved shortages can be marked fulfilled."
 msgid "Only open reports can be written off."
-msgstr "يمكن وضع علامة «تم التنفيذ» فقط على حالات النقص الموافق عليها."
+msgstr "لا يمكن شطب سوى التقارير المفتوحة."
 
 #: inventory/services_video.py:70
 #, python-format
@@ -2015,7 +1995,7 @@ msgstr "الصيانة"
 
 #: maintenance/forms.py:41
 msgid "The machine the problem was found on"
-msgstr ""
+msgstr "الماكينة التي وُجدت فيها المشكلة"
 
 #: maintenance/forms.py:46 maintenance/models.py:75
 #: templates/maintenance/issue_detail.html:25
@@ -2091,7 +2071,7 @@ msgstr ""
 
 #: maintenance/forms.py:148
 msgid "The failure mode does not belong to the chosen failure category."
-msgstr ""
+msgstr "نوع العطل لا ينتمي إلى فئة العطل المختارة."
 
 #: maintenance/forms.py:186 templates/maintenance/workorder_detail.html:103
 msgid "Root cause"
@@ -2142,18 +2122,14 @@ msgid "Details"
 msgstr "تفاصيل العمل"
 
 #: maintenance/forms.py:243
-#, fuzzy
-#| msgid "Note (optional)"
 msgid "Attachment (optional)"
-msgstr "ملاحظة (اختيارية)"
+msgstr "مرفق (اختياري)"
 
 #: maintenance/forms.py:250
 msgid "Short summary (e.g. 'Oil leak near pump.')"
-msgstr ""
+msgstr "ملخص قصير (مثال: «تسريب زيت قرب المضخة»)"
 
 #: maintenance/forms.py:256
-#, fuzzy
-#| msgid "Optional  details  —  what,  where,  when ."
 msgid "Optional details — what, where, when."
 msgstr "تفاصيل اختيارية — ماذا، أين، متى."
 
@@ -2622,22 +2598,20 @@ msgid "e.g. FM-01-CONV-BRG-001"
 msgstr "كود الأصل الهرمي (مثال: FM-01-CONV-BRG-001)"
 
 #: maintenance/forms.py:894
-#, fuzzy
-#| msgid "Quantities"
 msgid "Quantity to issue"
-msgstr "الكميات"
+msgstr "الكمية المراد صرفها"
 
 #: maintenance/forms.py:895
 msgid "Number of physical units to create in the tool pool."
-msgstr ""
+msgstr "عدد القطع المادية المراد إنشاؤها في مجمع الأدوات."
 
 #: maintenance/forms.py:909
 msgid "Person who will hold the tool."
-msgstr ""
+msgstr "الشخص الذي سيمسك الأداة."
 
 #: maintenance/forms.py:914
 msgid "Where the tool will be used."
-msgstr ""
+msgstr "أين ستُستخدم الأداة."
 
 #: maintenance/forms.py:922 templates/maintenance/tools_instance_detail.html:37
 #: templates/maintenance/tools_instance_detail.html:106
@@ -2645,42 +2619,32 @@ msgid "Condition out"
 msgstr "الحالة عند الصرف"
 
 #: maintenance/forms.py:949
-#, fuzzy
-#| msgid "Return to Technician"
 msgid "Return condition"
-msgstr "إعادة إلى الفني"
+msgstr "حالة الإرجاع"
 
 #: maintenance/forms.py:954
-#, fuzzy
-#| msgid "Pause reason"
 msgid "Damage reason"
-msgstr "سبب الإيقاف"
+msgstr "سبب التلف"
 
 #: maintenance/forms.py:955
-#, fuzzy
-#| msgid "Required when rejecting"
 msgid "Required when condition is damaged."
-msgstr "مطلوب عند الرفض"
+msgstr "مطلوب عندما تكون الحالة تالفة."
 
 #: maintenance/forms.py:956
 msgid "Required if you choose Damaged. Min 15 characters."
-msgstr ""
+msgstr "مطلوب إذا اخترت «تالفة». 15 حرفًا على الأقل."
 
 #: maintenance/forms.py:965
-#, fuzzy
-#| msgid "Memo must be at least 10 characters."
 msgid "Damage reason must be at least 15 characters."
-msgstr "يجب أن تكون المذكرة 10 أحرف على الأقل."
+msgstr "سبب التلف يجب أن يكون 15 حرفًا على الأقل."
 
 #: maintenance/forms.py:973
-#, fuzzy
-#| msgid "Mark all read"
 msgid "Mark as repaired"
-msgstr "وسم الكل كمقروء"
+msgstr "ضع علامة مُصلَّح"
 
 #: maintenance/forms.py:973
 msgid "Write off"
-msgstr ""
+msgstr "شطب"
 
 #: maintenance/forms.py:975 templates/maintenance/audit_log.html:11
 #: templates/maintenance/shortage_dashboard.html:88
@@ -2701,14 +2665,12 @@ msgid "Repair cost"
 msgstr "تكلفة الإصلاح"
 
 #: maintenance/forms.py:980
-#, fuzzy
-#| msgid "Required when reason is 'Other'"
 msgid "Required when marking as repaired."
-msgstr "مطلوب عند اختيار السبب «أخرى»"
+msgstr "مطلوب عند وضع علامة مُصلَّح."
 
 #: maintenance/forms.py:986
 msgid "Repair cost is required to mark as repaired."
-msgstr ""
+msgstr "تكلفة الإصلاح مطلوبة لوضع علامة مُصلَّح."
 
 #: maintenance/models.py:76
 msgid "Failure Categories"
@@ -2985,22 +2947,16 @@ msgid "Idle"
 msgstr "خامل"
 
 #: maintenance/models.py:673
-#, fuzzy
-#| msgid "Reservations"
 msgid "Observation"
-msgstr "الحجوزات"
+msgstr "الملاحظة"
 
 #: maintenance/models.py:675
-#, fuzzy
-#| msgid "Operational:"
 msgid "Operation"
-msgstr "تشغيلي:"
+msgstr "العملية"
 
 #: maintenance/models.py:689
-#, fuzzy
-#| msgid "Optional  single  attachment   (image,  video,  audio,  or  PDF ) ."
 msgid "Optional single attachment (image, video, audio, or PDF)."
-msgstr "مرفق اختياري واحد (صورة أو فيديو أو صوت أو PDF)."
+msgstr "مرفق واحد اختياري (صورة أو فيديو أو صوت أو PDF)."
 
 #: maintenance/models.py:710
 msgid "e.g. PM-HYD-001"
@@ -3258,7 +3214,7 @@ msgstr "تم إيقاف خطة الصيانة الوقائية"
 
 #: maintenance/models.py:971
 msgid "Tool damaged / archived"
-msgstr ""
+msgstr "الأداة تالفة / مؤرشفة"
 
 #: maintenance/models.py:988
 msgid "Normal"
@@ -3281,14 +3237,14 @@ msgstr "مرفوض / إعادة إصلاح"
 msgid ""
 "Immutable audit snapshot of the vendor name at the time the ERO was sent. "
 "Kept even when `supplier` is renamed or deleted."
-msgstr ""
+msgstr "نسخة تدقيق ثابتة من اسم المورّد وقت إرسال طلب الإصلاح. تُحفظ حتى لو أُعيدت تسمية المورّد أو حُذف."
 
 #: maintenance/models.py:1068
 msgid ""
 "Supplier (vendor) handling the repair. Nullable for legacy EROs created "
 "before this field was added — see `vendor_name` for the immutable snapshot. "
 "New EROs should always set this FK."
-msgstr ""
+msgstr "المورّد الذي يتولى الإصلاح. يُترك فارغًا لطلبات الإصلاح القديمة — انظر `vendor_name` للنسخة الثابتة."
 
 #: maintenance/models.py:1077
 msgid ""
@@ -3305,25 +3261,25 @@ msgstr "رقم فاتورة المورّد. مطلوب عند قبول UC-20."
 #: maintenance/models.py:1087
 msgid ""
 "Date on the vendor invoice. Mirrors PurchaseOrder.supplier_invoice_date."
-msgstr ""
+msgstr "التاريخ على فاتورة المورّد. يقابل PurchaseOrder.supplier_invoice_date."
 
 #: maintenance/models.py:1096
 msgid ""
 "Uploaded scan/photo of the vendor invoice PDF/image. Mirrors "
 "PurchaseOrder.invoice_attachment."
-msgstr ""
+msgstr "مسح أو صورة لفاتورة المورّد (PDF أو صورة). يقابل PurchaseOrder.invoice_attachment."
 
 #: maintenance/models.py:1129
 msgid ""
 "Timestamp the vendor reported a diagnosis back (after sending, before actual "
 "repair). Drives the ERO repair timeline."
-msgstr ""
+msgstr "الوقت الذي أبلغ فيه المورّد عن التشخيص (بعد الإرسال وقبل الإصلاح الفعلي). يقود الخط الزمني للإصلاح."
 
 #: maintenance/models.py:1136
 msgid ""
 "Timestamp the part physically came back from the vendor. Drives the ERO "
 "repair timeline; status is RETURNED at this point."
-msgstr ""
+msgstr "الوقت الذي عادت فيه القطعة فعليًا من المورّد. يقود الخط الزمني لإصلاح طلب الإصلاح."
 
 #: maintenance/models.py:1258
 msgid "Pending manager review"
@@ -3588,7 +3544,7 @@ msgstr "إدارة الصيانة وقطع الغيار"
 
 #: maintenance/pdf_utils.py:236
 msgid "Signature"
-msgstr ""
+msgstr "التوقيع"
 
 #: maintenance/pdf_utils.py:236 procurement/views.py:2022
 #: procurement/views.py:2277 templates/maintenance/machine_detail.html:164
@@ -3603,18 +3559,18 @@ msgstr "التاريخ"
 
 #: maintenance/services.py:139
 msgid "Auto-released: source line fully issued (issued_qty >= approved_qty)"
-msgstr ""
+msgstr "أُفرج عنه تلقائيًا: صُرف سطر المصدر بالكامل"
 
 #: maintenance/services.py:143
 msgid "Auto-released on WO closure (legacy reserve)"
-msgstr ""
+msgstr "أُفرج عنه تلقائيًا عند إغلاق أمر العمل (حجز قديم)"
 
 #: maintenance/services.py:198
 #, python-format
 msgid ""
 "Source WO-%(number)s no longer blocking (status: %(status)s) — auto-pause "
 "released."
-msgstr ""
+msgstr "أمر العمل %(number)s لم يعد مانعًا (الحالة: %(status)s) — فُك الإيقاف التلقائي."
 
 #: maintenance/services.py:264
 msgid "Transition the WO to WAITING_FOR_PARTS or WAITING_FOR_VENDOR instead."
@@ -3705,20 +3661,16 @@ msgid "Vendor returned part"
 msgstr "أعاد المورد القطعة"
 
 #: maintenance/services_blocker.py:438
-#, fuzzy
-#| msgid "Purchase request updated."
 msgid "Purchase request cancelled"
-msgstr "تم تحديث طلب الشراء."
+msgstr "أُلغي طلب الشراء"
 
 #: maintenance/services_blocker.py:448
-#, fuzzy
-#| msgid "Purchase request sent to procurement."
 msgid "Purchase order cancelled — no further procurement"
-msgstr "تم إرسال طلب الشراء إلى المشتريات."
+msgstr "أُلغي أمر الشراء — لا مشتريات أخرى"
 
 #: maintenance/services_blocker.py:458
 msgid "Purchase order closed-short — remaining qty will not ship"
-msgstr ""
+msgstr "أُغلق أمر الشراء ناقصًا — الكمية المتبقية لن تُشحن"
 
 #: maintenance/services_notifications.py:77
 #: maintenance/services_notifications.py:282
@@ -3923,13 +3875,13 @@ msgstr "تم الإبلاغ عن المشكلة."
 #, python-format
 msgid ""
 "Only %(limit)d files can be attached to an issue; the rest were skipped."
-msgstr ""
+msgstr "يمكن إرفاق %(limit)d ملف فقط بالمشكلة؛ تُخطّى البقية."
 
 #: maintenance/views.py:1197
 #, python-format
 msgid ""
 "A file could not be saved (%(error)s); the issue was reported without it."
-msgstr ""
+msgstr "تعذّر حفظ ملف (%(error)s)؛ سُجّلت المشكلة بدونه."
 
 #: maintenance/views.py:1314
 msgid "Issue is not in NEW state."
@@ -3985,7 +3937,7 @@ msgstr "لا يمكن بدء العمل في هذه الحالة."
 msgid ""
 "Blocked by emergency WO-%(num)s (machine %(machine)s). Finish that WO first, "
 "then start this one."
-msgstr ""
+msgstr "موقوفة بسبب أمر العمل الطارئ %(num)s (الماكينة %(machine)s). أنهِ ذلك الأمر أولًا ثم ابدأ هذا."
 
 #: maintenance/views.py:2316
 msgid ""
@@ -4054,7 +4006,7 @@ msgstr "يمكنك فقط طلب قطع على أوامر العمل المسن�
 msgid ""
 "A request for %(part)s (%(qty)s) is already open on this work order — "
 "nothing was added."
-msgstr ""
+msgstr "يوجد بالفعل طلب لـ%(part)s (%(qty)s) على أمر العمل هذا — لم يُضَف شيء."
 
 #: maintenance/views.py:2551
 msgid "Manager will review."
@@ -4199,10 +4151,8 @@ msgid "Diagnosed by vendor"
 msgstr "تم التشخيص بواسطة المورّد"
 
 #: maintenance/views.py:4505
-#, fuzzy
-#| msgid "Vendor invoice total"
 msgid "Vendor invoice"
-msgstr "إجمالي فاتورة المورد"
+msgstr "فاتورة المورّد"
 
 #: maintenance/views.py:4507 templates/maintenance/dashboard.html:286
 msgid "Returned from vendor"
@@ -4221,10 +4171,8 @@ msgid "ERO must be SENT_TO_VENDOR before marking returned."
 msgstr "يجب أن يكون أمر الإصلاح مُرسلاً إلى المورّد قبل تحديده كمرتجع."
 
 #: maintenance/views.py:4580
-#, fuzzy
-#| msgid "Repair returned from vendor"
 msgid "Marked as returned from vendor."
-msgstr "إعادة الإصلاح من المورد"
+msgstr "وُضعت علامة مُرجَع من المورّد."
 
 #: maintenance/views.py:4610
 msgid "<b>EXTERNAL REPAIR ORDER</b>"
@@ -4296,10 +4244,8 @@ msgid "Quick log saved."
 msgstr "تم حفظ التسجيل السريع."
 
 #: maintenance/views.py:4680
-#, fuzzy
-#| msgid "Please  correct  the  errors  below ."
 msgid "Please correct the errors below."
-msgstr "الرجاء تصحيح الأخطاء أدناه."
+msgstr "يرجى تصحيح الأخطاء أدناه."
 
 #: maintenance/views.py:5572
 msgid "Repair must be in Returned status before manager acceptance (UC-20)."
@@ -4307,21 +4253,19 @@ msgstr "يجب أن يكون الإصلاح في الحالة «مُعاد» ق�
 
 #: maintenance/views.py:5693
 msgid "The company logo was removed."
-msgstr ""
+msgstr "أُزيل شعار الشركة."
 
 #: maintenance/views.py:5698
-#, fuzzy
-#| msgid "Choose a QR image to upload, or use manual entry."
 msgid "Choose a file to upload."
-msgstr "اختر صورة QR للرفع، أو استخدم الإدخال اليدوي."
+msgstr "اختر ملفًا للرفع."
 
 #: maintenance/views.py:5709
 msgid "The logo must be an image (PNG, JPEG or WEBP)."
-msgstr ""
+msgstr "يجب أن يكون الشعار صورة (PNG أو JPEG أو WEBP)."
 
 #: maintenance/views.py:5741
 msgid "The company logo was updated."
-msgstr ""
+msgstr "حُدِّث شعار الشركة."
 
 #: maintenance/views.py:6031
 msgid ""
@@ -4334,29 +4278,24 @@ msgstr "الكمية الجديدة والسبب مطلوبان."
 
 #: maintenance/views.py:6101
 msgid "Select a site to adjust."
-msgstr ""
+msgstr "اختر موقعًا للتعديل."
 
 #: maintenance/views.py:6106
-#, fuzzy
-#| msgid "Issue qty must be a number."
 msgid "New quantity must be a number."
-msgstr "يجب أن تكون كمية المشكلة رقمًا."
+msgstr "الكمية الجديدة يجب أن تكون رقمًا."
 
 #: maintenance/views.py:6111
-#, fuzzy
-#| msgid "Quantities cannot be negative."
 msgid "New quantity cannot be negative."
-msgstr "لا يمكن أن تكون الكميات سالبة."
+msgstr "الكمية الجديدة لا يمكن أن تكون سالبة."
 
 #: maintenance/views.py:6158
 msgid "Adjustment failed. Please try again or contact an administrator."
-msgstr ""
+msgstr "فشل التعديل. أعد المحاولة أو تواصل مع المسؤول."
 
 #: maintenance/views.py:6163
-#, fuzzy, python-format
-#| msgid "Issued %(qty)s x %(name)s to %(user)s."
+#, python-format
 msgid "Adjusted %(name)s from %(old)s to %(new)s."
-msgstr "تم إصدار %(qty)s × %(name)s إلى %(user)s."
+msgstr "عُدّل %(name)s من %(old)s إلى %(new)s."
 
 #: maintenance/views.py:6444
 msgid "You can only raise shortage requests on work orders assigned to you."
@@ -4388,18 +4327,18 @@ msgstr "تاريخ التوفر المتوقع غير صالح؛ تم التجا
 
 #: maintenance/views.py:6558 maintenance/views.py:6664
 msgid "Already saved — this decision was recorded earlier."
-msgstr ""
+msgstr "محفوظ مسبقًا — سُجّل هذا القرار في وقت سابق."
 
 #: maintenance/views.py:6760
 msgid "This line was not emergency auto-issued."
-msgstr ""
+msgstr "هذا السطر لم يُصرف تلقائيًا كحالة طوارئ."
 
 #: maintenance/views.py:6776
 #, python-format
 msgid ""
 "Emergency review recorded (decision: %(d)s). Inventory and cost are "
 "unchanged."
-msgstr ""
+msgstr "سُجّلت مراجعة الطوارئ (القرار: %(d)s). لم يتغيّر المخزون ولا التكلفة."
 
 #: maintenance/views.py:6949
 msgid "Issue qty must be a number."
@@ -4517,7 +4456,7 @@ msgstr "تم أرشفة الخطة."
 msgid ""
 "PM %(tmpl)s already has an open execution from %(when)s (PM #%(pk)d). Review "
 "or reject it before spawning a new one."
-msgstr ""
+msgstr "الصيانة الوقائية %(tmpl)s لديها تنفيذ مفتوح منذ %(when)s (رقم %(pk)d). راجعه أو ارفضه قبل توليد جديد."
 
 #: maintenance/views_preventive.py:847
 msgid "Maintenance scheduled for now."
@@ -4526,60 +4465,52 @@ msgstr "تم جدولة الصيانة الآن."
 #: maintenance/views_preventive.py:972
 #, python-format
 msgid "Generated %(n)d occurrence(s) for today."
-msgstr ""
+msgstr "تم توليد %(n)d إيقاع لليوم."
 
 #: maintenance/views_preventive.py:975
 msgid "Today's occurrences are already up to date."
-msgstr ""
+msgstr "إيقاعات اليوم محدثة بالفعل."
 
 #: maintenance/views_preventive.py:977
 #, python-format
 msgid "Could not regenerate: %s"
-msgstr ""
+msgstr "تعذّر إعادة التوليد: %s"
 
 #: maintenance/views_tools.py:125
 #, python-format
 msgid ""
 "Issued %(qty)s. Inventory %(before)s → %(after)s. Tool pool: %(numbers)s."
-msgstr ""
+msgstr "صُرفت %(qty)s. المخزون %(before)s ← %(after)s. مجمع الأدوات: %(numbers)s."
 
 #: maintenance/views_tools.py:185
-#, fuzzy, python-format
-#| msgid "Issued %(qty)s x %(name)s to %(user)s."
+#, python-format
 msgid "Assigned %(tool)s to %(user)s."
-msgstr "تم إصدار %(qty)s × %(name)s إلى %(user)s."
+msgstr "أُسندت %(tool)s إلى %(user)s."
 
 #: maintenance/views_tools.py:229
-#, fuzzy
-#| msgid "You can re-install it on the asset."
 msgid "You cannot return this assignment."
-msgstr "يمكنك إعادة تركيبه على الأصل."
+msgstr "لا يمكن إرجاع هذا الإسناد."
 
 #: maintenance/views_tools.py:247
 msgid "Returned as damaged. Damage report opened. Manager will review."
-msgstr ""
+msgstr "أُرجع تالفًا. فُتح تقرير تلف. سيراجعه المدير."
 
 #: maintenance/views_tools.py:252
-#, fuzzy, python-format
-#| msgid "Returned EROs"
+#, python-format
 msgid "Returned %(tool)s."
-msgstr "طلبات إصلاح خارجية مُعادة"
+msgstr "أُرجعت %(tool)s."
 
 #: maintenance/views_tools.py:271
-#, fuzzy
-#| msgid "This account is already inactive."
 msgid "This report is already resolved."
-msgstr "هذا الحساب غير نشط بالفعل."
+msgstr "هذا التقرير مُغلق بالفعل."
 
 #: maintenance/views_tools.py:285
-#, fuzzy
-#| msgid "Mark all read"
 msgid "Marked as repaired."
-msgstr "وسم الكل كمقروء"
+msgstr "وُضعت علامة مُصلَّح."
 
 #: maintenance/views_tools.py:288
 msgid "Written off. Tool marked inactive."
-msgstr ""
+msgstr "شُطبت الأداة وعُلِّمت كغير نشطة."
 
 #: procurement/admin.py:30
 msgid "Contact"
@@ -4692,7 +4623,7 @@ msgstr "عُكست: صُرفت القطع إلى أمر العمل الخطأ."
 msgid ""
 "This allocation already has received or issued quantity; transfer or reverse "
 "it instead of cancelling it."
-msgstr ""
+msgstr "لهذا التخصيص كمية مستلمة أو مصروفة بالفعل؛ انقله أو اعكسه بدلًا من إلغائه."
 
 #: procurement/allocation.py:672
 msgid "The received quantity cannot be negative."
@@ -4804,10 +4735,8 @@ msgid "Ordered qty"
 msgstr "الكمية المطلوبة"
 
 #: procurement/forms.py:242
-#, fuzzy
-#| msgid "Line Items"
 msgid "Line note"
-msgstr "عناصر الأمر"
+msgstr "ملاحظة السطر"
 
 #: procurement/forms.py:260
 msgid "Going to (work order)"
@@ -4817,7 +4746,7 @@ msgstr "إلى (أمر العمل)"
 msgid ""
 "Leave empty for general stock. The quantity of this line is split over the "
 "requests merged into it and the rest."
-msgstr ""
+msgstr "اتركه فارغًا للمخزون العام. تُقسَّم كمية هذا السطر على الطلبات المدمجة فيه والباقي للمخزون العام."
 
 #: procurement/forms.py:312 templates/maintenance/supplier_detail.html:16
 #: templates/maintenance/supplier_form.html:29
@@ -5005,10 +4934,8 @@ msgstr ""
 "اليدوية. SET_NULL عند الحذف (إغلاق النقص لا يحذف طلب الشراء)."
 
 #: procurement/models.py:484
-#, fuzzy
-#| msgid "When the manager cancelled this approved line."
 msgid "When the manager withdrew this line from the request."
-msgstr "عند إلغاء المدير لهذا السطر المعتمد."
+msgstr ".When سحب المدير هذا السطر من الطلب"
 
 #: procurement/models.py:489
 #, fuzzy
@@ -5363,10 +5290,8 @@ msgid "The quantity of %(sku)s is not a number."
 msgstr "كمية %(sku)s ليست رقمًا."
 
 #: procurement/views.py:2509
-#, fuzzy
-#| msgid "Tool updated."
 msgid "PO updated."
-msgstr "تم تحديث الأداة."
+msgstr "تم تحديث أمر الشراء."
 
 #: procurement/views.py:2542
 msgid "Only a draft PO can be marked as sent."
@@ -11804,3 +11729,14 @@ msgstr "لهذا التخصيص كمية مستلمة أو مصروفة بالف
 #: added by the purchase-request lines work
 msgid "Leave empty for general stock. The quantity of this line is split over the requests merged into it."
 msgstr "اتركه فارغًا للمخزون العام. تُقسَّم كمية هذا السطر على الطلبات المدمجة فيه."
+
+
+#: added by the purchase-request lines work
+msgid "datetime"
+msgstr "التاريخ والوقت"
+
+
+
+#: added by the purchase-request lines work
+msgid "auto-released on WO closure (legacy reserve)"
+msgstr "أُفرج عنه تلقائيًا عند إغلاق أمر العمل (حجز قديم)"
