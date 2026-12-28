@@ -48,6 +48,10 @@ REVIEWED = {
     "reason": "السبب",
     "Why the order changed": "لماذا تغيّر الأمر",
     "Withdraw this request": "سحب هذا الطلب",
+    "Name or SKU": "الاسم أو الرمز",
+    "1 part": "قطعة واحدة",
+    "%(shown)s of %(total)s parts": "%(shown)s من %(total)s قطعة",
+    "No part matches": "لا توجد قطعة تطابق",
 }
 
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 17:03+0300\n"
+"POT-Creation-Date: 2026-12-28 18:39+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -863,8 +863,8 @@ msgstr "مرفوض"
 
 #: inventory/models.py:303 inventory/models.py:843 maintenance/models.py:361
 #: maintenance/models.py:1882 procurement/models.py:92
-#: procurement/models.py:427 procurement/models.py:629
-#: procurement/models.py:981 templates/maintenance/_part_line_actions.html:46
+#: procurement/models.py:431 procurement/models.py:635
+#: procurement/models.py:987 templates/maintenance/_part_line_actions.html:46
 #: templates/maintenance/reservations_dashboard.html:34
 msgid "Cancelled"
 msgstr "ملغى"
@@ -1229,7 +1229,7 @@ msgid ""
 msgstr ""
 
 #: inventory/models_tools.py:24 maintenance/forms.py:918
-#: maintenance/forms.py:946 procurement/models.py:882
+#: maintenance/forms.py:946 procurement/models.py:888
 #: templates/procurement/po_receive.html:68
 #: templates/procurement/po_receive.html:176
 msgid "Good"
@@ -1254,7 +1254,7 @@ msgid "Return time cannot be before checkout time."
 msgstr "وقت الإرجاع لا يمكن أن يسبق وقت الصرف."
 
 #: inventory/models_tools.py:91 maintenance/models.py:1880
-#: procurement/models.py:978
+#: procurement/models.py:984
 #: templates/maintenance/legacy_reconciliation.html:55
 #: templates/maintenance/my_workorders.html:72
 #: templates/maintenance/notifications.html:23
@@ -1318,7 +1318,7 @@ msgstr "تم الإصدار إلى أمر العمل %(wo)s"
 #: inventory/services.py:240 inventory/services.py:419
 #: inventory/services.py:574 inventory/services.py:1107
 #: inventory/services.py:1642 inventory/services.py:1716
-#: inventory/services.py:2469 procurement/views.py:1414
+#: inventory/services.py:2469 procurement/views.py:1439
 msgid "No default site configured."
 msgstr "لم يتم تكوين موقع افتراضي."
 
@@ -1390,6 +1390,7 @@ msgid "Logged %(qty)s x %(name)s."
 msgstr "تم تسجيل %(qty)s × %(name)s."
 
 #: inventory/services.py:646
+#, python-format
 msgid "Supervisor issued: %(name)s x %(qty)s to %(user)s"
 msgstr "أصدر المشرف: %(name)s × %(qty)s إلى %(user)s"
 
@@ -1403,6 +1404,7 @@ msgid "Cannot request parts on a closed work order."
 msgstr "لا يمكن طلب قطع على أمر عمل مغلق."
 
 #: inventory/services.py:867
+#, python-format
 msgid "EMERGENCY auto-issued: %(name)s x %(qty)s to WO-%(wo)s"
 msgstr "صُرفت تلقائيًا (طارئ): %(name)s × %(qty)s إلى أمر العمل %(wo)s"
 
@@ -1427,7 +1429,7 @@ msgstr ""
 msgid "Cannot cancel a line that has already been issued from stock."
 msgstr "لا يمكن إلغاء سطر تم إصداره من المخزون بالفعل."
 
-#: inventory/services.py:1282 procurement/views.py:2705
+#: inventory/services.py:1282 procurement/views.py:2730
 msgid "Cancellation reason must be at least 15 characters."
 msgstr "يجب أن يكون سبب الإلغاء 15 حرفًا على الأقل."
 
@@ -1437,6 +1439,7 @@ msgid "Line cancelled: %(reason)s"
 msgstr "تم إلغاء السطر: %(reason)s"
 
 #: inventory/services.py:1295
+#, python-format
 msgid "Line cancelled — releasing legacy reservation: %(reason)s"
 msgstr "أُلغي السطر — يُفرَّج عن الحجز القديم: %(reason)s"
 
@@ -1514,14 +1517,17 @@ msgstr ""
 "%(valid)s"
 
 #: inventory/services.py:1853
+#, python-format
 msgid "Shortage report closed (was %(old)s); releasing legacy reservation"
 msgstr "أُغلق تقرير النقص (كان %(old)s)؛ يُفرَّج عن الحجز القديم"
 
 #: inventory/services.py:1856
+#, python-format
 msgid "Shortage report closed (was %(old)s); releasing line-linked reservation"
 msgstr "أُغلق تقرير النقص (كان %(old)s)؛ يُفرَّج عن الحجز المرتبط بالسطر"
 
 #: inventory/services.py:1938
+#, python-format
 msgid "PartShortageReport #%(pk)s rejected"
 msgstr "رُفض تقرير النقص رقم %(pk)s"
 
@@ -1901,10 +1907,12 @@ msgid "Stock-in recorded."
 msgstr "تم تسجيل الإدخال إلى المخزون."
 
 #: inventory/views.py:142
+#, python-format
 msgid "Stock-in recorded for %(part)s."
 msgstr "تم تسجيل إدخال %(part)s إلى المخزون."
 
 #: inventory/views.py:179
+#, python-format
 msgid "Stock-in — %(part)s"
 msgstr "إدخال إلى المخزون — %(part)s"
 
@@ -2358,7 +2366,7 @@ msgid "Vendor invoice number is required."
 msgstr "رقم فاتورة المورد مطلوب."
 
 #: maintenance/forms.py:738 maintenance/views.py:7282 procurement/forms.py:49
-#: procurement/models.py:973 templates/maintenance/supplier_detail.html:164
+#: procurement/models.py:979 templates/maintenance/supplier_detail.html:164
 #: templates/procurement/po_detail.html:151
 #: templates/procurement/po_link_pr.html:27
 #: templates/procurement/pr_edit.html:35 templates/procurement/pr_form.html:43
@@ -2807,7 +2815,7 @@ msgid "Repair"
 msgstr "إصلاح"
 
 #: maintenance/models.py:356 maintenance/models.py:1024
-#: procurement/models.py:624 templates/maintenance/dashboard.html:275
+#: procurement/models.py:630 templates/maintenance/dashboard.html:275
 #: templates/procurement/po_list.html:14
 msgid "Draft"
 msgstr "مسودة"
@@ -3189,14 +3197,18 @@ msgstr "مرفوض / إعادة إصلاح"
 msgid ""
 "Immutable audit snapshot of the vendor name at the time the ERO was sent. "
 "Kept even when `supplier` is renamed or deleted."
-msgstr "نسخة تدقيق ثابتة من اسم المورّد وقت إرسال طلب الإصلاح. تُحفظ حتى لو أُعيدت تسمية المورّد أو حُذف."
+msgstr ""
+"نسخة تدقيق ثابتة من اسم المورّد وقت إرسال طلب الإصلاح. تُحفظ حتى لو أُعيدت "
+"تسمية المورّد أو حُذف."
 
 #: maintenance/models.py:1068
 msgid ""
 "Supplier (vendor) handling the repair. Nullable for legacy EROs created "
 "before this field was added — see `vendor_name` for the immutable snapshot. "
 "New EROs should always set this FK."
-msgstr "المورّد الذي يتولى الإصلاح. يُترك فارغًا لطلبات الإصلاح القديمة — انظر `vendor_name` للنسخة الثابتة."
+msgstr ""
+"المورّد الذي يتولى الإصلاح. يُترك فارغًا لطلبات الإصلاح القديمة — انظر "
+"`vendor_name` للنسخة الثابتة."
 
 #: maintenance/models.py:1077
 msgid ""
@@ -3219,19 +3231,25 @@ msgstr "التاريخ على فاتورة المورّد. يقابل PurchaseOr
 msgid ""
 "Uploaded scan/photo of the vendor invoice PDF/image. Mirrors "
 "PurchaseOrder.invoice_attachment."
-msgstr "مسح أو صورة لفاتورة المورّد (PDF أو صورة). يقابل PurchaseOrder.invoice_attachment."
+msgstr ""
+"مسح أو صورة لفاتورة المورّد (PDF أو صورة). يقابل "
+"PurchaseOrder.invoice_attachment."
 
 #: maintenance/models.py:1129
 msgid ""
 "Timestamp the vendor reported a diagnosis back (after sending, before actual "
 "repair). Drives the ERO repair timeline."
-msgstr "الوقت الذي أبلغ فيه المورّد عن التشخيص (بعد الإرسال وقبل الإصلاح الفعلي). يقود الخط الزمني للإصلاح."
+msgstr ""
+"الوقت الذي أبلغ فيه المورّد عن التشخيص (بعد الإرسال وقبل الإصلاح الفعلي). "
+"يقود الخط الزمني للإصلاح."
 
 #: maintenance/models.py:1136
 msgid ""
 "Timestamp the part physically came back from the vendor. Drives the ERO "
 "repair timeline; status is RETURNED at this point."
-msgstr "الوقت الذي عادت فيه القطعة فعليًا من المورّد. يقود الخط الزمني لإصلاح طلب الإصلاح."
+msgstr ""
+"الوقت الذي عادت فيه القطعة فعليًا من المورّد. يقود الخط الزمني لإصلاح طلب "
+"الإصلاح."
 
 #: maintenance/models.py:1258
 msgid "Pending manager review"
@@ -3498,8 +3516,8 @@ msgstr "إدارة الصيانة وقطع الغيار"
 msgid "Signature"
 msgstr "التوقيع"
 
-#: maintenance/pdf_utils.py:236 procurement/views.py:2022
-#: procurement/views.py:2277 templates/maintenance/machine_detail.html:164
+#: maintenance/pdf_utils.py:236 procurement/views.py:2047
+#: procurement/views.py:2302 templates/maintenance/machine_detail.html:164
 #: templates/maintenance/preventive/mgr_history.html:93
 #: templates/maintenance/preventive/mgr_plan_detail.html:136
 #: templates/maintenance/supplier_detail.html:117
@@ -3522,7 +3540,8 @@ msgstr "أُفرج عنه تلقائيًا عند إغلاق أمر العمل (
 msgid ""
 "Source WO-%(number)s no longer blocking (status: %(status)s) — auto-pause "
 "released."
-msgstr "أمر العمل %(number)s لم يعد مانعًا (الحالة: %(status)s) — فُك الإيقاف التلقائي."
+msgstr ""
+"أمر العمل %(number)s لم يعد مانعًا (الحالة: %(status)s) — فُك الإيقاف التلقائي."
 
 #: maintenance/services.py:264
 msgid "Transition the WO to WAITING_FOR_PARTS or WAITING_FOR_VENDOR instead."
@@ -3889,7 +3908,9 @@ msgstr "لا يمكن بدء العمل في هذه الحالة."
 msgid ""
 "Blocked by emergency WO-%(num)s (machine %(machine)s). Finish that WO first, "
 "then start this one."
-msgstr "موقوفة بسبب أمر العمل الطارئ %(num)s (الماكينة %(machine)s). أنهِ ذلك الأمر أولًا ثم ابدأ هذا."
+msgstr ""
+"موقوفة بسبب أمر العمل الطارئ %(num)s (الماكينة %(machine)s). أنهِ ذلك الأمر "
+"أولًا ثم ابدأ هذا."
 
 #: maintenance/views.py:2316
 msgid ""
@@ -4408,7 +4429,9 @@ msgstr "تم أرشفة الخطة."
 msgid ""
 "PM %(tmpl)s already has an open execution from %(when)s (PM #%(pk)d). Review "
 "or reject it before spawning a new one."
-msgstr "الصيانة الوقائية %(tmpl)s لديها تنفيذ مفتوح منذ %(when)s (رقم %(pk)d). راجعه أو ارفضه قبل توليد جديد."
+msgstr ""
+"الصيانة الوقائية %(tmpl)s لديها تنفيذ مفتوح منذ %(when)s (رقم %(pk)d). راجعه "
+"أو ارفضه قبل توليد جديد."
 
 #: maintenance/views_preventive.py:847
 msgid "Maintenance scheduled for now."
@@ -4432,7 +4455,8 @@ msgstr "تعذّر إعادة التوليد: %s"
 #, python-format
 msgid ""
 "Issued %(qty)s. Inventory %(before)s → %(after)s. Tool pool: %(numbers)s."
-msgstr "صُرفت %(qty)s. المخزون %(before)s ← %(after)s. مجمع الأدوات: %(numbers)s."
+msgstr ""
+"صُرفت %(qty)s. المخزون %(before)s ← %(after)s. مجمع الأدوات: %(numbers)s."
 
 #: maintenance/views_tools.py:185
 #, python-format
@@ -4500,14 +4524,18 @@ msgstr "يجب أن يحدد تخصيص طلب سطر الطلب الذي يخص
 msgid ""
 "That would allocate %(qty)s against request #%(pk)s, which asked for "
 "%(asked)s (%(left)s is still free). Revise the request first."
-msgstr "سيؤدي ذلك إلى تخصيص %(qty)s على الطلب رقم %(pk)s الذي طلب %(asked)s (المتبقي %(left)s). عدّل الطلب أولًا."
+msgstr ""
+"سيؤدي ذلك إلى تخصيص %(qty)s على الطلب رقم %(pk)s الذي طلب %(asked)s (المتبقي "
+"%(left)s). عدّل الطلب أولًا."
 
 #: procurement/allocation.py:190
 #, python-format
 msgid ""
 "That would allocate %(qty)s on this line, but only %(left)s is left of the "
 "ordered %(ordered)s."
-msgstr "سيؤدي ذلك إلى تخصيص %(qty)s على هذا السطر، والمتبقي منه %(left)s فقط من %(ordered)s المطلوبة."
+msgstr ""
+"سيؤدي ذلك إلى تخصيص %(qty)s على هذا السطر، والمتبقي منه %(left)s فقط من "
+"%(ordered)s المطلوبة."
 
 #: procurement/allocation.py:251
 msgid "The allocated quantity cannot be negative."
@@ -4522,7 +4550,9 @@ msgstr "أُلغي هذا التخصيص؛ لا يمكن تغييره."
 msgid ""
 "%(received)s has already arrived for this allocation; it cannot be reduced "
 "below that. Transfer or reverse it instead."
-msgstr "وصل %(received)s بالفعل لهذا التخصيص؛ لا يمكن أن ينزل عن ذلك. انقله أو اعكسه بدلًا من ذلك."
+msgstr ""
+"وصل %(received)s بالفعل لهذا التخصيص؛ لا يمكن أن ينزل عن ذلك. انقله أو اعكسه "
+"بدلًا من ذلك."
 
 #: procurement/allocation.py:270
 msgid "That would allocate more than the ordered quantity of this line."
@@ -4533,66 +4563,67 @@ msgstr "سيؤدي ذلك إلى تخصيص أكثر من الكمية المط�
 msgid "That would allocate more than request #%(pk)s asked for."
 msgstr "سيؤدي ذلك إلى تخصيص أكثر مما طلبه الطلب رقم %(pk)s."
 
-#: procurement/allocation.py:326
+#: procurement/allocation.py:330
 msgid "The quantity to reallocate must be more than zero."
 msgstr "يجب أن تكون الكمية المعاد تخصيصها أكبر من صفر."
 
-#: procurement/allocation.py:329
+#: procurement/allocation.py:333
 #, python-format
 msgid "Only %(outstanding)s has not arrived yet; %(wanted)s cannot be moved."
 msgstr "لم يصل سوى %(outstanding)s بعد؛ لا يمكن نقل %(wanted)s."
 
-#: procurement/allocation.py:390
+#: procurement/allocation.py:394
 msgid "The quantity to transfer must be more than zero."
 msgstr "يجب أن تكون الكمية المنقولة أكبر من صفر."
 
-#: procurement/allocation.py:393
+#: procurement/allocation.py:397
 #, python-format
 msgid ""
 "%(movable)s has arrived and is not yet issued; %(wanted)s cannot be "
 "transferred."
 msgstr "وصل %(movable)s ولم يُصرف بعد؛ لا يمكن نقل %(wanted)s."
 
-#: procurement/allocation.py:451
+#: procurement/allocation.py:455
 msgid "The quantity to reverse must be more than zero."
 msgstr "يجب أن تكون الكمية المعكوسة أكبر من صفر."
 
-#: procurement/allocation.py:454
+#: procurement/allocation.py:458
 #, python-format
 msgid "Only %(issued)s was issued against this allocation."
 msgstr "صُرف %(issued)s فقط من هذا التخصيص."
 
-#: procurement/allocation.py:537
+#: procurement/allocation.py:541
 #, python-format
 msgid "Returned to the warehouse from WO-%(wo)s"
 msgstr "أُعيد إلى المخزون من أمر العمل %(wo)s"
 
-#: procurement/allocation.py:568
+#: procurement/allocation.py:572
 msgid "Reversed: the parts were issued to the wrong work order."
 msgstr "عُكست: صُرفت القطع إلى أمر العمل الخطأ."
 
-#: procurement/allocation.py:579
+#: procurement/allocation.py:583
 msgid ""
 "This allocation already has received or issued quantity; transfer or reverse "
 "it instead of cancelling it."
-msgstr "لهذا التخصيص كمية مستلمة أو مصروفة بالفعل؛ انقله أو اعكسه بدلًا من إلغائه."
+msgstr ""
+"لهذا التخصيص كمية مستلمة أو مصروفة بالفعل؛ انقله أو اعكسه بدلًا من إلغائه."
 
-#: procurement/allocation.py:672
+#: procurement/allocation.py:676
 msgid "The received quantity cannot be negative."
 msgstr "لا يمكن أن تكون الكمية المستلمة سالبة."
 
-#: procurement/allocation.py:676
+#: procurement/allocation.py:680
 #, python-format
 msgid ""
 "That would receive more than the %(allocated)s allocated for this "
 "destination."
 msgstr "سيؤدي ذلك إلى استلام أكثر من %(allocated)s المخصصة لهذه الوجهة."
 
-#: procurement/allocation.py:699
+#: procurement/allocation.py:703
 msgid "The requested quantity cannot be negative."
 msgstr "لا يمكن أن تكون الكمية المطلوبة سالبة."
 
-#: procurement/allocation.py:704
+#: procurement/allocation.py:708
 #, python-format
 msgid ""
 "%(allocated)s is already allocated against this line; it cannot be reduced "
@@ -4619,16 +4650,16 @@ msgid "waiting for the procurement officer"
 msgstr "بانتظار مسؤول المشتريات"
 
 #: procurement/flow.py:149 procurement/flow.py:217 procurement/flow.py:282
-#: procurement/flow.py:316 procurement/views.py:2004 procurement/views.py:2239
+#: procurement/flow.py:316 procurement/views.py:2029 procurement/views.py:2264
 msgid "not recorded"
 msgstr "غير مسجّل"
 
-#: procurement/flow.py:177 procurement/views.py:2013
+#: procurement/flow.py:177 procurement/views.py:2038
 msgid "status says converted, but the order link is missing"
 msgstr "الحالة تقول مُحوَّل، لكن ارتباط الأمر مفقود"
 
 #: procurement/flow.py:181 procurement/flow.py:242 procurement/flow.py:243
-#: procurement/flow.py:244 procurement/views.py:2016
+#: procurement/flow.py:244 procurement/views.py:2041
 msgid "no order yet"
 msgstr "لا يوجد أمر شراء بعد"
 
@@ -4675,7 +4706,7 @@ msgstr "المرجع الداخلي"
 msgid "Expected delivery"
 msgstr "تاريخ التسليم المتوقع"
 
-#: procurement/forms.py:219 procurement/views.py:1870
+#: procurement/forms.py:219 procurement/views.py:1895
 msgid "Handled by"
 msgstr "معالَج بواسطة"
 
@@ -4696,7 +4727,9 @@ msgstr "إلى (أمر العمل)"
 msgid ""
 "Leave empty for general stock. The quantity of this line is split over the "
 "requests merged into it and the rest."
-msgstr "اتركه فارغًا للمخزون العام. تُقسَّم كمية هذا السطر على الطلبات المدمجة فيه والباقي للمخزون العام."
+msgstr ""
+"اتركه فارغًا للمخزون العام. تُقسَّم كمية هذا السطر على الطلبات المدمجة فيه "
+"والباقي للمخزون العام."
 
 #: procurement/forms.py:312 templates/maintenance/supplier_detail.html:16
 #: templates/maintenance/supplier_form.html:29
@@ -4840,15 +4873,15 @@ msgstr ""
 msgid "Deprecated — the flag lives on the request's lines."
 msgstr ""
 
-#: procurement/models.py:422
+#: procurement/models.py:426
 msgid "Not ordered yet"
 msgstr "لم يُطلب بعد"
 
-#: procurement/models.py:423
+#: procurement/models.py:427
 msgid "Partly ordered"
 msgstr "مطلوب جزئيًا"
 
-#: procurement/models.py:424 templates/procurement/po_cancel.html:29
+#: procurement/models.py:428 templates/procurement/po_cancel.html:29
 #: templates/procurement/po_close_short.html:16
 #: templates/procurement/po_receive.html:65
 #: templates/procurement/pr_detail.html:84
@@ -4856,11 +4889,11 @@ msgstr "مطلوب جزئيًا"
 msgid "Ordered"
 msgstr "مطلوب"
 
-#: procurement/models.py:425 templates/procurement/po_list.html:16
+#: procurement/models.py:429 templates/procurement/po_list.html:16
 msgid "Partly received"
 msgstr "مستلم جزئيًا"
 
-#: procurement/models.py:426 procurement/models.py:980
+#: procurement/models.py:430 procurement/models.py:986
 #: templates/procurement/po_cancel.html:30
 #: templates/procurement/po_close_short.html:16
 #: templates/procurement/pr_detail.html:85
@@ -4869,99 +4902,99 @@ msgstr "مستلم جزئيًا"
 msgid "Received"
 msgstr "مستلم"
 
-#: procurement/models.py:471
+#: procurement/models.py:475
 msgid ""
 "Set when this line was auto-created from a shortage decision. Null for "
 "manual lines. SET_NULL on delete (closing the shortage does not delete the "
 "request)."
 msgstr "يُضبط عندما أُنشئ هذا السطر تلقائيًا من قرار نقص. فارغ للأسطر اليدوية."
 
-#: procurement/models.py:484
+#: procurement/models.py:488
 msgid "When the manager withdrew this line from the request."
 msgstr ".When سحب المدير هذا السطر من الطلب"
 
-#: procurement/models.py:489
+#: procurement/models.py:493
 msgid ""
 "Set when a manager changes the requested quantity by hand. The shortage flow "
 "stops managing an edited line, so a later shortage decision cannot silently "
 "overwrite what the manager decided."
 msgstr "يُضبط عندما يغيّر المدير الكمية المطلوبة يدويًا. عندها يتوقف تدفق النقص عن إدارة الطلب."
 
-#: procurement/models.py:625
+#: procurement/models.py:631
 msgid "Sent to supplier"
 msgstr "أُرسل إلى المورد"
 
-#: procurement/models.py:626
+#: procurement/models.py:632
 msgid "Partial received"
 msgstr "مستلم جزئيًا"
 
-#: procurement/models.py:627
+#: procurement/models.py:633
 msgid "Fully received"
 msgstr "مستلم بالكامل"
 
-#: procurement/models.py:628
+#: procurement/models.py:634
 msgid "Closed short"
 msgstr "مغلق بنقص"
 
-#: procurement/models.py:680
+#: procurement/models.py:686
 msgid "PO currency → site currency at receive time"
 msgstr "عملة أمر الشراء ← عملة الموقع عند الاستلام"
 
-#: procurement/models.py:714
+#: procurement/models.py:720
 msgid ""
 "If this PO was created by reordering an earlier PO, the source PO's id. Lets "
 "the manager trace the lineage and view the original pricing."
 msgstr ""
 
-#: procurement/models.py:883
+#: procurement/models.py:889
 msgid "Damaged (quarantine)"
 msgstr "تالف (حجر)"
 
-#: procurement/models.py:884
+#: procurement/models.py:890
 msgid "Rejected at inspection"
 msgstr "مرفوض عند الفحص"
 
-#: procurement/models.py:901
+#: procurement/models.py:907
 msgid "Price agreed on the PO. Renamed from unit_price."
 msgstr "السعر المتفق عليه في أمر الشراء. أُعيدت تسميته من unit_price."
 
-#: procurement/models.py:903
+#: procurement/models.py:909
 msgid ""
 "What was actually invoiced by the supplier. Used for weighted-avg cost "
 "recompute."
 msgstr "ما فوتر به المورد فعليًا. يُستخدم لإعادة حساب متوسط التكلفة المرجح."
 
-#: procurement/models.py:909
+#: procurement/models.py:915
 msgid ""
 "Units the supplier owes but hasn't delivered. Phase 4 invariant: ordered_qty "
 "= received_qty + backordered_qty (maintained on every receive + on "
 "close_short)."
 msgstr "وحدات مستحقة على المورّد لم تُسلَّم بعد. ثبات المرحلة الرابعة: الكمية المطلوبة = المستلمة + المتأخرة."
 
-#: procurement/models.py:917
+#: procurement/models.py:923
 msgid "purchase order items"
 msgstr "عناصر أمر الشراء"
 
-#: procurement/models.py:925
+#: procurement/models.py:931
 msgid "A PO line item must reference a part."
 msgstr "يجب أن يشير بند أمر الشراء إلى قطعة."
 
-#: procurement/models.py:974 procurement/views.py:2026
+#: procurement/models.py:980 procurement/views.py:2051
 #: templates/procurement/po_list.html:168
 msgid "Purchase request"
 msgstr "طلب شراء"
 
-#: procurement/models.py:975 procurement/models.py:1103
+#: procurement/models.py:981 procurement/models.py:1109
 #: templates/procurement/po_detail.html:100
 #: templates/procurement/po_receive.html:90
 msgid "General stock"
 msgstr "المخزون العام"
 
-#: procurement/models.py:979
+#: procurement/models.py:985
 msgid "Partially received"
 msgstr "مستلم جزئيًا"
 
-#: procurement/models.py:1010
+#: procurement/models.py:1016
 msgid ""
 "The line of the request this allocation answers. An order may answer several "
 "lines of a request, and a request may be answered by several orders."
@@ -4980,39 +5013,45 @@ msgstr ""
 msgid ""
 "Part of this request is already on a purchase order. Cancel the order "
 "instead — the supplier has been asked for it."
-msgstr "جزء من هذا الطلب موجود بالفعل في أمر شراء. ألغِ الأمر بدلًا من ذلك — فالمورّد قد طُلب منه."
+msgstr ""
+"جزء من هذا الطلب موجود بالفعل في أمر شراء. ألغِ الأمر بدلًا من ذلك — فالمورّد "
+"قد طُلب منه."
 
-#: procurement/services.py:157
+#: procurement/services.py:158
 #, python-format
 msgid ""
 "%(sku)s is already on a purchase order and cannot be removed from the "
 "request."
 msgstr "%(sku)s موجودة بالفعل في أمر شراء ولا يمكن إزالتها من الطلب."
 
-#: procurement/services.py:214 procurement/services.py:261
+#: procurement/services.py:215 procurement/services.py:262
 msgid "The ordered quantity must be more than zero."
 msgstr "يجب أن تكون الكمية المطلوبة أكبر من صفر."
 
-#: procurement/services.py:220
+#: procurement/services.py:221
 #, python-format
 msgid ""
 "%(received)s has already arrived on this line; the ordered quantity cannot "
 "go below it."
-msgstr "وصل %(received)s بالفعل على هذا السطر؛ لا يمكن أن تنزل الكمية المطلوبة عن ذلك."
+msgstr ""
+"وصل %(received)s بالفعل على هذا السطر؛ لا يمكن أن تنزل الكمية المطلوبة عن "
+"ذلك."
 
-#: procurement/services.py:226
+#: procurement/services.py:227
 #, python-format
 msgid ""
 "%(promised)s of this line is already promised to a destination; the ordered "
 "quantity cannot go below it. Change the allocation first."
-msgstr "%(promised)s من هذا السطر مخصصة بالفعل لوجهة؛ لا يمكن أن تنزل الكمية المطلوبة عن ذلك. غيّر التخصيص أولًا."
+msgstr ""
+"%(promised)s من هذا السطر مخصصة بالفعل لوجهة؛ لا يمكن أن تنزل الكمية "
+"المطلوبة عن ذلك. غيّر التخصيص أولًا."
 
-#: procurement/services.py:298
+#: procurement/services.py:299
 #, python-format
 msgid "%(received)s has already arrived on this line; it cannot be removed."
 msgstr "وصل %(received)s بالفعل على هذا السطر؛ لا يمكن إزالته."
 
-#: procurement/services.py:304
+#: procurement/services.py:305
 #, python-format
 msgid ""
 "%(promised)s of this line is promised to a destination; it cannot be removed "
@@ -5071,7 +5110,9 @@ msgstr "مطلوب POST"
 msgid ""
 "Replacement procurement for tools now goes through the 'Issue to Tool Pool' "
 "flow on the inventory page."
-msgstr "أصبح صرف أدوات الاستبدال يمر عبر إجراء «صرف إلى مجمع الأدوات» في صفحة المخزون."
+msgstr ""
+"أصبح صرف أدوات الاستبدال يمر عبر إجراء «صرف إلى مجمع الأدوات» في صفحة "
+"المخزون."
 
 #: procurement/views.py:1001
 #, python-format
@@ -5082,210 +5123,213 @@ msgstr "تم إنشاء أمر الشراء %(po)s."
 msgid "New purchase order"
 msgstr "أمر شراء جديد"
 
-#: procurement/views.py:1111
+#: procurement/views.py:1136
 #, python-format
 msgid "PO %(po)s created from PR #%(pk)d."
 msgstr "تم إنشاء أمر الشراء %(po)s من طلب الشراء رقم %(pk)d."
 
-#: procurement/views.py:1140
+#: procurement/views.py:1165
 #, python-format
 msgid "New PO from PR #%(pk)d"
 msgstr "أمر شراء جديد من طلب الشراء رقم %(pk)d"
 
-#: procurement/views.py:1201
+#: procurement/views.py:1226
 msgid "The allocation was adjusted."
 msgstr "عُدِّل التخصيص."
 
-#: procurement/views.py:1208
+#: procurement/views.py:1233
 msgid "The outstanding quantity was moved."
 msgstr "نُقلت الكمية المتبقية."
 
-#: procurement/views.py:1215
+#: procurement/views.py:1240
 msgid "The received quantity was transferred."
 msgstr "نُقلت الكمية المستلمة."
 
-#: procurement/views.py:1218
+#: procurement/views.py:1243
 msgid "The allocation was cancelled."
 msgstr "أُلغي التخصيص."
 
-#: procurement/views.py:1220
+#: procurement/views.py:1245
 msgid "Unknown action."
 msgstr "إجراء غير معروف."
 
-#: procurement/views.py:1264 procurement/views.py:2375
+#: procurement/views.py:1289 procurement/views.py:2400
 msgid "This PO is locked and cannot be edited."
 msgstr "أمر الشراء هذا مقفل ولا يمكن تعديله."
 
-#: procurement/views.py:1269
+#: procurement/views.py:1294
 msgid "Purchase order updated."
 msgstr "تم تحديث أمر الشراء."
 
-#: procurement/views.py:1369
+#: procurement/views.py:1394
 msgid ""
 "This PO was marked as received but no stock was ever received. It has been "
 "reopened so you can receive it now."
-msgstr "وُضعت علامة مستلم على هذا الأمر دون استلام أي مخزون. أُعيد فتحه لتستلمه الآن."
+msgstr ""
+"وُضعت علامة مستلم على هذا الأمر دون استلام أي مخزون. أُعيد فتحه لتستلمه الآن."
 
-#: procurement/views.py:1373
+#: procurement/views.py:1398
 #, python-format
 msgid "PO is %(status)s — cannot receive."
 msgstr "أمر الشراء %(status)s — لا يمكن الاستلام."
 
-#: procurement/views.py:1407
+#: procurement/views.py:1432
 msgid "This receipt has already been recorded — nothing was changed."
 msgstr "هذا الاستلام مسجّل بالفعل — لم يتغيّر شيء."
 
-#: procurement/views.py:1432
+#: procurement/views.py:1457
 #, python-format
 msgid ""
 "%(sku)s: %(qty)s was entered for %(where)s, which has only %(left)s "
 "allocated."
 msgstr "%(sku)s: أدخلت %(qty)s لـ%(where)s، والمخصص له %(left)s فقط."
 
-#: procurement/views.py:1508
+#: procurement/views.py:1533
 #, python-format
 msgid ""
 "%(sku)s: receiving %(arrived)s exceeds remaining %(remaining)s — capped."
 msgstr "%(sku)s: استلام %(arrived)s يتجاوز المتبقي %(remaining)s — تم التقليص."
 
-#: procurement/views.py:1646
+#: procurement/views.py:1671
 #, python-format
 msgid "%(sku)s: %(error)s"
 msgstr "%(sku)s: %(error)s"
 
-#: procurement/views.py:1726
+#: procurement/views.py:1751
 #, python-format
 msgid "Auto-fulfilled via PO %s"
 msgstr "صُرِف تلقائيًا عبر أمر الشراء %s"
 
-#: procurement/views.py:1785
+#: procurement/views.py:1810
 #, python-format
 msgid "Received: %(items)s"
 msgstr "تم الاستلام: %(items)s"
 
-#: procurement/views.py:1787
+#: procurement/views.py:1812
 #, python-format
 msgid "Supplier invoice ref: %(ref)s"
 msgstr "مرجع فاتورة المورد: %(ref)s"
 
-#: procurement/views.py:1798
+#: procurement/views.py:1823
 #, python-format
 msgid "Auto-issued to WOs: %(items)s"
 msgstr "تم الإصدار تلقائيًا إلى أوامر العمل: %(items)s"
 
-#: procurement/views.py:1904 procurement/views.py:1939
+#: procurement/views.py:1929 procurement/views.py:1964
 msgid "not priced yet"
 msgstr "لم يُحدَّد سعره بعد"
 
-#: procurement/views.py:2022 procurement/views.py:2277
+#: procurement/views.py:2047 procurement/views.py:2302
 msgid "Authorised by"
 msgstr "بموافقة"
 
-#: procurement/views.py:2028
+#: procurement/views.py:2053
 msgid "PURCHASE REQUEST"
 msgstr "طلب شراء"
 
-#: procurement/views.py:2235
+#: procurement/views.py:2260
 msgid "Difference against the receipt"
 msgstr "الفرق مقارنة بالاستلام"
 
-#: procurement/views.py:2255
+#: procurement/views.py:2280
 msgid "Booked against"
 msgstr "قُيِّد على"
 
-#: procurement/views.py:2261
+#: procurement/views.py:2286
 msgid "no work order linked"
 msgstr "لا يوجد أمر عمل مرتبط"
 
-#: procurement/views.py:2281
+#: procurement/views.py:2306
 msgid "Purchase order"
 msgstr "أمر شراء"
 
-#: procurement/views.py:2283
+#: procurement/views.py:2308
 msgid "PURCHASE ORDER"
 msgstr "أمر شراء"
 
-#: procurement/views.py:2308
+#: procurement/views.py:2333
 msgid "PO cannot be closed short in current status."
 msgstr "لا يمكن إغلاق أمر الشراء بنقص في الحالة الحالية."
 
-#: procurement/views.py:2356
+#: procurement/views.py:2381
 #, python-format
 msgid "PO %(po)s closed short."
 msgstr "تم إغلاق أمر الشراء %(po)s بنقص."
 
-#: procurement/views.py:2432
+#: procurement/views.py:2457
 #, python-format
 msgid "The quantity of %(sku)s is not a number."
 msgstr "كمية %(sku)s ليست رقمًا."
 
-#: procurement/views.py:2509
+#: procurement/views.py:2534
 msgid "PO updated."
 msgstr "تم تحديث أمر الشراء."
 
-#: procurement/views.py:2542
+#: procurement/views.py:2567
 msgid "Only a draft PO can be marked as sent."
 msgstr "يمكن وضع علامة مُرسَل لأمر شراء مسودة فقط."
 
-#: procurement/views.py:2546
+#: procurement/views.py:2571
 #, python-format
 msgid "PO %(po)s marked as sent."
 msgstr "وُضعت علامة مُرسَل على أمر الشراء %(po)s."
 
-#: procurement/views.py:2573
+#: procurement/views.py:2598
 msgid "This PO is locked and cannot be changed."
 msgstr "هذا الأمر مقفل ولا يمكن تغييره."
 
-#: procurement/views.py:2596
+#: procurement/views.py:2621
 #, python-format
 msgid "Purchase request #%(pk)s is no longer pending."
 msgstr "الطلب رقم %(pk)s لم يعد معلّقًا."
 
-#: procurement/views.py:2601 procurement/views.py:2635
+#: procurement/views.py:2626 procurement/views.py:2660
 #, python-format
 msgid "Purchase request #%(pk)s is for a part that is not on this PO."
 msgstr "الطلب رقم %(pk)s يخص قطعة ليست في هذا الأمر."
 
-#: procurement/views.py:2615
+#: procurement/views.py:2640
 #, python-format
 msgid ""
 "Purchase request #%(pk)s asks for %(qty)s but this PO only orders %(open)s "
 "left."
 msgstr "الطلب رقم %(pk)s يطلب %(qty)s وهذا الأمر يطلب %(open)s فقط."
 
-#: procurement/views.py:2625
+#: procurement/views.py:2650
 #, python-format
 msgid "Purchase request #%(pk)s is already fully allocated."
 msgstr "الطلب رقم %(pk)s مخصص بالكامل بالفعل."
 
-#: procurement/views.py:2649
+#: procurement/views.py:2674
 #, python-format
 msgid "Purchase request #%(pk)s could not be allocated: %(error)s"
 msgstr "تعذّر تخصيص الطلب رقم %(pk)s: %(error)s"
 
-#: procurement/views.py:2661
+#: procurement/views.py:2686
 #, python-format
 msgid "Allocated %(count)s purchase request(s) to %(po)s."
 msgstr "خُصِّص %(count)s من طلبات الشراء لأمر %(po)s."
 
-#: procurement/views.py:2699
+#: procurement/views.py:2724
 msgid "PO can only be cancelled from DRAFT or SENT status."
 msgstr "لا يمكن إلغاء أمر الشراء إلا من حالة مسودة أو مُرسَل."
 
-#: procurement/views.py:2752
+#: procurement/views.py:2777
 #, python-format
 msgid "PO %(po)s cancelled. %(n)d PR(s) released."
 msgstr "أُلغي أمر الشراء %(po)s. أُفرج عن %(n)d من طلبات الشراء."
 
-#: procurement/views.py:2766
+#: procurement/views.py:2791
 msgid "Use the Reorder button to reorder this PO."
 msgstr "استخدم زر إعادة الطلب لإعادة طلب هذا الأمر."
 
-#: procurement/views.py:2775
+#: procurement/views.py:2800
 #, python-format
 msgid ""
 "Reorder created. New PO %(po)s is in Draft — review line items and send."
-msgstr "أُنشئ إعادة الطلب. أمر الشراء الجديد %(po)s في حالة مسودة — راجع البنود وأرسله."
+msgstr ""
+"أُنشئ إعادة الطلب. أمر الشراء الجديد %(po)s في حالة مسودة — راجع البنود "
+"وأرسله."
 
 #: templates/accounts/mms_user_confirm_delete.html:4
 msgid "Delete user"
@@ -6319,7 +6363,7 @@ msgstr "ابحث في القطع"
 #: templates/maintenance/_wo_actions_technician.html:113
 #: templates/maintenance/workorder_part_re_review.html:32
 msgid "Name or SKU"
-msgstr ""
+msgstr "الاسم أو الرمز"
 
 #: templates/maintenance/_wo_actions_technician.html:114
 #: templates/maintenance/workorder_part_re_review.html:33
@@ -6591,6 +6635,7 @@ msgid "Reconciliation"
 msgstr "المطابقة"
 
 #: templates/maintenance/_wo_reconciliation_card.html:21
+#| msgid_plural "%(n)s active reservations still holding stock"
 msgid "%(n)s active reservation still holding stock"
 msgid_plural "%(n)s active reservations still holding stock"
 msgstr[0] "لا توجد حجوزات نشطة على أمر العمل هذا."
@@ -6899,13 +6944,17 @@ msgstr "العلامة"
 msgid ""
 "This is the logo that was uploaded; it is used on the purchase orders and "
 "requests, in the sidebar, on the sign-in page and as the browser icon."
-msgstr "هذا هو الشعار الذي تم رفعه؛ يُستخدم في أوامر الشراء وطلبات الشراء، وفي الشريط الجانبي وفي المستندات المطبوعة."
+msgstr ""
+"هذا هو الشعار الذي تم رفعه؛ يُستخدم في أوامر الشراء وطلبات الشراء، وفي الشريط "
+"الجانبي وفي المستندات المطبوعة."
 
 #: templates/maintenance/company_profile.html:25
 msgid ""
 "This is the logo that came with the system. Uploading a file replaces it "
 "everywhere, without a deployment."
-msgstr "هذا هو الشعار الذي جاء مع النظام. رفع ملف يستبدله في كل مكان، دون تغيير الاسم."
+msgstr ""
+"هذا هو الشعار الذي جاء مع النظام. رفع ملف يستبدله في كل مكان، دون تغيير "
+"الاسم."
 
 #: templates/maintenance/company_profile.html:29
 msgid "No logo is set."
@@ -9119,7 +9168,9 @@ msgstr "استخدام الكود"
 msgid ""
 "Quick Log is a permanent history entry. It does not create an Issue, Work "
 "Order, or PM task."
-msgstr "السجل السريع مُدخل تاريخ دائم. لا ينشئ مشكلة ولا أمر عمل ولا مهمة صيانة وقائية."
+msgstr ""
+"السجل السريع مُدخل تاريخ دائم. لا ينشئ مشكلة ولا أمر عمل ولا مهمة صيانة "
+"وقائية."
 
 #: templates/maintenance/reconciliation_dashboard.html:5
 msgid "Legacy WorkOrder Reconciliation"
@@ -10121,7 +10172,9 @@ msgstr "اسم المورّد *"
 msgid ""
 "Parts supplier: sells spare parts. Repair vendor: fixes damaged parts. "
 "Mutual exclusive — create two Supplier records if a vendor does both."
-msgstr "مورّد قطع: يبيع قطع الغيار. مورّد إصلاح: يصلح القطع التالفة. أحدهما أو الآخر — أنشئ سجلَّي مورّد إذا كان المورّد يقوم بالاثنين."
+msgstr ""
+"مورّد قطع: يبيع قطع الغيار. مورّد إصلاح: يصلح القطع التالفة. أحدهما أو الآخر — "
+"أنشئ سجلَّي مورّد إذا كان المورّد يقوم بالاثنين."
 
 #: templates/maintenance/supplier_form.html:63
 msgid "Active (deactivate to hide from lists)"
@@ -10298,7 +10351,9 @@ msgid ""
 "You are about to take this tool. Make sure you will actually use it — once "
 "you take it, your name appears as the holder on the dashboard until you "
 "return it."
-msgstr "أنت على وشك أخذ هذه الأداة. تأكد أنك ستستخدمها فعلًا — فور أخذها يظهر اسمك عليها."
+msgstr ""
+"أنت على وشك أخذ هذه الأداة. تأكد أنك ستستخدمها فعلًا — فور أخذها يظهر اسمك "
+"عليها."
 
 #: templates/maintenance/tools_damage_resolve.html:4
 #: templates/maintenance/tools_damage_resolve.html:9
@@ -10312,7 +10367,8 @@ msgstr "لوحة الأدوات"
 
 #: templates/maintenance/tools_dashboard.html:10
 msgid "Reusable tool pool — assignment, damage, and value at a glance."
-msgstr "مجمع الأدوات القابلة لإعادة الاستخدام — الإسناد والتلف والقيمة في لمحة."
+msgstr ""
+"مجمع الأدوات القابلة لإعادة الاستخدام — الإسناد والتلف والقيمة في لمحة."
 
 #: templates/maintenance/tools_dashboard.html:14
 msgid "View all tools"
@@ -11157,7 +11213,9 @@ msgid ""
 "Change the quantity of a line, or take a line off the order. A line that has "
 "already arrived, or that is promised to a work order or a request, cannot go "
 "below it — change the promise first."
-msgstr "غيّر كمية سطر، أو أزل سطرًا من الأمر. لا يمكن أن ينزل السطر الذي وصل بالفعل، أو الذي مُنع لامر عمل أو طلب شراء، عن هذه الكمية — غيّر التعهّد أولًا."
+msgstr ""
+"غيّر كمية سطر، أو أزل سطرًا من الأمر. لا يمكن أن ينزل السطر الذي وصل بالفعل، "
+"أو الذي مُنع لامر عمل أو طلب شراء، عن هذه الكمية — غيّر التعهّد أولًا."
 
 #: templates/procurement/po_edit.html:73
 msgid "In Stock"
@@ -11232,7 +11290,8 @@ msgid ""
 "A request can only be allocated when its part is on this order and the "
 "quantity fits the quantity still ordered. Allocating says where the quantity "
 "of this order is meant to go, so the receipt and the cost follow it."
-msgstr "لا يمكن تخصيص طلب إلا إذا كانت قطعته في هذا الأمر والكمية مناسبة للمتبقي."
+msgstr ""
+"لا يمكن تخصيص طلب إلا إذا كانت قطعته في هذا الأمر والكمية مناسبة للمتبقي."
 
 #: templates/procurement/po_link_pr.html:22
 msgid "Link"
@@ -11469,7 +11528,9 @@ msgstr "تعديل طلب الشراء"
 msgid ""
 "Change what this request asks for. A line that is already on a purchase "
 "order cannot go below what was ordered, and cannot be removed."
-msgstr "غيّر ما يطلبه هذا الطلب. لا يمكن أن ينزل سطر موجود بالفعل في أمر شراء عن الكمية التي طُلبت، ولا يمكن إزالته."
+msgstr ""
+"غيّر ما يطلبه هذا الطلب. لا يمكن أن ينزل سطر موجود بالفعل في أمر شراء عن "
+"الكمية التي طُلبت، ولا يمكن إزالته."
 
 #: templates/procurement/pr_edit.html:60
 msgid "committed"
@@ -11619,58 +11680,18 @@ msgstr "تسجيل الدخول"
 
 
 
-#: added by the purchase-request lines work
-msgid "Parts supplier: sells spare parts. Repair vendor: fixes damaged parts. Mutual exclusive — create one of the two."
-msgstr "مورّد قطع: يبيع قطع الغيار. مورّد إصلاح: يصلح القطع التالفة. أحدهما أو الآخر — أنشئ واحدًا منهما."
-
-
-#: added by the purchase-request lines work
-msgid "On-time %"
-msgstr "نسبة الالتزام بالموعد %"
-
-
-
-#: added by the purchase-request lines work
-msgid "This allocation already has received or issued quantity; transfer or reverse it instead of changing it."
-msgstr "لهذا التخصيص كمية مستلمة أو مصروفة بالفعل؛ انقله أو اعكسه بدلًا من تغييره."
-
-
-
-#: added by the purchase-request lines work
-msgid "Leave empty for general stock. The quantity of this line is split over the requests merged into it."
-msgstr "اتركه فارغًا للمخزون العام. تُقسَّم كمية هذا السطر على الطلبات المدمجة فيه."
-
-
-#: added by the purchase-request lines work
-msgid "datetime"
-msgstr "التاريخ والوقت"
-
-
-
-#: added by the purchase-request lines work
-msgid "auto-released on WO closure (legacy reserve)"
-msgstr "أُفرج عنه تلقائيًا عند إغلاق أمر العمل (حجز قديم)"
+#: reviewed by the purchase-request lines work
+msgid "1 part"
+msgstr "قطعة واحدة"
 
 
 
 #: reviewed by the purchase-request lines work
-msgid "Quantity covered by an auto-created PurchaseRequest. Computed as max(0, requested_qty - approved_qty - trimmed_qty)."
-msgstr "الكمية التي يغطيها طلب شراء مُنشأ تلقائيًا. تُحسب كالفرق بين الطلب المعتمد والمخصوم."
+msgid "%(shown)s of %(total)s parts"
+msgstr "%(shown)s من %(total)s قطعة"
 
 
 
 #: reviewed by the purchase-request lines work
-msgid "Set when this line was auto-created from a shortage decision. Null for manual lines. SET_NULL when the report is deleted."
-msgstr "يُضبط عندما أُنشئ هذا السطر تلقائيًا من قرار نقص. فارغ للأسطر اليدوية."
-
-
-
-#: reviewed by the purchase-request lines work
-msgid "Set when a manager changes the requested quantity by hand. The shortage flow stops managing the request."
-msgstr "يُضبط عندما يغيّر المدير الكمية المطلوبة يدويًا. عندها يتوقف تدفق النقص عن إدارة الطلب."
-
-
-
-#: reviewed by the purchase-request lines work
-msgid "Units the supplier owes but hasn't delivered. Phase 4 invariant: ordered_qty = received_qty + backordered_qty."
-msgstr "وحدات مستحقة على المورّد لم تُسلَّم بعد. ثبات المرحلة الرابعة: الكمية المطلوبة = المستلمة + المتأخرة."
+msgid "No part matches"
+msgstr "لا توجد قطعة تطابق"

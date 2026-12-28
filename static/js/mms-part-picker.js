@@ -28,6 +28,17 @@
     return node ? (node.textContent || "").replace(/\s+/g, " ").trim() : "";
   }
 
+  // The strings come from the page, in the page's language.
+  function strings() {
+    var el = document.getElementById("i18n-json");
+    if (!el) return {};
+    try {
+      return JSON.parse(el.textContent) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
   function mount(root) {
     var input = root.querySelector("[data-part-search]");
     var select = root.querySelector("[data-part-select]");
@@ -51,6 +62,7 @@
       };
     });
     var total = entries.length;
+    var T = strings();
 
     function say(matches) {
       if (!count) return;
@@ -59,10 +71,12 @@
         return;
       }
       if (matches === 1) {
-        count.textContent = "1 part";
+        count.textContent = T.part_search_one || "1 part";
         return;
       }
-      count.textContent = matches + " of " + total + " parts";
+      count.textContent = (T.part_search_count || "%(shown)s of %(total)s parts")
+        .replace("%(shown)s", matches)
+        .replace("%(total)s", total);
     }
 
     function currentQuery() {
@@ -111,7 +125,7 @@
       if (!matches.length) {
         var empty = document.createElement("li");
         empty.className = "mms-part-picker__empty";
-        empty.textContent = "No part matches";
+        empty.textContent = T.part_no_match || "No part matches";
         results.appendChild(empty);
         results.hidden = false;
         return;

@@ -386,7 +386,10 @@ def check_r15_template_translations():
     for entry in po:
         if not entry.msgid:
             continue
-        catalogue[entry.msgid] = entry
+        # xgettext escapes a percent sign as two, because it reads the
+        # catalogue as a format string. Django looks the string up
+        # unescaped, so that is how it is compared here.
+        catalogue[entry.msgid.replace("%%", "%")] = entry
 
     errors = []
     seen = set()
