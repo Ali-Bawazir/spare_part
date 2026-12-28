@@ -28,15 +28,26 @@
     return node ? (node.textContent || "").replace(/\s+/g, " ").trim() : "";
   }
 
-  // The strings come from the page, in the page's language.
+  // The strings come from the page, in the page's language. A page may
+  // carry more than one block of them, so they are all read and merged.
   function strings() {
-    var el = document.getElementById("i18n-json");
-    if (!el) return {};
-    try {
-      return JSON.parse(el.textContent) || {};
-    } catch (e) {
-      return {};
+    var blocks = document.querySelectorAll("script[type='application/json'][id]");
+    var out = {};
+    for (var i = 0; i < blocks.length; i++) {
+      try {
+        var parsed = JSON.parse(blocks[i].textContent);
+        if (parsed && typeof parsed === "object") {
+          for (var key in parsed) {
+            if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+              out[key] = parsed[key];
+            }
+          }
+        }
+      } catch (e) {
+        // A block that is not JSON is not this script's business.
+      }
     }
+    return out;
   }
 
   function mount(root) {
