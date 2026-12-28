@@ -593,3 +593,87 @@ class ReconciliationTests(TestCase):
         self.assertIn("requests         2", output)
         self.assertIn(self.part_a.sku, output)
         self.assertIn("nothing inconsistent found", output)
+
+
+class LineStateFollowsTheQuantitiesTests(TestCase):
+    """The line's own state follows what was promised and what arrived.
+
+    The reconciliation compares a line's stored state with its
+    quantities and reports the difference. These are the two ways they
+    could drift apart — a demand raised above what is on an order, and
+    a promise reduced — and both are now impossible.
+    """
+
+    def setUp(self):
+        self.site = Site.objects.filter(is_default=True).first()
+        if self.site is None:
+            self.site = Site.objects.create(
+                name="Main Factory", code="MF", is_default=True,
+            )
+        self.manager = User.objects.create_user(
+            username="p1s_mgr", password="pass1234", role=User.Role.MANAGER,
+        )
+        self.procurement = User.objects.create_user(
+            username="p1s_proc", password="pass1234", role=User.Role.PROCUREMENT,
+        )
+        self.supplier = Supplier.objects.create(name="P1S Supplier")
+        self.part = SparePart.objects.create(sku="P1S", name="P1S Part")
+        self.pr = make_request(
+            part=self.part, quantity=Decimal("10"), created_by=self.manager,
+        )
+        self.line = self.pr.primary_line
+        self.po = PurchaseOrder.objects.create(
+            created_by=self.procurement, supplier=self.supplier,
+            status=PurchaseOrder.Status.SENT,
+        )
+        self.item = PurchaseOrderItem.objects.create(
+            purchase_order=self.po, part=self.part, ordered_qty=Decimal("10"),
+        )
+        self.allocation = allocate(
+            item=self.item, quantity=Decimal("10"), purchase_request=self.pr,
+            actor=self.procurement,
+        )
+
+    def test_raising_the_demand_above_the_order_makes_the_line_partly_ordered(self):
+        revise_request_quantity(
+            line=self.line, new_quantity=Decimal("15"), actor=self.manager,
+            reason="the need grew",
+        )
+        self.line.refresh_from_db()
+        self.assertEqual(
+            self.line.status, PurchaseRequestLine.Status.PARTIALLY_ORDERED,
+            "a demand above what is on an order is only partly ordered",
+        )
+
+    def test_reducing_a_promise_makes_the_line_partly_ordered(self):
+        from procurement.allocation import adjust
+
+        adjust(
+            allocation=self.allocation, new_quantity=Decimal("4"),
+            actor=self.procurement, reason="the supplier will send less",
+        )
+        self.line.refresh_from_db()
+        self.assertEqual(
+            self.line.status, PurchaseRequestLine.Status.PARTIALLY_ORDERED,
+            "a promise below the demand is only partly ordered",
+        )
+
+    def test_a_withdrawn_line_stays_withdrawn(self):
+        """The status says withdrawn, and the quantities say so too."""
+        from procurement.services import cancel_purchase_request
+
+        # A request that is on no order — nothing is promised for it.
+        pr = make_request(
+            part=self.part, quantity=Decimal("3"), created_by=self.manager,
+        )
+        cancel_purchase_request(
+            pr=pr, actor=self.manager, reason="the stock turned up",
+        )
+        self.pr = pr
+        self.line = pr.primary_line
+        self.line.refresh_from_db()
+        self.assertEqual(self.line.status, PurchaseRequestLine.Status.CANCELLED)
+        self.assertEqual(
+            self.line.derived_status, PurchaseRequestLine.Status.CANCELLED,
+            "a withdrawn line derives withdrawn, not pending",
+        )

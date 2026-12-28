@@ -244,8 +244,9 @@ class PurchaseRequest(models.Model):
         that part, without pretending a multi-line request has a single
         demand.
         """
-        return self.lines.exclude(cancelled_at__isnull=False).first() \
-            or self.lines.first()
+        return self.lines.exclude(
+            cancelled_at__isnull=False, status=PurchaseRequestLine.Status.CANCELLED,
+        ).first() or self.lines.first()
 
     @property
     def quantity_ordered(self) -> Decimal:
@@ -299,7 +300,10 @@ class PurchaseRequest(models.Model):
         different things, and the status says which one has happened.
         """
         lines = list(self.lines.all())
-        live = [line for line in lines if not line.cancelled_at]
+        live = [
+            line for line in lines
+            if not line.cancelled_at and line.status != PurchaseRequestLine.Status.CANCELLED
+        ]
         if not live:
             new_status = self.Status.CANCELLED
         elif all(
@@ -558,7 +562,9 @@ class PurchaseRequestLine(models.Model):
         demand = self.quantity or Decimal("0")
         ordered = self.quantity_ordered
         received = self.quantity_received
-        if self.cancelled_at:
+        # A withdrawn line is cancelled, whether it was withdrawn by
+        # cancelling the request or by clearing the field itself.
+        if self.cancelled_at or self.status == self.Status.CANCELLED:
             return self.Status.CANCELLED
         if demand > 0 and received >= demand:
             return self.Status.RECEIVED

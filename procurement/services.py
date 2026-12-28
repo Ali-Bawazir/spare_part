@@ -126,6 +126,7 @@ def cancel_purchase_request(*, pr, actor, reason: str = "") -> PurchaseRequest:
     pr.save(update_fields=["status", "handled_by", "updated_at"])
     PurchaseRequestLine.objects.filter(purchase_request=pr).update(
         status=PurchaseRequestLine.Status.CANCELLED,
+        cancelled_at=timezone.now(),
     )
     log_audit(
         actor=actor, action="purchase_request_cancelled",

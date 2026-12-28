@@ -289,6 +289,10 @@ def adjust(*, allocation: PurchaseOrderAllocation, new_quantity: Decimal, actor=
     locked.quantity_allocated = new_quantity
     locked.sync_status()
     locked.save(update_fields=["quantity_allocated", "status", "updated_at"])
+    # The line the allocation answers says how far it has got, and that
+    # just changed.
+    if locked.purchase_request_line_id:
+        _sync_line_and_request_status(locked.purchase_request_line)
     log_audit(
         actor=actor,
         action="po_allocation_adjusted",
@@ -710,6 +714,11 @@ def revise_request_quantity(*, line, new_quantity: Decimal, actor=None, reason: 
     locked.save(update_fields=[
         "quantity", "quantity_manually_edited", "updated_at",
     ])
+    # The demand just changed, so the line's own state may have changed
+    # with it: a demand raised above what is on an order is only partly
+    # ordered now.
+    locked.sync_status()
+    locked.save(update_fields=["status", "updated_at"])
     log_audit(
         actor=actor,
         action="purchase_request_quantity_revised",
