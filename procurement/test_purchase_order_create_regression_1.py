@@ -1,4 +1,4 @@
-"""Regression: the order page must open, and offer a row for each line.
+"""Regression: the order page must open, and carry the row to copy.
 
 `purchase_order_create` imported `PurchaseRequestLine` inside the
 branch that handles the lines a purchase request answers — a POST-only
@@ -9,9 +9,11 @@ page could be rendered. The page answered 500 from the day the
 purchase-request lines landed, and every test *posted* to this view, so
 nothing ever took the GET that broke.
 
-A request may hold several parts, and the order that answers it may
-carry several lines, so the page shows a row for each. The rows left
-empty are ignored on save: a formset's extra forms are optional.
+An order carries several lines, so the page shows one line to start
+with and a button that adds another: how many lines the order has is
+the officer raising it to decide. The rows nobody fills in cost
+nothing: a formset's extra forms are optional, so an empty row is
+ignored on the save instead of being complained about.
 
 Regression: ISSUE-001 — the order page answered 500
 Regression: ISSUE-002 — the page could not offer a second line
@@ -20,7 +22,6 @@ Report: .gstack/qa-reports/run-20261228T201404Z/
 """
 from __future__ import annotations
 
-import re
 from decimal import Decimal
 
 from django.test import TestCase
@@ -64,25 +65,35 @@ class PurchaseOrderCreatePageTests(TestCase):
         response = self._page()
         self.assertEqual(response.status_code, 200)
 
-    def test_the_order_page_offers_a_row_for_each_line(self):
-        """One row per line the order may carry."""
+    def test_the_order_page_offers_a_row_to_copy(self):
+        """One line to start with, and the button that adds another."""
         html = self._page().content.decode()
-        rows = set(re.findall(r'name="items-(\d+)-part"', html))
-        self.assertEqual(
-            rows, {"0", "1", "2", "3", "4"},
-            "the page must offer a row for each line the order may carry",
-        )
+        self.assertIn("data-formset-add", html)
+        self.assertIn("data-formset-template", html)
+        self.assertIn("data-formset-rows", html)
+        # The row the button copies carries the formset's placeholder:
+        # that is what the button replaces with the number the row will have.
+        self.assertIn('name="items-__prefix__-part"', html)
 
     def test_an_order_with_two_lines_saves(self):
-        """Two rows filled in is an order with two lines."""
+        """Two rows filled in is an order with two lines.
+
+        The page shows one line and the browser's button adds the second:
+        it copies the row and tells the formset how many rows there are.
+        The POST here is what that button produces.
+        """
         self.client.force_login(self.procurement)
         page = self.client.get(reverse("purchase_order_create"))
         data = _Browser(page).fields("items-TOTAL_FORMS")
+        data["items-TOTAL_FORMS"] = "2"
         data["supplier"] = str(self.supplier.pk)
         data["items-0-part"] = str(self.part.pk)
         data["items-0-ordered_qty"] = "3"
         data["items-1-part"] = str(self.other.pk)
         data["items-1-ordered_qty"] = "4"
+        # The copied row carries the price field's own default, which is
+        # what the browser sends: the price is required.
+        data["items-1-negotiated_unit_price"] = "0"
         posted = self.client.post(reverse("purchase_order_create"), data=data)
         self.assertEqual(posted.status_code, 302)
         order = PurchaseOrder.objects.get()

@@ -60,11 +60,14 @@
             {% endif %}
 
             <h3>{% trans "Line Items" %}</h3>
+            <div data-formset="items">
             {{ formset.management_form }}
-            <div id="items-formset">
+            <div id="items-formset" data-formset-rows>
                 {% for item_form in formset.forms %}
-                <div class="item-row" style="display:flex; gap:0.5rem; align-items:end; margin-bottom:0.5rem">
+                <div class="item-row" style="display:flex; gap:0.5rem; align-items:end; margin-bottom:0.5rem" data-formset-row>
                     {{ item_form.id }}
+                    {# The row's own DELETE field, hidden: the ✕ sets it and the server skips the row. #}
+                    {{ item_form.DELETE.as_hidden }}
                     <div>
                       {{ item_form.part.label_tag }}{{ item_form.part }}
                       <span id="po-items-stock-badge-{{ forloop.counter0 }}" class="mms-badge mms-badge--info" style="display:none; margin-left:.5rem">
@@ -77,9 +80,43 @@
                     </div>
                     <div>{{ item_form.negotiated_unit_price.label_tag }}{{ item_form.negotiated_unit_price }}</div>
                     <div>{{ item_form.line_note.label_tag }}{{ item_form.line_note }}</div>
-                    {% if item_form.DELETE %}<label>{{ item_form.DELETE }} Delete</label>{% endif %}
+                    <div>
+                      <button type="button" class="mms-btn mms-btn--ghost mms-btn--sm"
+                              data-formset-remove aria-label="{% trans "Delete" %}">✕</button>
+                    </div>
                 </div>
                 {% endfor %}
+            </div>
+
+            {# The row the + button copies: its field names carry the formset's placeholder. #}
+            <template data-formset-template>
+              {% with item_form=formset.empty_form %}
+              <div class="item-row" style="display:flex; gap:0.5rem; align-items:end; margin-bottom:0.5rem" data-formset-row>
+                {{ item_form.id }}
+                {{ item_form.DELETE.as_hidden }}
+                <div>
+                  {{ item_form.part.label_tag }}{{ item_form.part }}
+                  <span id="po-items-stock-badge-__prefix__" class="mms-badge mms-badge--info" style="display:none; margin-left:.5rem">
+                    {% trans "In stock" %}: <strong id="po-items-stock-qty-__prefix__">0</strong>
+                  </span>
+                </div>
+                <div>{{ item_form.ordered_qty.label_tag }}{{ item_form.ordered_qty }}</div>
+                <div>{{ item_form.work_order.label_tag }}{{ item_form.work_order }}</div>
+                <div>{{ item_form.negotiated_unit_price.label_tag }}{{ item_form.negotiated_unit_price }}</div>
+                <div>{{ item_form.line_note.label_tag }}{{ item_form.line_note }}</div>
+                <div>
+                  <button type="button" class="mms-btn mms-btn--ghost mms-btn--sm"
+                          data-formset-remove aria-label="{% trans "Delete" %}">✕</button>
+                </div>
+              </div>
+              {% endwith %}
+            </template>
+
+            <div class="mms-form-actions" style="margin-top:0.5rem">
+              <button type="button" class="mms-btn mms-btn--ghost mms-btn--sm" data-formset-add>
+                <span aria-hidden="true">+</span> {% trans "Add a line" %}
+              </button>
+            </div>
             </div>
 
             {% if pending_prs %}
@@ -128,32 +165,34 @@
 (function() {
     var stockData = {{ stock_data_json|safe }};
     if (!stockData) return;
-    // Find all part selectors in the items formset. Their IDs look like
-    // "id_items-N-part" (one per row). Match each to its row's data dict.
-    var selects = document.querySelectorAll('select[name="items-N-part"]'.replace(/N/g, '\\d+'));
-    // Fallback: scan all selects in the items-formset container.
-    var formsetContainer = document.getElementById('items-formset');
-    if (formsetContainer) {
-        selects = formsetContainer.querySelectorAll('select[name="items-0-part"], select[name="items-1-part"], select[name="items-2-part"], select[name="items-3-part"]');
-    }
-    selects.forEach(function(select) {
-        var name = select.name;
-        var m = name.match(/^items-(\d+)-part$/);
+    var container = document.getElementById('items-formset');
+    if (!container) return;
+
+    // The badge belongs to the row the select is in: "items-N-part" says
+    // which row it is, and the data says how much of the chosen part is
+    // in stock.
+    function update(select) {
+        var m = select.name.match(/^items-(\d+)-part$/);
         if (!m) return;
         var rowIdx = m[1];
-        var rowData = stockData[rowIdx];
-        if (!rowData) return;
         var badge = document.getElementById('po-items-stock-badge-' + rowIdx);
         var qtyEl = document.getElementById('po-items-stock-qty-' + rowIdx);
         if (!badge || !qtyEl) return;
-        function update() {
-            var q = rowData[select.value];
-            if (q === undefined || q === null) { badge.style.display = 'none'; return; }
-            qtyEl.textContent = q;
-            badge.style.display = 'inline';
-        }
-        select.addEventListener('change', update);
-        update();
+        var q = stockData[select.value];
+        if (q === undefined || q === null) { badge.style.display = 'none'; return; }
+        qtyEl.textContent = q;
+        badge.style.display = 'inline';
+    }
+
+    // One listener for the whole set, so a line added later is covered too.
+    container.addEventListener('change', function (event) {
+        var select = event.target;
+        if (select && select.name) update(select);
+    });
+
+    // The lines that are already there.
+    container.querySelectorAll('select[name^="items-"]').forEach(function (select) {
+        if (/^items-\d+-part$/.test(select.name)) update(select);
     });
 })();
 </script>

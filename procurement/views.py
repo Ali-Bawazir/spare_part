@@ -24,8 +24,8 @@ from maintenance.services import log_audit
 from maintenance.services_notifications import notify_po_received_summary
 
 from .forms import (
-    NEW_DOCUMENT_LINE_ROWS, PurchaseOfficerForm, PurchaseRequestForm,
-    PurchaseOrderForm, SupplierQuickForm,
+    PurchaseOfficerForm, PurchaseRequestForm, PurchaseOrderForm,
+    SupplierQuickForm,
 )
 from .models import (
     PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestLine,
@@ -74,6 +74,22 @@ def _posted_id(value):
     """The id a posted field carries, or None."""
     value = (value or "").strip()
     return int(value) if value.isdigit() else None
+
+
+def _part_stock_data(formset) -> str:
+    """How much of every part the line's select offers is in stock.
+
+    One map of part -> quantity, not one per row. A line the person added
+    in the browser has a row the server never saw, and it still has to be
+    able to say what is in stock for it.
+    """
+    if not formset.forms:
+        return json.dumps({})
+    parts = formset.forms[0].fields["part"].queryset
+    return json.dumps({
+        inv.part_id: float(inv.quantity_available)
+        for inv in Inventory.objects.filter(part__in=parts)
+    })
 
 
 @login_required
@@ -193,9 +209,8 @@ def purchase_request_create(request):
         formset = PurchaseRequestLineFormSet(
             initial=[initial] if initial else None
         )
-        # A request carries several lines, so the page offers a row for
-        # each of them. The rows left empty are ignored on the save.
-        formset.extra = NEW_DOCUMENT_LINE_ROWS
+        # The page shows one line and the "+" button adds another: how many
+        # lines the request has is the person raising it to decide.
         line_forms = formset
 
     locked_asset = None
@@ -892,9 +907,8 @@ def purchase_order_create(request):
                 pass
         form = PurchaseOrderForm(initial=initial)
         formset = POItemFormSet(prefix="items", queryset=PurchaseOrderItem.objects.none())
-        # An order carries several lines, so the page offers a row for
-        # each of them. The rows left empty are ignored on the save.
-        formset.extra = NEW_DOCUMENT_LINE_ROWS
+        # The page shows one line and the "+" button adds another: how many
+        # lines the order has is the officer raising it to decide.
 
         # Legacy `?tool_id=` query (from old Tool dashboard) is ignored now:
         # Tools are no longer ordered via POs — manager issues them from
@@ -909,16 +923,11 @@ def purchase_order_create(request):
             )
             return HttpResponseRedirect(reverse("stock_dashboard") + "?reusable_tool=1")
 
-    # Live stock badge: per-row badge needs {row_idx: {part_id: qty}}.
-    # Walk the formset forms and build one dict per row.
-    stock_data_per_row = {}
-    for row_idx, item_form in enumerate(formset.forms):
-        part_ids = list(item_form.fields["part"].queryset.values_list("pk", flat=True))
-        invs = Inventory.objects.filter(part_id__in=part_ids)
-        stock_data_per_row[str(row_idx)] = {
-            inv.part_id: float(inv.quantity_available) for inv in invs
-        }
-    stock_data_json = json.dumps(stock_data_per_row)
+    # Live stock badge: how much of every part the line's select offers is
+    # in stock. One map of part -> quantity, not one per row: a line added
+    # later has a row the server never saw, and it still has to be able to
+    # say what is in stock.
+    stock_data_json = _part_stock_data(formset)
 
     if request.method == "POST":
         if form.is_valid() and formset.is_valid():
@@ -1152,21 +1161,7 @@ def purchase_order_create_from_pr(request, pr_pk):
     # Live stock badge: the per-row data the form's JavaScript reads.
     import json
 
-    stock_data_per_row = {}
-    for index, item_form in enumerate(formset.forms):
-        part_id = item_form.initial.get("part") if hasattr(item_form, "initial") else None
-        if not part_id:
-            part_id = pr_lines[index].part_id if index < len(pr_lines) else None
-        if not part_id:
-            continue
-        stock_data_per_row[index] = {
-            str(part_id): float(
-                Inventory.objects.filter(part_id=part_id).aggregate(
-                    total=__import__("django.db.models", fromlist=["Sum"]).Sum("quantity_available")
-                )["total"] or 0
-            )
-        }
-    stock_data_json = json.dumps(stock_data_per_row)
+    stock_data_json = _part_stock_data(formset)
 
     return render(request, "procurement/po_form.html", {
         "form": form,
