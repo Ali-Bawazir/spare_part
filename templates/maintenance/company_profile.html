@@ -41,7 +41,7 @@
           <button type="submit" class="mms-btn mms-btn--primary">{% trans "Upload the logo" %}</button>
         </form>
         {% if uploaded %}
-        <form method="post" style="margin-top:.75rem" onsubmit='return confirm('{% trans "Remove the uploaded logo and use the one that came with the system?" %}')'>
+        <form method="post" style="margin-top:.75rem" onsubmit="return confirm('{% trans "Remove the uploaded logo and use the one that came with the system?" as mms_confirm_message %}{{ mms_confirm_message }}')">
           {% csrf_token %}
           <input type="hidden" name="action" value="remove">
           <button type="submit" class="mms-btn mms-btn--ghost">{% trans "Remove the uploaded logo" %}</button>

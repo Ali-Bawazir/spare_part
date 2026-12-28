@@ -60,7 +60,67 @@ REVIEWED = {
     "No longer needed": "لم يعد لزومًا",
     "Paused because this WO is waiting on another. Resolve the source WO to release.": "موقوف لأن أمر العمل هذا ينتظر أمرًا آخر. عالج الأمر المصدر لتحريره.",
     "Reordered from": "أُعيد طلبه من",
+    # ---- the technician's own pages --------------------------------
+    "Click below to escalate the shortage.": "اضغط بالأسفل لتصعيد النقص.",
+    "Expected:": "متوقع:",
+    "Manager queue — pending external-repair requests": "قائمة المدير — طلبات إصلاح خارجي معلّقة",
+    "Refused part requests": "طلبات قطع مرفوضة",
+    "Resume labor": "استأنف العمل",
+    "Start work / switch task": "ابدأ العمل / بدّل المهمة",
+    "Start work": "ابدأ العمل",
+    "Submit for review": "أرسل للمراجعة",
+    "Tick each step. Add a note if something needs the manager's attention.": "علّم كل خطوة. أضف ملاحظة إن كان هناك ما يحتاج انتباه المدير.",
+    "Tick each step. Submitting will start labor and send for manager review in one click.": "علّم كل خطوة. الإرسال يبدأ العمل ويرسله للمراجعة بضغطة واحدة.",
+    "You have another emergency work order currently IN_PROGRESS. Finish it before starting or resuming this one.": "لديك أمر عمل طارئ آخر قيد التنفيذ. أنهِه قبل أن تبدأ هذا أو تستأنفه.",
+    "Your assigned, open work orders. Queue order: active work first, then emergency and higher-priority jobs.": "أوامر العمل المفتوحة المسندة إليك. الترتيب: العمل النشط أولًا، ثم الطوارئ والأعمال الأعلى أولوية.",
+    "Your request will be auto-approved and stock will be deducted immediately. Manager will review the cost afterward.": "سيعتمد طلبك تلقائيًا ويُخصم المخزون فورًا. ويراجع المدير التكلفة بعدها.",
+    "at": "في",
+    "in shortage": "في النقص",
+    "qty": "الكمية",
+    "requested by": "طلبها",
+    "→ Component:": "← المكوّن:",
+    "✓ Start work & submit PM for review": "✓ ابدأ العمل وأرسل الصيانة للمراجعة",
+    "📦 Raise Shortage Request → Manager": "📦 ارفع طلب نقص ← إلى المدير",
+    "The Maintenance Manager will review your request and create the External Repair Order (ERO). The supply officer will then send the part to the vendor.": "يراجع مدير الصيانة طلبك وينشئ أمر الإصلاح الخارجي (ERO). ثم يرسل مسؤول التوريد القطعة إلى المورّد.",
+    "Open": "مفتوح",
+    "In progress": "قيد التنفيذ",
+    "← Back to dashboard": "← رجوع إلى لوحة التحكم",
+    "Archived": "مؤرشف",
+    "Archived by": "أرشفه",
+    "on": "في",
+    "Click to review shortage decision for": "اضغط لمراجعة قرار النقص لـ",
 }
+
+# A plural entry carries one msgstr per form — six for Arabic — so a
+# single `msgstr "..."` line never reaches it and the review above
+# cannot fill it. The count is named by the template's counter
+# variable, and the translation must use the same name: the msgid says
+# %(counter)s, so the Arabic has to say %(counter)s too, or the
+# substitution raises KeyError when the page renders.
+#
+# Arabic is not a two-form language, but the convention this project
+# follows (CONTEXT.md, "Internationalization") is one wording for every
+# count, so all six forms carry the same text.
+PLURAL_REVIEWED = {
+    "PM Inspection Checklist (%(counter)s item)": "قائمة فحص الصيانة (%(counter)s عنصر)",
+}
+
+
+def strip_hints(block):
+    """Remove the previous-msgid hint a fuzzy entry carries.
+
+    msgmerge writes the hint as a comment block:
+
+        #| msgid ""
+        #| "the old text, "
+        #| "in two parts"
+
+    Every line of it has to go. Removing only the first leaves a bare
+    `#| "the old text, "` comment, which msgfmt rejects with a syntax
+    error — and the catalogue is then a file that cannot be compiled,
+    so none of its translations reach the interface.
+    """
+    return re.sub(r'^#\|.*\n', "", block, flags=re.M)
 
 
 def main():
@@ -75,6 +135,22 @@ def main():
             out.append(block)
             continue
         msgid = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1)))
+        if msgid in PLURAL_REVIEWED and "msgid_plural" in block:
+            # A plural entry: every form carries the same wording, and
+            # the count keeps the name the msgid gives it.
+            value = PLURAL_REVIEWED[msgid]
+            used.add(msgid)
+            escaped = value.replace('\\', '\\\\').replace('"', '\\"')
+            block = re.sub(
+                r'^msgstr\[(\d)\][ \t]+(?:"(?:[^"\\]|\\.)*"[ \t]*)+',
+                lambda mo: 'msgstr[%s] "%s"' % (mo.group(1), escaped),
+                block,
+                flags=re.M,
+            )
+            block = re.sub(r'^#,\s*(.*\bfuzzy\b[^\n]*)\n', "", block, flags=re.M)
+            block = strip_hints(block)
+            out.append(block)
+            continue
         if msgid in REVIEWED:
             value = REVIEWED[msgid]
             used.add(msgid)
@@ -85,14 +161,19 @@ def main():
                 flags=re.M,
             )
             block = re.sub(r'^#,\s*(.*\bfuzzy\b[^\n]*)\n', "", block, flags=re.M)
-            block = re.sub(r'^#\| msgid .*\n', "", block, flags=re.M)
+            block = strip_hints(block)
         out.append(block)
 
     for msgid, value in REVIEWED.items():
         if msgid in used:
             continue
+        # A string that is not in the catalogue yet — the templates
+        # changed and makemessages has not caught up. It is appended
+        # without a location comment: a comment that is not a
+        # `file:line` reference is read by the next msgmerge as a list
+        # of locations, and the string is torn into one entry per word.
         out.append(
-            '\n#: reviewed by the purchase-request lines work\n'
+            '\n'
             'msgid "%s"\nmsgstr "%s"\n' % (
                 msgid.replace('\\', '\\\\').replace('"', '\\"'),
                 value.replace('\\', '\\\\').replace('"', '\\"'),
@@ -102,7 +183,7 @@ def main():
 
     po_path.write_text("\n\n".join(out), encoding="utf-8")
     print("reviewed: %d" % len(used))
-    missing = sorted(set(REVIEWED) - used)
+    missing = sorted((set(REVIEWED) | set(PLURAL_REVIEWED)) - used)
     if missing:
         print("NOT FOUND (%d):" % len(missing))
         for key in missing:

@@ -94,8 +94,8 @@
         <textarea name="reason" id="reason" rows="3" class="form-control" placeholder='{% trans "What needs to be redone?" %}'></textarea>
       </div>
       <div class="mms-form-actions">
-        <button class="mms-btn mms-btn--primary" type="submit" name="action" value="approve" onclick='return confirm('{% trans "Approve this PM and close the work order?" %}')'>{% trans "✓ Approve & Close WO" %}</button>
-        <button class="mms-btn mms-btn--danger" type="submit" name="action" value="reject" onclick='return confirm('{% trans "Reject and return to technician?" %}')'>{% trans "✗ Reject & Return" %}</button>
+        <button class="mms-btn mms-btn--primary" type="submit" name="action" value="approve" onclick="return confirm('{% trans "Approve this PM and close the work order?" as mms_confirm_message %}{{ mms_confirm_message }}')">{% trans "✓ Approve & Close WO" %}</button>
+        <button class="mms-btn mms-btn--danger" type="submit" name="action" value="reject" onclick="return confirm('{% trans "Reject and return to technician?" as mms_confirm_message %}{{ mms_confirm_message }}')">{% trans "✗ Reject & Return" %}</button>
         <a class="mms-btn mms-btn--ghost" href="{% url 'work_order_detail' wo.pk %}">{% trans "Cancel" %}</a>
       </div>
     </form>

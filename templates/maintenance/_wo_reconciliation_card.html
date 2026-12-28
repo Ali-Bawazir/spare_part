@@ -85,7 +85,7 @@
                 <form method="post" action="{% url 'shortage_create_pr' s.pk %}" style="display:inline">
                   {% csrf_token %}
                   <button type="submit" class="mms-btn mms-btn--primary mms-btn--sm"
-                          onclick='return confirm('{% trans "Create a Purchase Request for this shortage?" %}')'>
+                          onclick="return confirm('{% trans "Create a Purchase Request for this shortage?" as mms_confirm_message %}{{ mms_confirm_message }}')">
                     {% trans "Create Purchase Request" %}
                   </button>
                 </form>

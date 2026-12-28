@@ -22,7 +22,7 @@
 
 <div class="mms-card mms-form-stack">
   <div class="mms-card-body">
-    <form method="post" class="mms-form" onsubmit='return confirm('{% trans "Create this PM work order now?" %}')'>
+    <form method="post" class="mms-form" onsubmit="return confirm('{% trans "Create this PM work order now?" as mms_confirm_message %}{{ mms_confirm_message }}')">
       {% csrf_token %}
       {% if has_children %}
       <div class="mms-form-row">

@@ -6,8 +6,7 @@
   <h3 class="mms-action-section" style="font-size:.85rem;font-weight:700;margin:0 0 .5rem 0;color:var(--mms-text)">{% trans "My actions (technician)" %}</h3>
   {% if emergency_blocks_resume %}
   <div class="mms-form-tip" style="background:#fff3cd;border-inline-start:3px solid var(--mms-signal-warn);padding:.5rem .75rem">
-    <strong>{% trans "Emergency override:" %}</strong> You have another emergency work order currently IN_PROGRESS.
-    Finish it before starting or resuming this one.
+    <strong>{% trans "Emergency override:" %}</strong> {% trans "You have another emergency work order currently IN_PROGRESS. Finish it before starting or resuming this one." %}
   </div>
   {% endif %}
   <div class="mms-actions">
@@ -16,11 +15,11 @@
       {% csrf_token %}
       <button type="submit" class="mms-btn mms-btn--primary mms-btn--sm" {% if emergency_blocks_resume %}disabled aria-disabled="true" title={% trans "Finish the active emergency WO first" %}{% endif %}>
         {% if wo.lifecycle_status == 'in_progress' and wo.operational_status == 'active' %}
-        Resume labor
+        {% trans "Resume labor" %}
         {% elif active_conflict %}
-        Start work / switch task
+        {% trans "Start work / switch task" %}
         {% else %}
-        Start work
+        {% trans "Start work" %}
         {% endif %}
       </button>
     </form>
@@ -50,12 +49,12 @@
   {% if wo.lifecycle_status == 'in_progress' or wo.category == 'preventive' and wo.lifecycle_status == 'assigned' %}
   <div class="mms-divider"></div>
   {% if wo.category == 'preventive' and pm_checklist_items %}
-  <p style="font-size:.8rem;font-weight:600;color:var(--mms-muted)">PM Inspection Checklist ({{ pm_checklist_items|length }} item{{ pm_checklist_items|length|pluralize }})</p>
+  <p style="font-size:.8rem;font-weight:600;color:var(--mms-muted)">{% blocktrans count counter=pm_checklist_items|length %}PM Inspection Checklist ({{ counter }} item){% plural %}PM Inspection Checklist ({{ counter }} items){% endblocktrans %}</p>
   <p style="font-size:.75rem;color:var(--mms-muted);margin:.25rem 0 .5rem 0">
     {% if wo.lifecycle_status == 'assigned' %}
-      Tick each step. Submitting will start labor and send for manager review in one click.
+      {% trans "Tick each step. Submitting will start labor and send for manager review in one click." %}
     {% else %}
-      Tick each step. Add a note if something needs the manager's attention.
+      {% trans "Tick each step. Add a note if something needs the manager's attention." %}
     {% endif %}
   </p>
   <div class="mms-divider"></div>
@@ -88,9 +87,9 @@
     {% for field in complete_form %}<div class="mms-form-row">{{ field.label_tag }}{{ field }}</div>{% endfor %}
     <button type="submit" class="mms-btn mms-btn--primary mms-btn--sm">
       {% if wo.category == 'preventive' and wo.lifecycle_status == 'assigned' %}
-        ✓ Start work & submit PM for review
+        {% trans "✓ Start work & submit PM for review" %}
       {% else %}
-        Submit for review
+        {% trans "Submit for review" %}
       {% endif %}
     </button>
     {% if wo.category == 'preventive' and pm_checklist_items %}
@@ -162,7 +161,7 @@
 
     {% if wo.is_emergency %}
     <div class="mms-form-tip" style="background:#f8d7da;border-inline-start:3px solid var(--mms-signal-danger);padding:.5rem .75rem">
-      <strong>{% trans "Emergency WO:" %}</strong> Your request will be auto-approved and stock will be deducted immediately. Manager will review the cost afterward.
+      <strong>{% trans "Emergency WO:" %}</strong> {% trans "Your request will be auto-approved and stock will be deducted immediately. Manager will review the cost afterward." %}
     </div>
     {% endif %}
 
@@ -180,13 +179,13 @@
       <div class="mms-alert mms-alert--warning" style="margin-top:1rem; padding:.75rem; background:#fff3cd; border-inline-start:3px solid var(--mms-signal-warn); border-radius:4px">
         <strong>⚠️ Requested {{ last_request_result.line_quantity }}, in stock {{ last_request_result.usable_qty_snapshot }} × {{ last_request_result.part_name }}.</strong>
         <div style="font-size:.85em; margin-top:.25rem">
-          <strong>{% trans "The manager has NOT been notified yet." %}</strong> Click below to escalate the shortage.
+          <strong>{% trans "The manager has NOT been notified yet." %}</strong> {% trans "Click below to escalate the shortage." %}
         </div>
         <form method="post" action="{% url 'work_order_request_shortage' wo.pk %}" style="margin-top:.5rem; display:inline">
           {% csrf_token %}
           <input type="hidden" name="part_id" value="{{ last_request_result.part_id }}">
           <button class="mms-btn mms-btn--primary mms-btn--sm" type="submit">
-            📦 Raise Shortage Request → Manager
+            {% trans "📦 Raise Shortage Request → Manager" %}
           </button>
         </form>
       </div>
@@ -202,7 +201,7 @@
           {% for r in approved_shortage_reports %}
             <li>
               {{ r.qty_requested }} × {{ r.part.name }} —
-              Expected: <strong>{{ r.expected_availability_date|default:"TBD"|mms_date }}</strong>
+              {% trans "Expected:" %} <strong>{{ r.expected_availability_date|default:"TBD"|mms_date }}</strong>
             </li>
           {% endfor %}
         </ul>

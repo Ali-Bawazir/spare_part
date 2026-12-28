@@ -7,19 +7,18 @@
     <div>
       <h1 style="margin:0">{% trans "My work orders" %}</h1>
       <p class="mms-page-lead" style="margin:.25rem 0 0 0">
-        Your assigned, open work orders. Queue order: active work first, then
-        emergency and higher-priority jobs.
+        {% trans "Your assigned, open work orders. Queue order: active work first, then emergency and higher-priority jobs." %}
       </p>
     </div>
     <div style="display:flex;gap:.5rem;align-items:center">
       <span class="mms-badge mms-badge--muted" title={% trans "Open work orders assigned to you" %}>
-        Open: {{ queue_total }}
+        {% trans "Open" %}: {{ queue_total }}
       </span>
       <span class="mms-badge mms-badge--accent" title={% trans "In-progress right now" %}>
-        In progress: {{ in_progress_count }}
+        {% trans "In progress" %}: {{ in_progress_count }}
       </span>
       <a href="{% url 'dashboard' %}" class="mms-btn mms-btn--ghost mms-btn--sm">
-        ← Back to dashboard
+        {% trans "← Back to dashboard" %}
       </a>
     </div>
   </div>

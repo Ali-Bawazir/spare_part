@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 19:18+0300\n"
+"POT-Creation-Date: 2026-12-28 21:54+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -112,7 +112,7 @@ msgstr ""
 #: templates/maintenance/supplier_detail.html:31
 #: templates/maintenance/supplier_list.html:26
 #: templates/maintenance/supplier_list.html:40
-#: templates/maintenance/workorder_detail.html:465
+#: templates/maintenance/workorder_detail.html:463
 #: templates/maintenance/workorder_list.html:23
 msgid "Active"
 msgstr "نشط"
@@ -267,9 +267,9 @@ msgstr "مشرف"
 #: templates/maintenance/reports.html:43
 #: templates/maintenance/reports_technicians.html:10
 #: templates/maintenance/workorder_detail.html:89
-#: templates/maintenance/workorder_detail.html:334
-#: templates/maintenance/workorder_detail.html:375
-#: templates/maintenance/workorder_detail.html:451
+#: templates/maintenance/workorder_detail.html:332
+#: templates/maintenance/workorder_detail.html:373
+#: templates/maintenance/workorder_detail.html:449
 msgid "Technician"
 msgstr "فني"
 
@@ -436,7 +436,7 @@ msgstr "الطوابع الزمنية"
 #: procurement/forms.py:114 procurement/forms.py:239
 #: templates/maintenance/_wo_actions_manager.html:38
 #: templates/maintenance/_wo_actions_manager.html:231
-#: templates/maintenance/_wo_actions_technician.html:119
+#: templates/maintenance/_wo_actions_technician.html:118
 #: templates/maintenance/_wo_reconciliation_card.html:26
 #: templates/maintenance/_wo_reconciliation_card.html:69
 #: templates/maintenance/_wo_reservation_history.html:27
@@ -456,9 +456,9 @@ msgstr "الطوابع الزمنية"
 #: templates/maintenance/tools_dashboard.html:94
 #: templates/maintenance/tools_issue.html:16
 #: templates/maintenance/workorder_detail.html:134
-#: templates/maintenance/workorder_detail.html:336
-#: templates/maintenance/workorder_detail.html:376
-#: templates/maintenance/workorder_detail.html:406
+#: templates/maintenance/workorder_detail.html:334
+#: templates/maintenance/workorder_detail.html:374
+#: templates/maintenance/workorder_detail.html:404
 #: templates/maintenance/workorder_part_re_review.html:38
 #: templates/procurement/po_cancel.html:28
 #: templates/procurement/po_close_short.html:16
@@ -494,7 +494,7 @@ msgstr "المورّد"
 #: maintenance/views.py:7283 procurement/forms.py:50 procurement/forms.py:115
 #: templates/maintenance/_cost_ledger_table.html:119
 #: templates/maintenance/_part_line_actions.html:142
-#: templates/maintenance/_wo_actions_technician.html:153
+#: templates/maintenance/_wo_actions_technician.html:152
 #: templates/maintenance/consumables.html:60
 #: templates/maintenance/consumables.html:96
 #: templates/maintenance/machine_cost_report.html:56
@@ -514,15 +514,15 @@ msgstr "الفاتورة"
 
 #: inventory/forms.py:54 inventory/forms.py:89 inventory/forms.py:254
 #: maintenance/forms.py:210 maintenance/forms.py:698 maintenance/forms.py:899
-#: templates/maintenance/_wo_actions_technician.html:42
-#: templates/maintenance/_wo_actions_technician.html:159
+#: templates/maintenance/_wo_actions_technician.html:41
+#: templates/maintenance/_wo_actions_technician.html:158
 #: templates/maintenance/active_blockers_dashboard.html:64
 #: templates/maintenance/consumables.html:104
 #: templates/maintenance/part_adjust.html:68
 #: templates/maintenance/pm_wo_detail.html:138
 #: templates/maintenance/tools_instance_detail.html:76
-#: templates/maintenance/workorder_detail.html:354
-#: templates/maintenance/workorder_detail.html:556
+#: templates/maintenance/workorder_detail.html:352
+#: templates/maintenance/workorder_detail.html:554
 msgid "Note"
 msgstr "ملاحظة"
 
@@ -557,7 +557,7 @@ msgstr "موافقة"
 
 #: inventory/forms.py:113 maintenance/forms.py:618
 #: templates/maintenance/workorder_detail.html:223
-#: templates/maintenance/workorder_detail.html:352
+#: templates/maintenance/workorder_detail.html:350
 msgid "Reject"
 msgstr "رفض"
 
@@ -590,15 +590,15 @@ msgstr "سبب تقليل الكمية (15 حرفاً على الأقل)"
 #: inventory/forms.py:168 inventory/forms.py:219
 #: templates/maintenance/_part_line_actions.html:93
 #: templates/maintenance/_part_line_actions.html:146
-#: templates/maintenance/_wo_actions_technician.html:34
+#: templates/maintenance/_wo_actions_technician.html:33
 #: templates/maintenance/_wo_reservation_history.html:73
 #: templates/maintenance/reservations_dashboard.html:77
 #: templates/maintenance/tools_damage_resolve.html:19
 #: templates/maintenance/tools_dashboard.html:147
 #: templates/maintenance/tools_dashboard.html:184
 #: templates/maintenance/tools_instance_detail.html:139
-#: templates/maintenance/workorder_detail.html:456
-#: templates/maintenance/workorder_detail.html:489
+#: templates/maintenance/workorder_detail.html:454
+#: templates/maintenance/workorder_detail.html:487
 msgid "Reason"
 msgstr "السبب"
 
@@ -636,7 +636,7 @@ msgstr "سبب استبدال القطعة (15 حرفاً على الأقل)"
 #: templates/maintenance/issue_detail.html:11
 #: templates/maintenance/issue_list.html:45
 #: templates/maintenance/legacy_reconciliation.html:42
-#: templates/maintenance/my_workorders.html:35
+#: templates/maintenance/my_workorders.html:34
 #: templates/maintenance/pm_batch_spawn_confirm.html:17
 #: templates/maintenance/pm_dashboard.html:66
 #: templates/maintenance/pm_list.html:34 templates/maintenance/pm_list.html:58
@@ -665,7 +665,7 @@ msgstr "سبب استبدال القطعة (15 حرفاً على الأقل)"
 msgid "Machine"
 msgstr "ماكينة"
 
-#: inventory/forms.py:254 templates/maintenance/workorder_detail.html:557
+#: inventory/forms.py:254 templates/maintenance/workorder_detail.html:555
 msgid "Optional note"
 msgstr "ملاحظة اختيارية"
 
@@ -830,7 +830,7 @@ msgid ""
 "Kept even when `supplier` is renamed or deleted."
 msgstr ""
 
-#: inventory/models.py:293 templates/maintenance/workorder_detail.html:387
+#: inventory/models.py:293 templates/maintenance/workorder_detail.html:385
 #: templates/procurement/pr_list.html:17
 msgid "Pending"
 msgstr "معلَّق"
@@ -838,7 +838,7 @@ msgstr "معلَّق"
 #: inventory/models.py:294 maintenance/models.py:754
 #: templates/maintenance/preventive/mgr_history.html:76
 #: templates/maintenance/workorder_create_confirm.html:32
-#: templates/maintenance/workorder_detail.html:388
+#: templates/maintenance/workorder_detail.html:386
 msgid "Approved"
 msgstr "موافق عليه"
 
@@ -855,7 +855,7 @@ msgstr "صُدِر"
 
 #: inventory/models.py:297 maintenance/models.py:755 maintenance/models.py:1260
 #: templates/maintenance/_part_line_actions.html:41
-#: templates/maintenance/workorder_detail.html:389
+#: templates/maintenance/workorder_detail.html:387
 #: templates/procurement/po_receive.html:70
 #: templates/procurement/po_receive.html:178
 msgid "Rejected"
@@ -1256,7 +1256,8 @@ msgstr "وقت الإرجاع لا يمكن أن يسبق وقت الصرف."
 #: inventory/models_tools.py:91 maintenance/models.py:1880
 #: procurement/models.py:984
 #: templates/maintenance/legacy_reconciliation.html:55
-#: templates/maintenance/my_workorders.html:72
+#: templates/maintenance/my_workorders.html:15
+#: templates/maintenance/my_workorders.html:71
 #: templates/maintenance/notifications.html:23
 #: templates/maintenance/preventive/mgr_plans.html:57
 #: templates/maintenance/preventive/mgr_today.html:73
@@ -1933,7 +1934,7 @@ msgid "People & dates"
 msgstr "الأشخاص والتواريخ"
 
 #: maintenance/admin.py:244 procurement/admin.py:114 procurement/flow.py:48
-#: procurement/flow.py:339 templates/maintenance/workorder_detail.html:377
+#: procurement/flow.py:339 templates/maintenance/workorder_detail.html:375
 #: templates/procurement/po_detail.html:147
 #: templates/procurement/po_link_pr.html:23
 #: templates/procurement/po_list.html:148
@@ -1993,7 +1994,7 @@ msgstr ""
 #: maintenance/views.py:674 templates/maintenance/_asset_tree.html:59
 #: templates/maintenance/issue_detail.html:16
 #: templates/maintenance/machine_detail.html:124
-#: templates/maintenance/my_workorders.html:36
+#: templates/maintenance/my_workorders.html:35
 #: templates/maintenance/pm_batch_spawn_confirm.html:18
 #: templates/maintenance/pm_wo_detail.html:45
 #: templates/maintenance/preventive/mgr_plan_detail.html:22
@@ -2068,7 +2069,7 @@ msgstr "الملاحظة مطلوبة عند اختيار السبب «أخرى�
 
 #: maintenance/forms.py:240 templates/maintenance/supplier_detail.html:37
 #: templates/maintenance/supplier_list.html:27
-#: templates/maintenance/workorder_detail.html:485
+#: templates/maintenance/workorder_detail.html:483
 #: templates/procurement/po_detail.html:180
 msgid "Type"
 msgstr "النوع"
@@ -2238,7 +2239,7 @@ msgstr "المدة المقدَّرة"
 #: templates/maintenance/issue_list.html:45
 #: templates/maintenance/machine_detail.html:164
 #: templates/maintenance/machine_detail.html:217
-#: templates/maintenance/my_workorders.html:38
+#: templates/maintenance/my_workorders.html:37
 #: templates/maintenance/pm_batch_spawn_confirm.html:21
 #: templates/maintenance/pm_list.html:62
 #: templates/maintenance/pm_spawn_wo.html:17
@@ -2287,7 +2288,7 @@ msgstr "ملاحظة التشخيص مطلوبة."
 msgid "Part description is required."
 msgstr "وصف القطعة مطلوب."
 
-#: maintenance/forms.py:617 templates/maintenance/workorder_detail.html:351
+#: maintenance/forms.py:617 templates/maintenance/workorder_detail.html:349
 msgid "Approve (create ERO)"
 msgstr "موافقة (إنشاء طلب إصلاح خارجي)"
 
@@ -2403,7 +2404,7 @@ msgstr "اسم المورّد (لقطة قديمة)"
 #: templates/maintenance/machine_detail.html:275
 #: templates/maintenance/machine_detail.html:299
 #: templates/maintenance/machine_form.html:116
-#: templates/maintenance/my_workorders.html:37
+#: templates/maintenance/my_workorders.html:36
 #: templates/maintenance/pm_list.html:25
 #: templates/maintenance/pm_review.html:13
 #: templates/maintenance/pm_review.html:32
@@ -2431,7 +2432,7 @@ msgstr "اسم المورّد (لقطة قديمة)"
 #: templates/maintenance/tools_instance_detail.html:140
 #: templates/maintenance/workorder_create_confirm.html:19
 #: templates/maintenance/workorder_detail.html:134
-#: templates/maintenance/workorder_detail.html:406
+#: templates/maintenance/workorder_detail.html:404
 #: templates/maintenance/workorder_list.html:9
 #: templates/maintenance/workorder_list.html:34
 #: templates/procurement/po_detail.html:31
@@ -2613,9 +2614,9 @@ msgstr "شطب"
 #: templates/maintenance/tools_instance_detail.html:74
 #: templates/maintenance/workorder_detail.html:218
 #: templates/maintenance/workorder_detail.html:219
-#: templates/maintenance/workorder_detail.html:337
-#: templates/maintenance/workorder_detail.html:349
-#: templates/maintenance/workorder_detail.html:452
+#: templates/maintenance/workorder_detail.html:335
+#: templates/maintenance/workorder_detail.html:347
+#: templates/maintenance/workorder_detail.html:450
 msgid "Action"
 msgstr "الإجراء"
 
@@ -2821,6 +2822,7 @@ msgid "Draft"
 msgstr "مسودة"
 
 #: maintenance/models.py:358 templates/maintenance/machine_detail.html:137
+#: templates/maintenance/my_workorders.html:18
 #: templates/maintenance/reports_technicians.html:10
 #: templates/maintenance/shortage_dashboard.html:146
 #: templates/maintenance/technician_report.html:30
@@ -2857,12 +2859,12 @@ msgid "Emergency override (auto-paused)"
 msgstr "تجاوز طارئ (إيقاف تلقائي)"
 
 #: maintenance/models.py:378
-#: templates/maintenance/_wo_actions_technician.html:37
+#: templates/maintenance/_wo_actions_technician.html:36
 msgid "Operational interruption"
 msgstr "انقطاع تشغيلي"
 
 #: maintenance/models.py:379
-#: templates/maintenance/_wo_actions_technician.html:38
+#: templates/maintenance/_wo_actions_technician.html:37
 msgid "Other (note required)"
 msgstr "أخرى (الملاحظة مطلوبة)"
 
@@ -2929,7 +2931,7 @@ msgstr ""
 "الحد الأدنى لعدد الصور التي يجب على الفني إرفاقها عند إكمال هذه الصيانة "
 "الوقائية"
 
-#: maintenance/models.py:753 templates/maintenance/workorder_detail.html:374
+#: maintenance/models.py:753 templates/maintenance/workorder_detail.html:372
 msgid "Submitted"
 msgstr "مُرسَل"
 
@@ -3548,8 +3550,9 @@ msgid "Transition the WO to WAITING_FOR_PARTS or WAITING_FOR_VENDOR instead."
 msgstr "انقل أمر العمل إلى «بانتظار القطع» أو «بانتظار المورّد» بدلًا من ذلك."
 
 #: maintenance/services.py:443
+#: templates/maintenance/_wo_actions_technician.html:22
 msgid "Start work"
-msgstr "بدء العمل"
+msgstr "ابدأ العمل"
 
 #: maintenance/services.py:464
 msgid "now"
@@ -4106,7 +4109,7 @@ msgstr "تم تحديث طلب الإصلاح."
 #: maintenance/views.py:4499
 #: templates/maintenance/_wo_reconciliation_card.html:30
 #: templates/maintenance/_wo_reservation_history.html:30
-#: templates/maintenance/my_workorders.html:40
+#: templates/maintenance/my_workorders.html:39
 #: templates/maintenance/preventive/mgr_plan_detail.html:36
 #: templates/maintenance/reports_work_orders.html:43
 #: templates/maintenance/reservations_dashboard.html:75
@@ -4323,7 +4326,7 @@ msgstr "حدث في"
 
 #: maintenance/views.py:7282 templates/maintenance/_cost_ledger_table.html:116
 #: templates/maintenance/failure_mode_report.html:24
-#: templates/maintenance/my_workorders.html:39
+#: templates/maintenance/my_workorders.html:38
 #: templates/maintenance/reorder_suggestions.html:16
 #: templates/maintenance/spare_part_form.html:72
 #: templates/maintenance/stock_dashboard.html:17
@@ -5476,7 +5479,7 @@ msgid "Work orders"
 msgstr "أوامر العمل"
 
 #: templates/base.html:59 templates/base.html:304
-#: templates/maintenance/my_workorders.html:30
+#: templates/maintenance/my_workorders.html:29
 msgid "My queue"
 msgstr "قائمتي"
 
@@ -5786,8 +5789,8 @@ msgid "Receive parts into inventory (goods receipt)."
 msgstr "استلام القطع في المخزون (إيصال بضاعة)."
 
 #: templates/inventory/stock_in.html:25
+#: templates/maintenance/_wo_actions_technician.html:128
 #: templates/maintenance/_wo_actions_technician.html:129
-#: templates/maintenance/_wo_actions_technician.html:130
 #: templates/maintenance/consumables.html:55
 #: templates/maintenance/consumables.html:91
 #: templates/procurement/po_form.html:71
@@ -6297,7 +6300,7 @@ msgid "🗙 Close"
 msgstr "🗙 إغلاق"
 
 #: templates/maintenance/_wo_actions_manager.html:342
-#: templates/maintenance/_wo_actions_technician.html:200
+#: templates/maintenance/_wo_actions_technician.html:199
 msgid "📦 Awaiting Procurement"
 msgstr "📦 بانتظار الشراء"
 
@@ -6309,93 +6312,154 @@ msgstr "إجراءاتي (فني)"
 msgid "Emergency override:"
 msgstr "تجاوز طارئ:"
 
-#: templates/maintenance/_wo_actions_technician.html:17
+#: templates/maintenance/_wo_actions_technician.html:9
+msgid ""
+"You have another emergency work order currently IN_PROGRESS. Finish it "
+"before starting or resuming this one."
+msgstr "لديك أمر عمل طارئ آخر قيد التنفيذ. أنهِه قبل أن تبدأ هذا أو تستأنفه."
+
+#: templates/maintenance/_wo_actions_technician.html:16
 msgid "Finish the active emergency WO first"
 msgstr "أكمل أمر العمل الطارئ النشط أولًا"
 
-#: templates/maintenance/_wo_actions_technician.html:31
+#: templates/maintenance/_wo_actions_technician.html:18
+msgid "Resume labor"
+msgstr "استأنف العمل"
+
+#: templates/maintenance/_wo_actions_technician.html:20
+msgid "Start work / switch task"
+msgstr "ابدأ العمل / بدّل المهمة"
+
+#: templates/maintenance/_wo_actions_technician.html:30
 msgid "Pause work"
 msgstr "إيقاف العمل"
 
-#: templates/maintenance/_wo_actions_technician.html:36
+#: templates/maintenance/_wo_actions_technician.html:35
 msgid "— Select —"
 msgstr "— اختر —"
 
-#: templates/maintenance/_wo_actions_technician.html:42
+#: templates/maintenance/_wo_actions_technician.html:41
 msgid "(required for Other)"
 msgstr "(مطلوب عند اختيار «أخرى»)"
 
-#: templates/maintenance/_wo_actions_technician.html:43
+#: templates/maintenance/_wo_actions_technician.html:42
 msgid "Optional context"
 msgstr "سياق اختياري"
 
-#: templates/maintenance/_wo_actions_technician.html:45
+#: templates/maintenance/_wo_actions_technician.html:44
 msgid "Confirm pause"
 msgstr "تأكيد الإيقاف"
 
-#: templates/maintenance/_wo_actions_technician.html:63
+#: templates/maintenance/_wo_actions_technician.html:52
+#, python-format
+msgid "PM Inspection Checklist (%(counter)s item)"
+msgid_plural "PM Inspection Checklist (%(counter)s items)"
+msgstr[0] "قائمة فحص الصيانة (%(counter)s عنصر)"
+msgstr[1] "قائمة فحص الصيانة (%(counter)s عنصر)"
+msgstr[2] "قائمة فحص الصيانة (%(counter)s عنصر)"
+msgstr[3] "قائمة فحص الصيانة (%(counter)s عنصر)"
+msgstr[4] "قائمة فحص الصيانة (%(counter)s عنصر)"
+msgstr[5] "قائمة فحص الصيانة (%(counter)s عنصر)"
+
+#: templates/maintenance/_wo_actions_technician.html:55
+msgid ""
+"Tick each step. Submitting will start labor and send for manager review in "
+"one click."
+msgstr "علّم كل خطوة. الإرسال يبدأ العمل ويرسله للمراجعة بضغطة واحدة."
+
+#: templates/maintenance/_wo_actions_technician.html:57
+msgid "Tick each step. Add a note if something needs the manager's attention."
+msgstr "علّم كل خطوة. أضف ملاحظة إن كان هناك ما يحتاج انتباه المدير."
+
+#: templates/maintenance/_wo_actions_technician.html:62
 msgid "Execution flow"
 msgstr "مسار التنفيذ"
 
-#: templates/maintenance/_wo_actions_technician.html:81
+#: templates/maintenance/_wo_actions_technician.html:80
 #: templates/maintenance/pm_wo_detail.html:143
 #: templates/maintenance/preventive/execute.html:59
 msgid "Add note (optional)"
 msgstr "إضافة ملاحظة (اختياري)"
 
-#: templates/maintenance/_wo_actions_technician.html:87
+#: templates/maintenance/_wo_actions_technician.html:86
 msgid "Completion submission"
 msgstr "إرسال الإكمال"
 
-#: templates/maintenance/_wo_actions_technician.html:97
+#: templates/maintenance/_wo_actions_technician.html:90
+msgid "✓ Start work & submit PM for review"
+msgstr "✓ ابدأ العمل وأرسل الصيانة للمراجعة"
+
+#: templates/maintenance/_wo_actions_technician.html:92
+msgid "Submit for review"
+msgstr "أرسل للمراجعة"
+
+#: templates/maintenance/_wo_actions_technician.html:96
 msgid "Open dedicated PM page →"
 msgstr "فتح صفحة الصيانة الوقائية المخصصة ←"
 
-#: templates/maintenance/_wo_actions_technician.html:105
+#: templates/maintenance/_wo_actions_technician.html:104
 msgid "Request a part (manager will approve)"
 msgstr "طلب قطعة (سيوافق المدير)"
 
-#: templates/maintenance/_wo_actions_technician.html:111
+#: templates/maintenance/_wo_actions_technician.html:110
 #: templates/maintenance/workorder_part_re_review.html:30
 msgid "Search parts"
 msgstr "ابحث في القطع"
 
-#: templates/maintenance/_wo_actions_technician.html:113
+#: templates/maintenance/_wo_actions_technician.html:112
 #: templates/maintenance/workorder_part_re_review.html:32
 msgid "Name or SKU"
 msgstr "الاسم أو الرمز"
 
-#: templates/maintenance/_wo_actions_technician.html:114
+#: templates/maintenance/_wo_actions_technician.html:113
 #: templates/maintenance/workorder_part_re_review.html:33
 msgid "parts"
 msgstr "قطعة"
 
-#: templates/maintenance/_wo_actions_technician.html:121
+#: templates/maintenance/_wo_actions_technician.html:120
 #: templates/maintenance/workorder_part_re_review.html:40
 #: templates/procurement/po_edit.html:127
 msgid "— Select a part —"
 msgstr "— اختر قطعة —"
 
-#: templates/maintenance/_wo_actions_technician.html:158
+#: templates/maintenance/_wo_actions_technician.html:157
 #: templates/maintenance/workorder_part_re_review.html:69
 msgid "Note (optional, shown to manager)"
 msgstr "ملاحظة (اختيارية، تُعرض للمدير)"
 
-#: templates/maintenance/_wo_actions_technician.html:165
+#: templates/maintenance/_wo_actions_technician.html:164
 msgid "Emergency WO:"
 msgstr "أمر عمل طارئ:"
 
-#: templates/maintenance/_wo_actions_technician.html:169
+#: templates/maintenance/_wo_actions_technician.html:164
+msgid ""
+"Your request will be auto-approved and stock will be deducted immediately. "
+"Manager will review the cost afterward."
+msgstr "سيعتمد طلبك تلقائيًا ويُخصم المخزون فورًا. ويراجع المدير التكلفة بعدها."
+
+#: templates/maintenance/_wo_actions_technician.html:168
 msgid "Submit part request"
 msgstr "إرسال طلب القطعة"
 
-#: templates/maintenance/_wo_actions_technician.html:177
+#: templates/maintenance/_wo_actions_technician.html:176
 msgid "Stock is available; the manager will approve and deduct the stock."
 msgstr "القطعة متوفرة في المخزون؛ سيوافق المدير ويخصم من المخزون."
 
-#: templates/maintenance/_wo_actions_technician.html:183
+#: templates/maintenance/_wo_actions_technician.html:182
 msgid "The manager has NOT been notified yet."
 msgstr "لم يتم إشعار المدير بعد."
+
+#: templates/maintenance/_wo_actions_technician.html:182
+msgid "Click below to escalate the shortage."
+msgstr "اضغط بالأسفل لتصعيد النقص."
+
+#: templates/maintenance/_wo_actions_technician.html:188
+msgid "📦 Raise Shortage Request → Manager"
+msgstr "📦 ارفع طلب نقص ← إلى المدير"
+
+#: templates/maintenance/_wo_actions_technician.html:204
+msgid "Expected:"
+msgstr "متوقع:"
 
 #: templates/maintenance/_wo_blocker_history.html:37
 msgid "RESOLVED"
@@ -6599,7 +6663,7 @@ msgid "Priority:"
 msgstr "الأولوية:"
 
 #: templates/maintenance/_wo_health_card.html:61
-#: templates/maintenance/my_workorders.html:66
+#: templates/maintenance/my_workorders.html:65
 #: templates/maintenance/workorder_list.html:47
 msgid "n/a"
 msgstr "غير متاح"
@@ -6674,7 +6738,7 @@ msgstr "الرمز"
 #: templates/maintenance/spare_part_detail.html:233
 #: templates/maintenance/supplier_detail.html:161
 #: templates/maintenance/workorder_detail.html:134
-#: templates/maintenance/workorder_detail.html:406
+#: templates/maintenance/workorder_detail.html:404
 #: templates/procurement/po_detail.html:149
 #: templates/procurement/po_edit.html:136 templates/procurement/po_form.html:88
 #: templates/procurement/po_link_pr.html:25
@@ -6902,11 +6966,12 @@ msgstr "التالي »"
 
 #: templates/maintenance/active_blockers_dashboard.html:119
 #: templates/maintenance/legacy_reconciliation.html:68
-#: templates/maintenance/my_workorders.html:86
+#: templates/maintenance/my_workorders.html:21
+#: templates/maintenance/my_workorders.html:85
 #: templates/maintenance/reconciliation_dashboard.html:97
 #: templates/maintenance/shortage_dashboard.html:234
 msgid "← Back to dashboard"
-msgstr "← العودة إلى لوحة التحكم"
+msgstr "← رجوع إلى لوحة التحكم"
 
 #: templates/maintenance/audit_log.html:7
 msgid "Immutable record of key actions (who did what, and when)."
@@ -7063,6 +7128,7 @@ msgid "Open emergency WO"
 msgstr "أمر عمل طارئ مفتوح"
 
 #: templates/maintenance/dashboard.html:23
+#: templates/maintenance/workorder_detail.html:194
 msgid "Pending part requests"
 msgstr "طلبات قطع معلَّقة"
 
@@ -7410,7 +7476,7 @@ msgstr "صور المشكلة"
 #: templates/maintenance/issue_detail.html:74
 #: templates/maintenance/part_adjust.html:107
 #: templates/maintenance/repair_officer.html:73
-#: templates/maintenance/workorder_detail.html:544
+#: templates/maintenance/workorder_detail.html:542
 msgid "Loading..."
 msgstr "جارٍ التحميل..."
 
@@ -7540,7 +7606,7 @@ msgstr ""
 
 #: templates/maintenance/issue_form.html:98
 #: templates/maintenance/tools_damage_resolve.html:45
-#: templates/maintenance/workorder_detail.html:356
+#: templates/maintenance/workorder_detail.html:354
 #: templates/procurement/pr_form.html:76
 msgid "Submit"
 msgstr "إرسال"
@@ -8147,39 +8213,45 @@ msgstr "أمر عمل مفتوح"
 msgid "View"
 msgstr "عرض"
 
-#: templates/maintenance/my_workorders.html:15
+#: templates/maintenance/my_workorders.html:10
+msgid ""
+"Your assigned, open work orders. Queue order: active work first, then "
+"emergency and higher-priority jobs."
+msgstr "أوامر العمل المفتوحة المسندة إليك. الترتيب: العمل النشط أولًا، ثم الطوارئ والأعمال الأعلى أولوية."
+
+#: templates/maintenance/my_workorders.html:14
 msgid "Open work orders assigned to you"
 msgstr "أوامر العمل المفتوحة المسندة إليك"
 
-#: templates/maintenance/my_workorders.html:18
+#: templates/maintenance/my_workorders.html:17
 msgid "In-progress right now"
 msgstr "قيد التنفيذ الآن"
 
-#: templates/maintenance/my_workorders.html:48
+#: templates/maintenance/my_workorders.html:47
 #: templates/maintenance/technician_report.html:92
 #: templates/maintenance/workorder_detail.html:150
 #: templates/maintenance/workorder_list.html:40
 msgid "EMRG"
 msgstr "طارئ"
 
-#: templates/maintenance/my_workorders.html:49
+#: templates/maintenance/my_workorders.html:48
 #: templates/maintenance/workorder_list.html:41
 msgid ""
 "Paused because this WO is waiting on another. Resolve the source WO to "
 "release."
 msgstr "موقوف لأن أمر العمل هذا ينتظر أمرًا آخر. عالج الأمر المصدر لتحريره."
 
-#: templates/maintenance/my_workorders.html:49
+#: templates/maintenance/my_workorders.html:48
 #: templates/maintenance/workorder_list.html:41
 #, python-format
 msgid "BLOCKED by WO-%(n)s"
 msgstr ""
 
-#: templates/maintenance/my_workorders.html:76
+#: templates/maintenance/my_workorders.html:75
 msgid "No open work orders assigned to you. 🎉"
 msgstr "لا توجد أوامر عمل مفتوحة مسندة إليك. 🎉"
 
-#: templates/maintenance/my_workorders.html:85
+#: templates/maintenance/my_workorders.html:84
 msgid "View all work orders"
 msgstr "عرض جميع أوامر العمل"
 
@@ -8718,8 +8790,8 @@ msgstr "قالب جديد"
 
 #: templates/maintenance/pm_template_list.html:15
 #: templates/maintenance/preventive/mgr_templates.html:18
-#: templates/maintenance/workorder_detail.html:455
-#: templates/maintenance/workorder_detail.html:488
+#: templates/maintenance/workorder_detail.html:453
+#: templates/maintenance/workorder_detail.html:486
 msgid "Duration"
 msgstr "المدة"
 
@@ -8984,6 +9056,7 @@ msgstr "لا توجد عمليات تنفيذ بعد."
 
 #: templates/maintenance/preventive/mgr_plans.html:11
 #: templates/maintenance/preventive/mgr_plans.html:51
+#: templates/maintenance/workorder_detail.html:34
 #: templates/maintenance/workorder_list.html:27
 #: templates/maintenance/workorder_list.html:72
 msgid "Archived"
@@ -9092,7 +9165,7 @@ msgid "YOUR TASKS"
 msgstr "مهامك"
 
 #: templates/maintenance/preventive/my.html:52
-#: templates/maintenance/workorder_detail.html:486
+#: templates/maintenance/workorder_detail.html:484
 msgid "Start"
 msgstr "البدء"
 
@@ -9241,7 +9314,7 @@ msgstr "آخر تكلفة"
 #: templates/maintenance/workorder_detail.html:141
 #: templates/maintenance/workorder_detail.html:206
 #: templates/maintenance/workorder_detail.html:260
-#: templates/maintenance/workorder_detail.html:411
+#: templates/maintenance/workorder_detail.html:409
 #: templates/procurement/po_detail.html:202
 #: templates/procurement/pr_detail.html:97
 msgid "Click to view full size in new tab"
@@ -9382,7 +9455,7 @@ msgstr "ملاحظة اختيارية (مثال: «قبل الإصلاح» أو 
 
 #: templates/maintenance/repair_officer.html:84
 #: templates/maintenance/spare_part_detail.html:279
-#: templates/maintenance/workorder_detail.html:558
+#: templates/maintenance/workorder_detail.html:556
 msgid "Upload"
 msgstr "رفع"
 
@@ -9764,7 +9837,7 @@ msgid "⏳ Oldest pending decisions"
 msgstr "⏳ أقدم القرارات المعلَّقة"
 
 #: templates/maintenance/shortage_dashboard.html:85
-#: templates/maintenance/workorder_detail.html:333
+#: templates/maintenance/workorder_detail.html:331
 msgid "Requested"
 msgstr "مطلوب"
 
@@ -10619,6 +10692,18 @@ msgstr "."
 msgid "Back to work orders"
 msgstr "العودة إلى أوامر العمل"
 
+#: templates/maintenance/workorder_detail.html:24
+msgid "→ Component:"
+msgstr "← المكوّن:"
+
+#: templates/maintenance/workorder_detail.html:33
+msgid "Archived by"
+msgstr "أرشفه"
+
+#: templates/maintenance/workorder_detail.html:33
+msgid "on"
+msgstr "في"
+
 #: templates/maintenance/workorder_detail.html:44
 msgid "📋 View PM Work Order"
 msgstr "📋 عرض أمر عمل الصيانة الوقائية"
@@ -10687,6 +10772,14 @@ msgstr "ملتزم"
 msgid "Auto-approved due to emergency"
 msgstr "تمت الموافقة تلقائيًا بسبب الطوارئ"
 
+#: templates/maintenance/workorder_detail.html:155
+msgid "Click to review shortage decision for"
+msgstr "اضغط لمراجعة قرار النقص لـ"
+
+#: templates/maintenance/workorder_detail.html:156
+msgid "in shortage"
+msgstr "في النقص"
+
 #: templates/maintenance/workorder_detail.html:177
 msgid "reduced by"
 msgstr "تم تقليله بمقدار"
@@ -10698,6 +10791,21 @@ msgstr "لم يتم إصدار أو طلب أي قطع."
 #: templates/maintenance/workorder_detail.html:196
 msgid "read-only"
 msgstr "للقراءة فقط"
+
+#: templates/maintenance/workorder_detail.html:211
+#: templates/maintenance/workorder_detail.html:265
+msgid "qty"
+msgstr "الكمية"
+
+#: templates/maintenance/workorder_detail.html:212
+#: templates/maintenance/workorder_detail.html:267
+msgid "requested by"
+msgstr "طلبها"
+
+#: templates/maintenance/workorder_detail.html:212
+#: templates/maintenance/workorder_detail.html:267
+msgid "at"
+msgstr "في"
 
 #: templates/maintenance/workorder_detail.html:221
 msgid "Approve (deduct stock)"
@@ -10723,6 +10831,10 @@ msgstr "سبب الرفض"
 msgid "Submit decision"
 msgstr "إرسال القرار"
 
+#: templates/maintenance/workorder_detail.html:251
+msgid "Refused part requests"
+msgstr "طلبات قطع مرفوضة"
+
 #: templates/maintenance/workorder_detail.html:266
 msgid "Refused"
 msgstr "مرفوض"
@@ -10739,72 +10851,82 @@ msgstr "✏️ تعديل وإعادة الإرسال"
 msgid "Request external repair (vendor)"
 msgstr "طلب إصلاح خارجي (المورد)"
 
-#: templates/maintenance/workorder_detail.html:316
+#: templates/maintenance/workorder_detail.html:294
+msgid ""
+"The Maintenance Manager will review your request and create the External "
+"Repair Order (ERO). The supply officer will then send the part to the vendor."
+msgstr "يراجع مدير الصيانة طلبك وينشئ أمر الإصلاح الخارجي (ERO). ثم يرسل مسؤول التوريد القطعة إلى المورّد."
+
+#: templates/maintenance/workorder_detail.html:314
 msgid "Submit request"
 msgstr "إرسال الطلب"
 
-#: templates/maintenance/workorder_detail.html:335
+#: templates/maintenance/workorder_detail.html:326
+msgid "Manager queue — pending external-repair requests"
+msgstr "قائمة المدير — طلبات إصلاح خارجي معلّقة"
+
+#: templates/maintenance/workorder_detail.html:333
 msgid "Diagnosis"
 msgstr "التشخيص"
 
-#: templates/maintenance/workorder_detail.html:355
+#: templates/maintenance/workorder_detail.html:353
 msgid "Reason (required on reject)"
 msgstr "السبب (مطلوب عند الرفض)"
 
-#: templates/maintenance/workorder_detail.html:370
+#: templates/maintenance/workorder_detail.html:368
 msgid "External-repair history"
 msgstr "سجل الإصلاحات الخارجية"
 
-#: templates/maintenance/workorder_detail.html:378
+#: templates/maintenance/workorder_detail.html:376
 msgid "ERO"
 msgstr "طلب إصلاح خارجي"
 
-#: templates/maintenance/workorder_detail.html:403
+#: templates/maintenance/workorder_detail.html:401
 msgid "Linked procurement requests"
 msgstr "طلبات الشراء المرتبطة"
 
-#: templates/maintenance/workorder_detail.html:424
+#: templates/maintenance/workorder_detail.html:422
 msgid "State log"
 msgstr "سجل الحالة"
 
-#: templates/maintenance/workorder_detail.html:432
+#: templates/maintenance/workorder_detail.html:430
 msgid "No transitions yet."
 msgstr "لا توجد انتقالات بعد."
 
-#: templates/maintenance/workorder_detail.html:447
+#: templates/maintenance/workorder_detail.html:445
 msgid "Assignment History"
 msgstr "سجل الإسناد"
 
-#: templates/maintenance/workorder_detail.html:453
+#: templates/maintenance/workorder_detail.html:451
 msgid "Assigned At"
 msgstr "وقت الإسناد"
 
-#: templates/maintenance/workorder_detail.html:454
+#: templates/maintenance/workorder_detail.html:452
 msgid "Released At"
 msgstr "وقت التحرير"
 
-#: templates/maintenance/workorder_detail.html:481
+#: templates/maintenance/workorder_detail.html:479
 msgid "Downtime History"
 msgstr "سجل التوقف"
 
-#: templates/maintenance/workorder_detail.html:487
+#: templates/maintenance/workorder_detail.html:485
 msgid "End"
 msgstr "النهاية"
 
-#: templates/maintenance/workorder_detail.html:497
+#: templates/maintenance/workorder_detail.html:495
 msgid "Still down"
 msgstr "لا تزال متوقفة"
 
-#: templates/maintenance/workorder_detail.html:505
+#: templates/maintenance/workorder_detail.html:503
 msgid "Total Downtime"
 msgstr "إجمالي التوقف"
 
-#: templates/maintenance/workorder_detail.html:516
+#: templates/maintenance/workorder_detail.html:514
 #: templates/procurement/pr_detail.html:56
 msgid "🎤 Add voice note"
 msgstr "🎤 إضافة ملاحظة صوتية"
 
-#: templates/maintenance/workorder_detail.html:519
+#: templates/maintenance/workorder_detail.html:517
 msgid ""
 "Record a verbal note (e.g. supplier update, vendor callback, work log) and "
 "save it as an attachment to this WO."
@@ -10812,31 +10934,31 @@ msgstr ""
 "سجِّل ملاحظة صوتية (مثل تحديث المورد، اتصال البائع، سجل العمل) واحفظها كمرفق "
 "لهذا الأمر."
 
-#: templates/maintenance/workorder_detail.html:520
+#: templates/maintenance/workorder_detail.html:518
 #, python-format
 msgid ""
 "The recording is auto-stopped at 60s and the file is linked to WO-%(n)s."
 msgstr "يتوقف التسجيل تلقائيًا عند 60 ثانية ويُربط الملف بأمر العمل %(n)s."
 
-#: templates/maintenance/workorder_detail.html:525
+#: templates/maintenance/workorder_detail.html:523
 #: templates/procurement/pr_detail.html:64
 msgid "Note (optional, shown alongside the recording)"
 msgstr "ملاحظة (اختيارية، تُعرض بجانب التسجيل)"
 
-#: templates/maintenance/workorder_detail.html:527
+#: templates/maintenance/workorder_detail.html:525
 msgid "e.g. 'Called supplier ABC, they will deliver Friday'"
 msgstr "مثال: «اتصلت بالمورد ABC، سيقوم بالتسليم الجمعة»"
 
-#: templates/maintenance/workorder_detail.html:531
+#: templates/maintenance/workorder_detail.html:529
 #: templates/procurement/pr_detail.html:70
 msgid "📤 Save voice note"
 msgstr "📤 حفظ الملاحظة الصوتية"
 
-#: templates/maintenance/workorder_detail.html:539
+#: templates/maintenance/workorder_detail.html:537
 msgid "Attachments"
 msgstr "المرفقات"
 
-#: templates/maintenance/workorder_detail.html:554
+#: templates/maintenance/workorder_detail.html:552
 msgid "File"
 msgstr "ملف"
 
@@ -11302,9 +11424,8 @@ msgid "Still ordered"
 msgstr "ما زال مطلوبًا"
 
 #: templates/procurement/po_link_pr.html:36
-#, python-format
-msgid "Link request %%(pk)s"
-msgstr ""
+msgid "Link request %(pk)s"
+msgstr "اربط الطلب رقم %(pk)s"
 
 #: templates/procurement/po_link_pr.html:54
 msgid "Allocate the selected requests"
@@ -11680,24 +11801,15 @@ msgstr "تسجيل الدخول"
 
 
 
-#: reviewed by the purchase-request lines work
 msgid "1 part"
 msgstr "قطعة واحدة"
 
 
 
-#: reviewed by the purchase-request lines work
 msgid "%(shown)s of %(total)s parts"
 msgstr "%(shown)s من %(total)s قطعة"
 
 
 
-#: reviewed by the purchase-request lines work
 msgid "No part matches"
 msgstr "لا توجد قطعة تطابق"
-
-
-
-#: reviewed by the purchase-request lines work
-msgid "Link request %(pk)s"
-msgstr "اربط الطلب رقم %(pk)s"

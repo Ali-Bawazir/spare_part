@@ -21,7 +21,7 @@
 <p class="mms-page-lead">
   {{ wo.machine.name }}
   {% if wo.component %}
-    → Component: {{ wo.component.name }} ({{ wo.component.asset_code }})
+    {% trans "→ Component:" %} {{ wo.component.name }} ({{ wo.component.asset_code }})
   {% endif %}
   <span class="{{ wo.lifecycle_status|wo_status_badge_class }}">{{ wo.get_lifecycle_status_display }}</span>
   <span class="mms-badge mms-badge--muted">{{ wo.get_category_display }}</span>
@@ -30,8 +30,8 @@
   {% if wo.issue and wo.issue.priority %}<span class="{{ wo.issue.priority|priority_badge_class }}">{{ wo.issue.get_priority_display }}</span>{% endif %}
   {% if wo.pm_execution %}<span class="mms-badge mms-badge--muted">PM: {{ wo.pm_execution.get_status_display }}</span>{% endif %}
   {% if wo.is_archived %}
-<span class="mms-badge mms-badge--archived" title="Archived by {{ wo.archived_by }} on {{ wo.archived_at|date:'Y-m-d H:i' }}">
-  Archived
+<span class="mms-badge mms-badge--archived" title="{% trans 'Archived by' %} {{ wo.archived_by }} {% trans 'on' %} {{ wo.archived_at|date:'Y-m-d H:i' }}">
+  {% trans "Archived" %}
 </span>
 {% endif %}
 </p>
@@ -152,8 +152,8 @@
             <a href="#shortage-{{ item.line.id }}"
                class="mms-badge mms-badge--warning"
                style="margin-left:.35rem; text-decoration:none"
-               title="Click to review shortage decision for {{ item.line.part.name }}">
-              ⚠ {{ item.line.shortage_qty|qty_no_zeros }} in shortage
+               title="{% trans 'Click to review shortage decision for' %} {{ item.line.part.name }}">
+              ⚠ {{ item.line.shortage_qty|qty_no_zeros }} {% trans "in shortage" %}
             </a>
           {% endif %}
         </td>
@@ -191,7 +191,7 @@
 {% if pending_part_requests %}
 <div class="mms-card" id="pending-part-requests" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-warn)">
   <div class="mms-card-header" style="background:#fff8e1">
-    Pending part requests ({{ pending_part_requests.count }})
+    {% trans "Pending part requests" %} ({{ pending_part_requests.count }})
     {% if not perm_approve_part_request %}
     <span style="font-size:.75rem;color:#6b7280;font-weight:normal;margin-left:.5rem">{% trans "read-only" %}</span>
     {% endif %}
@@ -208,8 +208,8 @@
             </a>
           {% endif %}
           <strong>{{ req.part.name }}</strong>
-          <span class="mms-badge mms-badge--muted">qty {{ req.quantity }}</span>
-          <span style="font-size:.75rem;color:var(--mms-muted)">requested by {{ req.requested_by|default:"—" }} at {{ req.created_at|mms_datetime }}</span>
+          <span class="mms-badge mms-badge--muted">{% trans "qty" %} {{ req.quantity }}</span>
+          <span style="font-size:.75rem;color:var(--mms-muted)">{% trans "requested by" %} {{ req.requested_by|default:"—" }} {% trans "at" %} {{ req.created_at|mms_datetime }}</span>
         </div>
         {% if perm_approve_part_request %}
         <form method="post" action="{% url 'work_order_decide_part' wo.pk req.pk %}">
@@ -248,7 +248,7 @@
 {% if refused_part_requests %}
 <div class="mms-card" style="margin-top:1rem;border-inline-start:4px solid var(--mms-signal-danger)">
   <div class="mms-card-header" style="background:#fef2f2">
-    Refused part requests ({{ refused_part_requests.count }})
+    {% trans "Refused part requests" %} ({{ refused_part_requests.count }})
   </div>
   <div class="mms-card-body mms-stack">
     {% for req in refused_part_requests %}
@@ -262,9 +262,9 @@
             </a>
           {% endif %}
           <strong>{{ req.part.name }}</strong>
-          <span class="mms-badge mms-badge--muted">qty {{ req.quantity }}</span>
+          <span class="mms-badge mms-badge--muted">{% trans "qty" %} {{ req.quantity }}</span>
           <span class="mms-badge mms-badge--danger">{% trans "Refused" %}</span>
-          <span style="font-size:.75rem;color:var(--mms-muted)">requested by {{ req.requested_by|default:"—" }} at {{ req.created_at|mms_datetime }}</span>
+          <span style="font-size:.75rem;color:var(--mms-muted)">{% trans "requested by" %} {{ req.requested_by|default:"—" }} {% trans "at" %} {{ req.created_at|mms_datetime }}</span>
         </div>
         {% if req.rejection_reason %}
         <div style="font-size:.85rem;color:#7f1d1d">
@@ -291,9 +291,7 @@
   <div class="mms-card-header" style="background:#e3f2fd">{% trans "Request external repair (vendor)" %}</div>
   <div class="mms-card-body">
     <p style="font-size:.8rem;font-weight:600;color:var(--mms-muted)">
-      The Maintenance Manager will review your request and create the
-      External Repair Order (ERO). The supply officer will then send the
-      part to the vendor.
+      {% trans "The Maintenance Manager will review your request and create the External Repair Order (ERO). The supply officer will then send the part to the vendor." %}
     </p>
     <form method="post" action="{% url 'work_order_request_external_repair' wo.pk %}">
       {% csrf_token %}
@@ -325,7 +323,7 @@
   {% if request.user.role == 'manager' or request.user.is_superuser %}
 <div class="mms-card" style="margin-top:1rem">
   <div class="mms-card-header" style="background:#fff8e1">
-    Manager queue — pending external-repair requests ({{ pending_external_repair_requests.count }})
+    {% trans "Manager queue — pending external-repair requests" %} ({{ pending_external_repair_requests.count }})
   </div>
   <div class="mms-table-wrap">
     <table class="mms-table">

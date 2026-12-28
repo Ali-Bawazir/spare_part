@@ -337,6 +337,40 @@ The MMS is bilingual (English + Arabic) using Django's i18n machinery.
 - `locale/ar/LC_MESSAGES/django.po` — Arabic translations
 - `maintenance/management/commands/check_i18n.py` — `python manage.py check_i18n` lint
 
+### Rebuilding the Arabic catalogue (the order matters)
+
+The catalogue is two files: `django.po` (the source, edited) and `django.mo`
+(the compiled form, which is what Django reads). **The image does not compile
+them — the compiled file is committed**, so a catalogue that is edited and not
+compiled never reaches the interface. `maintenance/test_compiled_catalogue.py`
+fails when the two drift apart.
+
+```bash
+python manage.py makemessages --locale ar --no-obsolete
+grep -v '^#|' locale/ar/LC_MESSAGES/django.po > /tmp/po && mv /tmp/po locale/ar/LC_MESSAGES/django.po
+python scripts/translate_ar_fuzzy.py
+msgfmt --check-format -o /dev/null locale/ar/LC_MESSAGES/django.po   # the gate
+python manage.py compilemessages
+```
+
+Three things about that sequence:
+
+- **Strip the `#|` lines.** `makemessages` runs `msgmerge --previous`, which
+  records the previous text of a changed string as a comment block
+  (`#| msgid ""` followed by `#| "…"` continuation lines). Those comments are
+  valid, but the translate script used to remove only the first line, leaving
+  a bare `#| "…"` that `msgfmt` rejects — and a catalogue that cannot be
+  compiled is a catalogue whose translations never reach anyone. Every line of
+  the hint has to go.
+- **The translate script runs after `makemessages`, not before.** It fills the
+  msgstr of the strings it knows and appends the ones `xgettext` cannot see —
+  the strings that live in an `{% i18n_json %}` block (the part picker) are
+  not extractable, so `makemessages` drops them and only the script puts them
+  back. Running `makemessages` afterwards removes them again.
+- **`msgfmt --check-format` is the gate.** It catches a translation whose
+  placeholder does not match the msgid's (`%(counter)s` against `%(count)s`),
+  which would raise `KeyError` when the page renders.
+
 ### Adding a new translation (translator workflow)
 1. Edit `.po` file directly — find the msgid, add `msgstr` Arabic translation
 2. Run `python manage.py compilemessages`
@@ -345,17 +379,30 @@ The MMS is bilingual (English + Arabic) using Django's i18n machinery.
 ### Adding a new translatable string in code
 1. Wrap with `{% trans "text" %}` in templates
 2. Or `_("text")` / `gettext_lazy("text")` in Python
-3. Run `python manage.py makemessages --locale ar` — adds new msgid with empty msgstr
-4. Translator adds the Arabic translation
-5. Run `python manage.py compilemessages`
+3. Run the catalogue rebuild above — `makemessages` adds the msgid with an
+   empty msgstr, the translate script fills it, `compilemessages` compiles it
+4. A **plural** string needs a `msgid_plural` and one `msgstr[N]` per form:
+   the count is named by the template's counter variable
+   (`{% blocktrans count counter=items|length %}` → `%(counter)s`), and the
+   Arabic has to use the same name or the substitution raises `KeyError`.
+5. A string with a literal `%` in a **template** is extracted doubled
+   (`%%`): `xgettext` treats a template string as a C format string. Django
+   looks the string up undoubled, so the catalogue needs the single-`%`
+   spelling — which is why the translate script appends such strings itself.
 
 ### Validating
-- `python manage.py check_i18n` — runs R1-R4 (templates); exit code 0 = pass, 1 = issues
+- `python manage.py check_i18n` — exit code 0 = pass, 1 = issues
 - Rules:
   - R1: templates using `{% trans %}` must also `{% load i18n %}`
   - R2: text between HTML tags should be `{% trans "..." %}`
   - R3: `placeholder=`, `title=`, `alt=`, `aria-label=` should be wrapped
   - R4: JS `confirm()` / `alert()` strings should be wrapped
+  - R11/R12/R15: the Arabic catalogue — no empty or English-only msgstr, no
+    Arabic in a msgid, and every string a template shows must have an Arabic
+    translation. A fuzzy entry counts as untranslated: Django ignores it.
+  - R13: `ar.po` and `en.po` must hold the same msgids. It is currently red
+    — `en.po` has not been regenerated since the Arabic work — and is not
+    part of that work.
 - Wire into CI: `<your CI config>` runs `python manage.py check_i18n`; non-zero exit fails the build
 
 ### Adding a 3rd language
