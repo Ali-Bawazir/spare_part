@@ -180,9 +180,9 @@
     {% if perm_create_purchase_request and pr.status == 'pending' %}
     <form method="post" action="{% url 'purchase_request_cancel' pr.pk %}" style="display:inline">
         {% csrf_token %}
-        <input type="hidden" name="reason" value="{% trans 'No longer needed' %}">
+        <input type="hidden" name="reason" value='{% trans "No longer needed" %}'>
         <button class="mms-btn mms-btn--ghost" type="submit"
-                title="{% trans 'Withdraw this request' %}">
+                title='{% trans "Withdraw this request" %}'>
           ✗ {% trans "Cancel request" %}
         </button>
     </form>

@@ -121,8 +121,8 @@
                             <option value="cancel">{% trans "Cancel" %}</option>
                         </select>
                         <input type="number" name="quantity" step="0.001" min="0" value="{{ allocation.quantity_outstanding |unlocalize }}"
-                               placeholder="{% trans 'quantity' %}" style="width:100px;padding:.3rem;border:1px solid #cbd5e1;border-radius:4px">
-                        <input type="text" name="reason" maxlength="255" placeholder="{% trans 'reason' %}"
+                               placeholder='{% trans "quantity" %}' style="width:100px;padding:.3rem;border:1px solid #cbd5e1;border-radius:4px">
+                        <input type="text" name="reason" maxlength="255" placeholder='{% trans "reason" %}'
                                style="flex:1;min-width:140px;padding:.3rem;border:1px solid #cbd5e1;border-radius:4px">
                         <button type="submit" class="mms-btn mms-btn--sm">{% trans "Apply" %}</button>
                     </form>

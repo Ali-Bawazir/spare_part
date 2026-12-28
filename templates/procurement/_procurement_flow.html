@@ -4,7 +4,7 @@
   steps: list of {key, label, state, detail, url}
   state: done | current | waiting | missing | none
 {% endcomment %}
-<div class="mms-flow" role="list" aria-label="{% trans 'Procurement flow' %}">
+<div class="mms-flow" role="list" aria-label='{% trans "Procurement flow" %}'>
   {% for step in steps %}
   <div class="mms-flow__step mms-flow__step--{{ step.state }}" role="listitem">
     <div class="mms-flow__head">

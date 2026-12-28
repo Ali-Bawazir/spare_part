@@ -160,12 +160,12 @@
         <tr>
             <td><a href="{% url 'purchase_order_detail' po.pk %}">{{ po.po_number }}</a>
                 {% if po.reorder_source %}
-                <a href="{% url 'purchase_order_detail' po.reorder_source.pk %}" class="mms-badge mms-badge--muted" title="{% trans 'Reordered from' %} {{ po.reorder_source.po_number }}" style="margin-left:0.25rem">↻ {{ po.reorder_source.po_number }}</a>
+                <a href="{% url 'purchase_order_detail' po.reorder_source.pk %}" class="mms-badge mms-badge--muted" title='{% trans "Reordered from" %} {{ po.reorder_source.po_number }}' style="margin-left:0.25rem">↻ {{ po.reorder_source.po_number }}</a>
                 {% endif %}
             </td>
             <td>
               {% for pr in po.linked_requests %}
-                <a href="{% url 'pr_detail' pr.pk %}" title="{% trans 'Purchase request' %} #{{ pr.pk }}">#{{ pr.id }}</a>{% if not forloop.last %}, {% endif %}
+                <a href="{% url 'pr_detail' pr.pk %}" title='{% trans "Purchase request" %} #{{ pr.pk }}'>#{{ pr.id }}</a>{% if not forloop.last %}, {% endif %}
               {% empty %}
                 <span class="mms-badge mms-badge--muted">{% trans "none" %}</span>
               {% endfor %}
@@ -192,7 +192,7 @@
                 {% endif %}
                 | <a href="{% url 'purchase_order_pdf' po.pk %}" target="_blank">{% trans "PDF" %}</a>
                 {% if po.status == 'received' or po.status == 'closed_short' or po.status == 'cancelled' %}
-                <form method="post" action="{% url 'purchase_order_reorder' po.pk %}" style="display:inline;margin-left:0.25rem" onsubmit="return confirm('{% trans 'Create a new draft PO copying supplier + line items + last actual price from this PO?' %}')">
+                <form method="post" action="{% url 'purchase_order_reorder' po.pk %}" style="display:inline;margin-left:0.25rem" onsubmit='return confirm('{% trans "Create a new draft PO copying supplier + line items + last actual price from this PO?" %}')'>
                     {% csrf_token %}
                     <button type="submit" class="mms-btn mms-btn--ghost mms-btn--sm" style="border:1px solid #16a34a;color:#16a34a">{% trans "Reorder" %}</button>
                 </form>

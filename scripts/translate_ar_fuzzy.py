@@ -52,6 +52,14 @@ REVIEWED = {
     "1 part": "قطعة واحدة",
     "%(shown)s of %(total)s parts": "%(shown)s من %(total)s قطعة",
     "No part matches": "لا توجد قطعة تطابق",
+    "Create a new draft PO copying supplier + line items + last actual price from this PO?": "إنشاء أمر شراء مسودة جديد ينسخ المورّد والبنود وآخر سعر فعلي من هذا الأمر؟",
+    "Explain why this PO is being cancelled (minimum 15 characters).": "اشرح سبب إلغاء أمر الشراء هذا (15 حرفًا على الأقل).",
+    "Link request %(pk)s": "اربط الطلب رقم %(pk)s",
+    "Remove the uploaded logo and use the one that came with the system?": "إزالة الشعار المرفوع واستخدام الذي جاء مع النظام؟",
+    "Link request %(pk)s": "اربط الطلب رقم %(pk)s",
+    "No longer needed": "لم يعد لزومًا",
+    "Paused because this WO is waiting on another. Resolve the source WO to release.": "موقوف لأن أمر العمل هذا ينتظر أمرًا آخر. عالج الأمر المصدر لتحريره.",
+    "Reordered from": "أُعيد طلبه من",
 }
 
 

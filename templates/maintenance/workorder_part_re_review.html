@@ -29,7 +29,7 @@
         <div class="mms-form-row">
           <label for="part-search">{% trans "Search parts" %}</label>
           <input type="search" id="part-search" data-part-search class="form-control"
-                 autocomplete="off" placeholder="{% trans 'Name or SKU' %}">
+                 autocomplete="off" placeholder='{% trans "Name or SKU" %}'>
           <small class="mms-part-picker__count" data-part-count role="status">{{ active_parts|length }} {% trans "parts" %}</small>
         </div>
         <ul class="mms-part-picker__results" data-part-results hidden></ul>
@@ -68,7 +68,7 @@
       <div class="mms-form-row">
         <label for="note-input">{% trans "Note (optional, shown to manager)" %}</label>
         <textarea name="note" id="note-input" rows="2" maxlength="500" class="form-control"
-                  placeholder="{% trans 'Why are you re-requesting? Any new context?' %}">{{ line.manager_note|default:"" }}</textarea>
+                  placeholder='{% trans "Why are you re-requesting? Any new context?" %}'>{{ line.manager_note|default:"" }}</textarea>
       </div>
 
       <div class="mms-form-row">

@@ -3,7 +3,7 @@
   The switcher that keeps the request list and the order list in one
   sequence. active: 'requests' | 'orders' | 'suppliers'
 {% endcomment %}
-<div class="mms-tabs" role="tablist" aria-label="{% trans 'Supply' %}">
+<div class="mms-tabs" role="tablist" aria-label='{% trans "Supply" %}'>
   <a class="mms-tab{% if active == 'requests' %} is-active{% endif %}" href="{% url 'purchase_list' %}">
     {% trans "Purchase requests" %}
   </a>

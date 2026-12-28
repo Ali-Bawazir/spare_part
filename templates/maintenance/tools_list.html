@@ -31,7 +31,7 @@
   <form method="get" class="mms-tools-search">
     <span class="mms-tools-search-icon">🔍</span>
     <input type="text" name="q" value="{{ q }}"
-           placeholder="{% if is_manager_or_above %}{% trans 'Search by name, SKU, or tool number…' %}{% else %}{% trans 'Search available tools…' %}{% endif %}"
+           placeholder='{% if is_manager_or_above %}{% trans "Search by name, SKU, or tool number…" %}{% else %}{% trans "Search available tools…" %}{% endif %}'
            autocomplete="off">
     {% if q %}
       <a href="?status={{ status_filter }}" class="mms-btn mms-btn--ghost mms-btn--sm">{% trans "Clear" %}</a>
@@ -74,7 +74,7 @@
         <div class="mms-tools-list">
           {% for inst, active in rows %}
             <div class="mms-tool-row" data-instance-id="{{ inst.pk }}">
-              <a class="mms-tool-row-link" href="{% url 'tools_instance_detail' inst.pk %}" title="{% trans 'Open history' %}">
+              <a class="mms-tool-row-link" href="{% url 'tools_instance_detail' inst.pk %}" title='{% trans "Open history" %}'>
                 <div class="mms-tool-row-name">
                   {{ inst.part.name }}
                   <span class="mms-tool-num">#{{ inst.tool_number }}</span>

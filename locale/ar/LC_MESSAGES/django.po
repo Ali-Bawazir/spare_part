@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 18:39+0300\n"
+"POT-Creation-Date: 2026-12-28 19:18+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6635,15 +6635,15 @@ msgid "Reconciliation"
 msgstr "المطابقة"
 
 #: templates/maintenance/_wo_reconciliation_card.html:21
-#| msgid_plural "%(n)s active reservations still holding stock"
+#, python-format
 msgid "%(n)s active reservation still holding stock"
 msgid_plural "%(n)s active reservations still holding stock"
 msgstr[0] "لا توجد حجوزات نشطة على أمر العمل هذا."
-msgstr[1] "لا توجد حجوزات نشطة على أمر العمل هذا."
-msgstr[2] "لا توجد حجوزات نشطة على أمر العمل هذا."
-msgstr[3] "لا توجد حجوزات نشطة على أمر العمل هذا."
-msgstr[4] "لا توجد حجوزات نشطة على أمر العمل هذا."
-msgstr[5] "لا توجد حجوزات نشطة على أمر العمل هذا."
+msgstr[1] "حجز نشط واحد على أمر العمل هذا."
+msgstr[2] "حجزان نشطان على أمر العمل هذا."
+msgstr[3] "%(n)s حجوزات نشطة على أمر العمل هذا."
+msgstr[4] "%(n)s حجزًا نشطًا على أمر العمل هذا."
+msgstr[5] "%(n)s حجزًا نشطًا على أمر العمل هذا."
 
 #: templates/maintenance/_wo_reconciliation_card.html:27
 #: templates/maintenance/_wo_reconciliation_card.html:70
@@ -6698,12 +6698,12 @@ msgstr "(قديم)"
 #, python-format
 msgid "Supply Required — %(n)s outstanding shortage"
 msgid_plural "Supply Required — %(n)s outstanding shortages"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
-msgstr[4] ""
-msgstr[5] ""
+msgstr[0] "المورد مطلوب — لا يوجد نقص معلّق"
+msgstr[1] "المورد مطلوب — نقص واحد معلّق"
+msgstr[2] "المورد مطلوب — نقصان معلّقان"
+msgstr[3] "المورد مطلوب — %(n)s نواقص معلّقة"
+msgstr[4] "المورد مطلوب — %(n)s نقصًا معلّقًا"
+msgstr[5] "المورد مطلوب — %(n)s نقصًا معلّقًا"
 
 #: templates/maintenance/_wo_reconciliation_card.html:64
 msgid ""
@@ -6970,7 +6970,7 @@ msgstr "ارفع الشعار"
 
 #: templates/maintenance/company_profile.html:44
 msgid "Remove the uploaded logo and use the one that came with the system?"
-msgstr ""
+msgstr "إزالة الشعار المرفوع واستخدام الذي جاء مع النظام؟"
 
 #: templates/maintenance/company_profile.html:47
 msgid "Remove the uploaded logo"
@@ -8167,7 +8167,7 @@ msgstr "طارئ"
 msgid ""
 "Paused because this WO is waiting on another. Resolve the source WO to "
 "release."
-msgstr ""
+msgstr "موقوف لأن أمر العمل هذا ينتظر أمرًا آخر. عالج الأمر المصدر لتحريره."
 
 #: templates/maintenance/my_workorders.html:49
 #: templates/maintenance/workorder_list.html:41
@@ -10255,12 +10255,12 @@ msgstr "لا توجد أوامر عمل مغلقة بعد."
 #, python-format
 msgid "%(c)s unit in pool"
 msgid_plural "%(c)s units in pool"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
-msgstr[4] ""
-msgstr[5] ""
+msgstr[0] "لا توجد وحدات في المجمع"
+msgstr[1] "وحدة واحدة في المجمع"
+msgstr[2] "وحدتان في المجمع"
+msgstr[3] "%(c)s وحدات في المجمع"
+msgstr[4] "%(c)s وحدة في المجمع"
+msgstr[5] "%(c)s وحدة في المجمع"
 
 #: templates/maintenance/tools_assign.html:25
 msgid "View history"
@@ -10982,7 +10982,7 @@ msgstr "لا توجد بنود في هذا الأمر."
 
 #: templates/procurement/po_cancel.html:56
 msgid "Explain why this PO is being cancelled (minimum 15 characters)."
-msgstr ""
+msgstr "اشرح سبب إلغاء أمر الشراء هذا (15 حرفًا على الأقل)."
 
 #: templates/procurement/po_cancel.html:58
 msgid "Minimum"
@@ -11390,7 +11390,7 @@ msgstr "جميع أوامر الشراء"
 
 #: templates/procurement/po_list.html:163
 msgid "Reordered from"
-msgstr ""
+msgstr "أُعيد طلبه من"
 
 #: templates/procurement/po_list.html:170
 msgid "none"
@@ -11404,7 +11404,7 @@ msgstr "استلام"
 msgid ""
 "Create a new draft PO copying supplier + line items + last actual price from "
 "this PO?"
-msgstr ""
+msgstr "إنشاء أمر شراء مسودة جديد ينسخ المورّد والبنود وآخر سعر فعلي من هذا الأمر؟"
 
 #: templates/procurement/po_list.html:197
 msgid "Reorder"
@@ -11506,7 +11506,7 @@ msgstr "✎ تعديل الطلب"
 
 #: templates/procurement/pr_detail.html:183
 msgid "No longer needed"
-msgstr ""
+msgstr "لم يعد لزومًا"
 
 #: templates/procurement/pr_detail.html:185
 msgid "Withdraw this request"
@@ -11695,3 +11695,9 @@ msgstr "%(shown)s من %(total)s قطعة"
 #: reviewed by the purchase-request lines work
 msgid "No part matches"
 msgstr "لا توجد قطعة تطابق"
+
+
+
+#: reviewed by the purchase-request lines work
+msgid "Link request %(pk)s"
+msgstr "اربط الطلب رقم %(pk)s"

@@ -33,7 +33,7 @@
                         <td>
                             <input type="checkbox" name="pr_ids" value="{{ line.pk }}"
                                    id="pr-{{ line.pk }}"
-                                   aria-label="{% trans 'Link request %(pk)s' %} % {'pk': line.purchase_request_id}">
+                                   aria-label='{% trans "Link request %(pk)s" %} % {'pk': line.purchase_request_id}'>
                         </td>
                         <td><label for="pr-{{ line.pk }}">{{ line.purchase_request.number|default:"PR #" }}{{ line.purchase_request_id }}</label></td>
                         <td>{{ line.part.sku }} — {{ line.part.name }}</td>
