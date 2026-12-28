@@ -10,14 +10,18 @@
       {{ form.as_p }}
       <button type="button" onclick="document.getElementById('addSupplierModal').style.display='block'">{% trans "+ Add New Supplier" %}</button>
 
-      {# ---- The prices, one per line. What the business asked for is
-             shown, not edited — the officer sets the price. ---- #}
+      {% comment %}
+        The prices, one per line. What the business asked for is
+        shown, not edited — the officer sets the price.
+      {% endcomment %}
       <div class="mms-form-row" style="margin-top:1rem">
         <label style="font-weight:600">{% trans "Prices" %}</label>
 
-        {# ---- The formset's own bookkeeping, and each line's id.
-               Without them the browser posts a form the server cannot
-               read, and the prices are thrown away without a word. ---- #}
+        {% comment %}
+          The formset's own bookkeeping, and each line's id.
+          Without them the browser posts a form the server cannot
+          read, and the prices are thrown away without a word.
+        {% endcomment %}
         {{ formset.management_form }}
         {% if formset.non_form_errors %}
           <div class="mms-field-error">{{ formset.non_form_errors }}</div>

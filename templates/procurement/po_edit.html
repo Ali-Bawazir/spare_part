@@ -115,8 +115,10 @@
                 </tbody>
             </table>
 
-            {# ---- A line added here. It is general stock until a request
-                   is allocated to it. ---- #}
+            {% comment %}
+              A line added here. It is general stock until a request
+              is allocated to it.
+            {% endcomment %}
             {% if active_parts %}
             <div class="mms-form-row" style="margin-top:1rem">
                 <label style="font-weight:600">{% trans "Add a line" %}</label>

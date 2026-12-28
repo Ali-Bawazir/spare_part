@@ -23,7 +23,10 @@ from maintenance.models import Machine, Site
 from maintenance.services import log_audit
 from maintenance.services_notifications import notify_po_received_summary
 
-from .forms import PurchaseOfficerForm, PurchaseRequestForm, PurchaseOrderForm, SupplierQuickForm
+from .forms import (
+    NEW_DOCUMENT_LINE_ROWS, PurchaseOfficerForm, PurchaseRequestForm,
+    PurchaseOrderForm, SupplierQuickForm,
+)
 from .models import (
     PurchaseOrder, PurchaseOrderItem, PurchaseRequest, PurchaseRequestLine,
     Supplier,
@@ -190,6 +193,9 @@ def purchase_request_create(request):
         formset = PurchaseRequestLineFormSet(
             initial=[initial] if initial else None
         )
+        # A request carries several lines, so the page offers a row for
+        # each of them. The rows left empty are ignored on the save.
+        formset.extra = NEW_DOCUMENT_LINE_ROWS
         line_forms = formset
 
     locked_asset = None
@@ -861,7 +867,12 @@ def purchase_order_create(request):
     """Create a new purchase order with inline line items and optional multi-PR merge."""
     from procurement.allocation import AllocationError, allocated_total, allocate
     from procurement.forms import POItemFormSet
-    from procurement.models import PurchaseRequest
+
+    # PurchaseRequest and PurchaseRequestLine are imported at the top of
+    # this module. Importing them *here* would make them local names for
+    # the whole function, and the branch below that handles the lines a
+    # request answers only runs on a POST — so on a GET the name would
+    # never be bound and the page would die with an UnboundLocalError.
 
     pr_id = request.GET.get("pr")
 
@@ -875,13 +886,15 @@ def purchase_order_create(request):
         supplier_id = request.GET.get("supplier")
         if supplier_id:
             try:
-                from procurement.models import Supplier
                 if Supplier.objects.filter(pk=supplier_id, is_active=True).exists():
                     initial["supplier"] = int(supplier_id)
             except (ValueError, TypeError):
                 pass
         form = PurchaseOrderForm(initial=initial)
         formset = POItemFormSet(prefix="items", queryset=PurchaseOrderItem.objects.none())
+        # An order carries several lines, so the page offers a row for
+        # each of them. The rows left empty are ignored on the save.
+        formset.extra = NEW_DOCUMENT_LINE_ROWS
 
         # Legacy `?tool_id=` query (from old Tool dashboard) is ignored now:
         # Tools are no longer ordered via POs — manager issues them from
@@ -942,9 +955,6 @@ def purchase_order_create(request):
             # several parts, so it is a line the order answers.
             selected_pr_ids = request.POST.getlist("selected_prs")
             if selected_pr_ids:
-                from procurement.models import (
-                    PurchaseRequest, PurchaseRequestLine,
-                )
                 pr_lines = PurchaseRequestLine.objects.filter(
                     pk__in=selected_pr_ids,
                     purchase_request__status=PurchaseRequest.Status.PENDING,

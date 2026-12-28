@@ -26,8 +26,10 @@
     <table class="mms-table">
       <thead><tr><th>{% trans "Request" %}</th><th>WO</th><th>{% trans "Part" %}</th><th>{% trans "Qty" %}</th><th>{% trans "Ordered" %}</th><th>{% trans "Received" %}</th><th>{% trans "Status" %}</th><th>{% trans "Stage" %}</th><th>{% trans "Linked PO" %}</th><th></th></tr></thead>
       <tbody>
-      {# One row per line: a request may hold several parts, and each
-         line is a separate demand with its own state. #}
+      {% comment %}
+        One row per line: a request may hold several parts, and each
+        line is a separate demand with its own state.
+      {% endcomment %}
       {% for row in request_rows %}
       {% with r=row.pr line=row.line %}
       <tr style="cursor:pointer" onclick="window.location='{% url 'pr_detail' r.pk %}'">

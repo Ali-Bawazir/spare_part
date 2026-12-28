@@ -12,9 +12,11 @@
       {% csrf_token %}
       {{ formset.management_form }}
 
-      {# ---- The form refuses silently without this: the formset cannot
-             match a line whose id was never sent, and the reason has to
-             be said where the person is looking. ---- #}
+      {% comment %}
+        The form refuses silently without this: the formset cannot
+        match a line whose id was never sent, and the reason has to
+        be said where the person is looking.
+      {% endcomment %}
       {% if formset.non_form_errors %}
         <div class="mms-field-error">{{ formset.non_form_errors }}</div>
       {% endif %}
@@ -41,8 +43,10 @@
           {% for line_form in formset %}
           <tr>
             <td>
-              {# The line's own id. Without it the formset cannot tell
-                 which line is which, and the save is thrown away. #}
+              {% comment %}
+                The line's own id. Without it the formset cannot tell
+                which line is which, and the save is thrown away.
+              {% endcomment %}
               {{ line_form.id }}
               {{ line_form.part }}
               {% if line_form.part.errors %}<div class="mms-field-error">{{ line_form.part.errors }}</div>{% endif %}

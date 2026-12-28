@@ -48,6 +48,8 @@
             {% for line_form in line_forms %}
             <tr>
               <td>
+                {# The line's own id: without it the formset cannot tell the lines apart. #}
+                {{ line_form.id }}
                 {{ line_form.part }}
                 {% if line_form.part.errors %}<div class="mms-field-error">{{ line_form.part.errors }}</div>{% endif %}
               </td>

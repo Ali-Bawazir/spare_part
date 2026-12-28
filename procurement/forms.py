@@ -15,6 +15,16 @@ from .models import (
 _CTRL = {"class": "form-control"}
 _SEL = {"class": "form-select"}
 
+# A request and an order are raised with several lines at once: the
+# warehouse keeper's list of parts to restock is one document with several
+# lines, not several documents. The create pages therefore show this many
+# rows to fill.
+#
+# The rows nobody fills in cost nothing: a formset's extra forms are
+# optional, so an empty row is ignored on the save instead of being
+# complained about.
+NEW_DOCUMENT_LINE_ROWS = 5
+
 
 class PurchaseRequestForm(forms.ModelForm):
     """The request itself.
