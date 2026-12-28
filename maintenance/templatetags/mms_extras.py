@@ -119,6 +119,22 @@ def pr_status_badge_class(value):
     return PR_STATUS_BADGE.get(value, "mms-badge mms-badge--muted")
 
 
+@register.filter
+def pr_number(request):
+    """How a purchase request is named.
+
+    The number is the name — PR-2026-0013 is what the procurement
+    officer reads out over the phone. A request from before the numbers
+    existed has only its id, and that is what is shown for it.
+    """
+    if request is None:
+        return ""
+    number = getattr(request, "number", "") or ""
+    if number:
+        return number
+    return "PR #%s" % getattr(request, "pk", "")
+
+
 # A request line's badge says how far the *line* has got. Committing a
 # promise and receiving the goods are different things, and the badge
 # tells which one has happened.

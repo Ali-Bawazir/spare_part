@@ -31,7 +31,7 @@
       {% for row in request_rows %}
       {% with r=row.pr line=row.line %}
       <tr style="cursor:pointer" onclick="window.location='{% url 'pr_detail' r.pk %}'">
-        <td>{% if r.number %}{{ r.number }}{% else %}#{{ r.id }}{% endif %}</td>
+        <td>{{ r|pr_number }}</td>
         <td>{% if line.work_order %}{% if perm_view_work_orders %}<a href="{% url 'work_order_detail' line.work_order_id %}">WO-{{ line.work_order.number }}</a>{% else %}WO-{{ line.work_order.number }}{% endif %}{% else %}—{% endif %}</td>
         <td>{{ line.part.sku }}</td>
         <td>{{ line.quantity }}</td>

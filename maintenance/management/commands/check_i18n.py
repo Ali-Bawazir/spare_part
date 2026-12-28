@@ -19,8 +19,8 @@ from django.core.management.base import BaseCommand, CommandError
 
 
 # Rules: R1-R14
-ALL_RULES = {f"R{i}" for i in range(1, 15)}
-DEFAULT_RULES = {"R1", "R2", "R3", "R4", "R11", "R12", "R13", "R14"}
+ALL_RULES = {f"R{i}" for i in range(1, 16)}
+DEFAULT_RULES = {"R1", "R2", "R3", "R4", "R11", "R12", "R13", "R14", "R15"}
 
 # HTML tags whose content is skipped (script, style, etc.)
 SKIP_INNER_TAGS = ("script", "style", "pre", "code", "svg", "iframe")
@@ -362,6 +362,57 @@ def check_r14_number_input_values(content, skip_ranges):
     return errors
 
 
+def check_r15_template_translations():
+    """R15: every string a template shows must have an Arabic translation.
+
+    The rules above catch a string that was never wrapped. This one
+    catches a string that was wrapped but never translated: the
+    interface then shows English in the middle of an Arabic page, and
+    nothing else complains. A fuzzy entry counts as untranslated —
+    Django ignores a fuzzy translation, so it is one too.
+    """
+    import polib
+    from django.conf import settings
+
+    po_path = Path(settings.LOCALE_PATHS[0]) / "ar" / "LC_MESSAGES" / "django.po"
+    if not po_path.exists():
+        return [f"No Arabic catalogue at {po_path}"]
+    try:
+        po = polib.pofile(str(po_path))
+    except Exception as exc:
+        return [f"Failed to parse ar.po: {exc}"]
+
+    catalogue = {}
+    for entry in po:
+        if not entry.msgid:
+            continue
+        catalogue[entry.msgid] = entry
+
+    errors = []
+    seen = set()
+    for path in get_template_files():
+        content = path.read_text(encoding="utf-8", errors="ignore")
+        for match in re.finditer(r'{%\s*trans\s+"((?:[^"\\]|\\.)*)"\s*%}', content):
+            text = match.group(1)
+            if not text or text in seen:
+                continue
+            seen.add(text)
+            entry = catalogue.get(text)
+            if entry is None:
+                errors.append(
+                    f"{path}: {text[:70]!r} is not in the Arabic catalogue"
+                )
+            elif "fuzzy" in entry.flags:
+                errors.append(
+                    f"{path}: {text[:70]!r} has only a fuzzy translation"
+                )
+            elif not entry.msgstr.strip():
+                errors.append(
+                    f"{path}: {text[:70]!r} has no Arabic translation"
+                )
+    return errors
+
+
 CHECKERS = {
     "R1": ("templates", check_r1_load_i18n),
     "R2": ("templates", check_r2_unwrapped_text),
@@ -377,6 +428,7 @@ CHECKERS = {
     "R12": ("po", check_r12_msgid_english_only),
     "R13": ("po", check_r13_po_sync),
     "R14": ("templates", check_r14_number_input_values),
+    "R15": ("po", check_r15_template_translations),
 }
 
 

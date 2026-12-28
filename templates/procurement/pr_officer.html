@@ -14,6 +14,24 @@
              shown, not edited — the officer sets the price. ---- #}
       <div class="mms-form-row" style="margin-top:1rem">
         <label style="font-weight:600">{% trans "Prices" %}</label>
+
+        {# ---- The formset's own bookkeeping, and each line's id.
+               Without them the browser posts a form the server cannot
+               read, and the prices are thrown away without a word. ---- #}
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}
+          <div class="mms-field-error">{{ formset.non_form_errors }}</div>
+        {% endif %}
+        {% if formset.errors %}
+          <div class="mms-field-error">
+            {% for field, errors in formset.errors.items %}
+              {% for error in errors %}
+                <div>{{ field }}: {{ error }}</div>
+              {% endfor %}
+            {% endfor %}
+          </div>
+        {% endif %}
+
         <table class="mms-table">
           <thead><tr>
             <th>{% trans "Part" %}</th>
@@ -23,7 +41,7 @@
           <tbody>
             {% for line_form in formset %}
             <tr>
-              <td>{{ line_form.part }}</td>
+              <td>{{ line_form.id }}{{ line_form.part }}</td>
               <td>{{ line_form.quantity }}</td>
               <td>{{ line_form.unit_price }}</td>
             </tr>

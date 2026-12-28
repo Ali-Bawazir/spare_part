@@ -13,7 +13,7 @@ from django.utils.translation import gettext as _
 
 from maintenance.services import log_audit
 
-from .models import PurchaseRequest, PurchaseRequestLine
+from .models import PurchaseOrderItem, PurchaseRequest, PurchaseRequestLine
 from mms.utils.time import format_date
 
 
@@ -178,6 +178,146 @@ def edit_purchase_request_lines(
     pr.refresh_from_db()
     pr.sync_status()
     return pr
+
+
+# --- the purchase order's lines ---------------------------------------------
+#
+# An order line says how much was ordered. It may be raised — the
+# supplier can offer more — and it may be trimmed before the rest
+# arrives. Two things it may never cross, because both of them already
+# happened: what has arrived on the line, and what is already promised
+# to a destination.
+
+
+@transaction.atomic
+def change_purchase_order_line(
+    *, item, new_quantity: Decimal, actor=None, reason: str = "",
+):
+    """Change how much of an order line is on order.
+
+    * **Not below what has arrived.** A receipt is history: the goods
+      are in the warehouse, and the order says so.
+    * **Not below what is already promised.** A promise may not exceed
+      the order; to lower a promise the officer uses the allocation
+      action, which is audited on its own.
+    * **Above the promise** the difference becomes general stock, so the
+      extra quantity has a home of its own rather than inflating what
+      the order was for.
+
+    The line's backordered quantity follows the ordered quantity, so
+    ``ordered = received + backordered`` keeps holding.
+    """
+    from procurement.allocation import allocated_total
+
+    new_quantity = Decimal(new_quantity)
+    if new_quantity <= 0:
+        raise ValueError(_("The ordered quantity must be more than zero."))
+
+    item = PurchaseOrderItem.objects.select_for_update().get(pk=item.pk)
+    received = item.received_qty or Decimal("0")
+    if new_quantity < received:
+        raise ValueError(
+            _("%(received)s has already arrived on this line; the ordered "
+              "quantity cannot go below it.") % {"received": received}
+        )
+    promised = allocated_total(item)
+    if new_quantity < promised:
+        raise ValueError(
+            _("%(promised)s of this line is already promised to a "
+              "destination; the ordered quantity cannot go below it. "
+              "Change the allocation first.") % {"promised": promised}
+        )
+
+    before = item.ordered_qty
+    if before == new_quantity:
+        return item
+    item.ordered_qty = new_quantity
+    item.sync_backordered()
+    item.save(update_fields=["ordered_qty", "backordered_qty", "total_price"])
+    log_audit(
+        actor=actor, action="po_line_quantity_changed",
+        entity="PurchaseOrderItem", object_id=str(item.pk),
+        payload={
+            "po_number": item.purchase_order.po_number,
+            "before": str(before), "after": str(new_quantity),
+            "reason": reason[:200],
+        },
+    )
+    return item
+
+
+@transaction.atomic
+def add_purchase_order_line(
+    *, purchase_order, part, quantity: Decimal, unit_price=None,
+    actor=None, reason: str = "",
+):
+    """Add a line to an order that is not locked.
+
+    The new line is general stock: the officer allocates a request to it
+    afterwards if that is where the quantity is meant to go.
+    """
+    quantity = Decimal(quantity)
+    if quantity <= 0:
+        raise ValueError(_("The ordered quantity must be more than zero."))
+    price = unit_price if unit_price is not None else (
+        part.last_purchase_cost or Decimal("0")
+    )
+    item = PurchaseOrderItem(
+        purchase_order=purchase_order,
+        part=part,
+        ordered_qty=quantity,
+        negotiated_unit_price=price,
+    )
+    item.sync_backordered()
+    item.save()
+    log_audit(
+        actor=actor, action="po_line_added",
+        entity="PurchaseOrderItem", object_id=str(item.pk),
+        payload={
+            "po_number": purchase_order.po_number,
+            "part": part.sku, "quantity": str(quantity),
+            "reason": reason[:200],
+        },
+    )
+    return item
+
+
+@transaction.atomic
+def remove_purchase_order_line(*, item, actor=None, reason: str = ""):
+    """Take a line off an order that is not locked.
+
+    A line that has received something, or that is promised to a
+    destination, is not removed: it carries history, or a promise.
+    """
+    from procurement.allocation import allocated_total
+
+    item = PurchaseOrderItem.objects.select_for_update().get(pk=item.pk)
+    received = item.received_qty or Decimal("0")
+    if received > 0:
+        raise ValueError(
+            _("%(received)s has already arrived on this line; it cannot be "
+              "removed.") % {"received": received}
+        )
+    promised = allocated_total(item)
+    if promised > 0:
+        raise ValueError(
+            _("%(promised)s of this line is promised to a destination; it "
+              "cannot be removed until the promise is released.") % {
+                "promised": promised,
+            }
+        )
+    po_number = item.purchase_order.po_number
+    part_sku = item.part.sku if item.part_id else ""
+    item.delete()
+    log_audit(
+        actor=actor, action="po_line_removed",
+        entity="PurchaseOrderItem", object_id="",
+        payload={
+            "po_number": po_number, "part": part_sku,
+            "reason": reason[:200],
+        },
+    )
+
 
 import logging
 log = logging.getLogger(__name__)

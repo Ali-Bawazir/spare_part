@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="{% static 'css/mms-forms.css' %}">
   <script src="{% static 'js/mms-confirm.js' %}" defer></script>
   <script src="{% static 'js/mms-tables.js' %}" defer></script>
+  <script src="{% static 'js/mms-part-picker.js' %}" defer></script>
 </head>
 <body class="mms-body" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}" data-nav-user="{% if user.is_authenticated %}{{ user.username }}{% else %}anon{% endif %}">
 <a class="mms-skip-link" href="#mms-main">{% trans "Skip to content" %}</a>

@@ -1024,65 +1024,148 @@ def purchase_order_create(request):
 @login_required
 @role_required(User.Role.PROCUREMENT, User.Role.MANAGER, User.Role.SUPER_ADMIN)
 def purchase_order_create_from_pr(request, pr_pk):
-    """Create a PO pre-filled from a purchase request."""
+    """Create a PO from a purchase request.
+
+    The request's lines become the order's lines, and the officer may
+    change the quantity of any of them: the supplier can offer less, or
+    more, than the request asked for. Whatever the order carries above
+    the request's demand becomes general stock; whatever it carries
+    below leaves the request's line partly ordered, and still purchasable.
+    """
+    from procurement.forms import POItemFormSet
+
     pr = get_object_or_404(PurchaseRequest, pk=pr_pk)
+    pr_lines = list(pr.lines.select_related("part").all())
+
+    # The lines the form starts from: the request's own lines.
+    def _initial_lines():
+        return [
+            {
+                "part": line.part_id,
+                "ordered_qty": line.quantity,
+                "negotiated_unit_price": (
+                    line.unit_price
+                    or line.part.last_purchase_cost
+                    or Decimal("0")
+                ),
+                "work_order": line.work_order_id,
+            }
+            for line in pr_lines
+        ]
+
     if request.method == "POST":
         form = PurchaseOrderForm(request.POST)
-        if form.is_valid():
+        # The lines the officer posted — or, when the request came in the
+        # old shape with no lines of its own, the request's own lines.
+        posted_lines = request.POST.get("items-TOTAL_FORMS")
+        if posted_lines:
+            formset = POItemFormSet(request.POST)
+            lines_ok = formset.is_valid()
+        else:
+            formset = POItemFormSet(initial=_initial_lines())
+            lines_ok = True
+        if form.is_valid() and lines_ok:
             po = form.save(commit=False)
             po.created_by = request.user
             po.save()
             _allocate_line = _make_line_allocator(request)
-            for pr_line in pr.lines.select_related("part").all():
+
+            # The order's lines, as the officer typed them — or the
+            # request's own lines when the request came in the old shape.
+            ordered = []
+            if posted_lines:
+                wanted = [
+                    (
+                        item_form.cleaned_data.get("part"),
+                        item_form.cleaned_data.get("ordered_qty"),
+                        item_form.cleaned_data.get("negotiated_unit_price"),
+                        item_form.cleaned_data.get("work_order"),
+                    )
+                    for item_form in formset.forms
+                ]
+            else:
+                wanted = [
+                    (
+                        line.part,
+                        line.quantity,
+                        line.unit_price,
+                        line.work_order_id,
+                    )
+                    for line in pr_lines
+                ]
+            for part, qty, price, work_order in wanted:
+                if not part or not qty:
+                    continue
                 new_line = PurchaseOrderItem(
                     purchase_order=po,
-                    part=pr_line.part,
-                    ordered_qty=pr_line.quantity,
+                    part=part,
+                    ordered_qty=qty,
                     negotiated_unit_price=(
-                        pr_line.unit_price
-                        or pr_line.part.last_purchase_cost
-                        or Decimal("0")
-                    ),
-                    total_price=pr_line.quantity * (
-                        pr_line.unit_price
-                        or pr_line.part.last_purchase_cost
-                        or Decimal("0")
+                        price or part.last_purchase_cost or Decimal("0")
                     ),
                 )
                 new_line.sync_backordered()
                 new_line.save()
+                ordered.append((new_line, work_order))
 
-                # The line has to be allocated, or the quantity arrives
-                # with nowhere to land: the receive page falls back to
-                # per-line fields and nothing is ever issued to the work
-                # order. This path did not allocate at all — PO-2026-0014
-                # in production is what that looks like.
-                _allocate_line(
-                    new_line,
-                    work_order=pr_line.work_order,
-                    purchase_request=pr,
-                    purchase_request_line=pr_line,
-                    quantity=pr_line.quantity,
-                    # A note is stored, so it is not translated at write
-                    # time — the same convention the other allocation
-                    # paths use.
-                    note="from request",
-                )
-                # Whatever is left of the line is general stock.
-                _allocate_line(new_line, note="general stock")
-                pr_line.sync_status()
+            # Each order line answers the request line for the same part.
+            for new_line, work_order in ordered:
+                for pr_line in pr_lines:
+                    if pr_line.part_id != new_line.part_id:
+                        continue
+                    # The promise to the request is what the request
+                    # asked for, up to what the line carries.
+                    promised = min(pr_line.quantity or Decimal("0"), new_line.ordered_qty)
+                    if promised > 0:
+                        _allocate_line(
+                            new_line,
+                            work_order=pr_line.work_order or work_order,
+                            purchase_request=pr,
+                            purchase_request_line=pr_line,
+                            quantity=promised,
+                            # A note is stored, so it is not translated at
+                            # write time — the same convention the other
+                            # allocation paths use.
+                            note="from request",
+                        )
+                    # Whatever is left of the line is general stock.
+                    _allocate_line(new_line, note="general stock")
+                    pr_line.sync_status()
             pr.sync_status()
 
             messages.success(request, _("PO %(po)s created from PR #%(pk)d.") % {"po": po.po_number, "pk": pr.pk})
             return redirect("purchase_order_detail", pk=po.pk)
     else:
         form = PurchaseOrderForm()
+        formset = POItemFormSet(initial=_initial_lines())
+
+    # Live stock badge: the per-row data the form's JavaScript reads.
+    import json
+
+    stock_data_per_row = {}
+    for index, item_form in enumerate(formset.forms):
+        part_id = item_form.initial.get("part") if hasattr(item_form, "initial") else None
+        if not part_id:
+            part_id = pr_lines[index].part_id if index < len(pr_lines) else None
+        if not part_id:
+            continue
+        stock_data_per_row[index] = {
+            str(part_id): float(
+                Inventory.objects.filter(part_id=part_id).aggregate(
+                    total=__import__("django.db.models", fromlist=["Sum"]).Sum("quantity_available")
+                )["total"] or 0
+            )
+        }
+    stock_data_json = json.dumps(stock_data_per_row)
+
     return render(request, "procurement/po_form.html", {
         "form": form,
+        "formset": formset,
         "po": None,
         "page_heading": _("New PO from PR #%(pk)d") % {"pk": pr.pk},
         "pr": pr,
         "pending_prs": [],
+        "stock_data_json": stock_data_json,
     })
 
 
@@ -2346,6 +2429,88 @@ def purchase_order_edit(request, pk):
             form = PurchaseOrderForm(request.POST, instance=po)
             if form.is_valid():
                 form.save()
+
+                # ---- The lines: their quantity, and any line added or
+                # taken away. A line that has arrived, or that is
+                # promised to a destination, is refused with a reason
+                # rather than quietly changed. ----
+                from procurement.services import (
+                    add_purchase_order_line, change_purchase_order_line,
+                    remove_purchase_order_line,
+                )
+
+                _allocate_line = _make_line_allocator(request)
+                reason = (request.POST.get("reason") or "").strip()
+
+                for item in list(po.items.all()):
+                    key = f"qty_{item.pk}"
+                    if key not in request.POST:
+                        continue
+                    raw = (request.POST.get(key) or "").strip()
+                    if not raw:
+                        continue
+                    try:
+                        new_quantity = Decimal(raw)
+                    except Exception:
+                        messages.error(
+                            request,
+                            _("The quantity of %(sku)s is not a number.") % {
+                                "sku": item.part.sku if item.part_id else "",
+                            },
+                        )
+                        continue
+
+                    if request.POST.get(f"remove_{item.pk}"):
+                        try:
+                            remove_purchase_order_line(
+                                item=item, actor=request.user, reason=reason,
+                            )
+                        except ValueError as exc:
+                            messages.error(request, str(exc))
+                        continue
+
+                    if new_quantity == (item.ordered_qty or Decimal("0")):
+                        continue
+                    try:
+                        change_purchase_order_line(
+                            item=item, new_quantity=new_quantity,
+                            actor=request.user, reason=reason,
+                        )
+                    except ValueError as exc:
+                        messages.error(request, str(exc))
+                        continue
+                    # What is above the promise becomes general stock, so
+                    # the extra quantity has a home of its own.
+                    item.refresh_from_db()
+                    _allocate_line(item, note="general stock")
+
+                # ---- A line added here. ----
+                new_part_id = (request.POST.get("new_part") or "").strip()
+                new_qty = (request.POST.get("new_qty") or "").strip()
+                if new_part_id and new_qty:
+                    from inventory.models import SparePart
+
+                    try:
+                        part = SparePart.objects.get(pk=int(new_part_id))
+                    except (SparePart.DoesNotExist, ValueError):
+                        part = None
+                    try:
+                        new_quantity = Decimal(new_qty)
+                    except Exception:
+                        new_quantity = Decimal("0")
+                    if part is not None and new_quantity > 0:
+                        price_raw = (request.POST.get("new_price") or "").strip()
+                        try:
+                            price = Decimal(price_raw) if price_raw else None
+                        except Exception:
+                            price = None
+                        item = add_purchase_order_line(
+                            purchase_order=po, part=part,
+                            quantity=new_quantity, unit_price=price,
+                            actor=request.user, reason=reason,
+                        )
+                        _allocate_line(item, note="general stock")
+
                 for item in po.items.all():
                     key = f"unit_price_{item.pk}"
                     val = request.POST.get(key)
@@ -2371,10 +2536,16 @@ def purchase_order_edit(request, pk):
     else:
         form = PurchaseOrderForm(instance=po)
 
+    # The parts a new line may be for.
+    from inventory.models import SparePart
+
+    active_parts = SparePart.objects.filter(status="active").order_by("name")
+
     return render(request, "procurement/po_edit.html", {
         "po": po,
         "form": form,
         "items_with_inventory": items_with_inventory,
+        "active_parts": active_parts,
     })
 
 

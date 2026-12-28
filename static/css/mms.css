@@ -884,8 +884,51 @@ body.mms-nav-locked {
 }
 
 @media (max-width: 1023.98px) {
-  body.mms-body {
+  /* ---- The phone layout: the document scrolls, and nothing else ----
+     The desktop layout scrolls inside a fixed box (`.mms-content`), so
+     the root never scrolls. On a phone the document is the scroller,
+     and the root's own overflow decides how the browser hands a swipe
+     to the page.
+
+     `clip` and not `hidden`: `hidden` makes the root a scroll
+     container that can pan sideways, and on Android the swipe is then
+     given to that box instead of to the page — the page appears not to
+     scroll at all, and only a two-finger gesture moves it. `clip`
+     clips the sideways overflow without creating a scroll container,
+     so the page keeps its normal, reliable one-finger scroll. */
+  html {
+    overflow-x: clip;
     overflow-y: auto;
+  }
+
+  body.mms-body {
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
+  /* The vertical gesture belongs to the page, whatever the finger
+     lands on: a card, a table cell, a form. */
+  .mms-content,
+  .mms-card,
+  .mms-table tbody td,
+  .mms-part-picker__result {
+    touch-action: pan-y;
+  }
+
+  /* Android's pull-to-refresh takes the first downward swipe and
+     calls it a refresh. The app is not a feed; the swipe should
+     scroll. */
+  html {
+    overscroll-behavior-y: none;
+  }
+
+  /* Light. A work order is 7,000px tall on a phone; the cards that
+     are off the screen do not need painting, and the browser skips
+     them. The intrinsic size keeps the scrollbar honest so the page
+     does not jump while it measures. */
+  .mms-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 320px;
   }
 
   .mms-menu-btn {
@@ -926,9 +969,17 @@ body.mms-nav-locked {
   }
 
   .mms-btn--sm {
-    min-height: 2.5rem;
+    /* 44px: the size a thumb can hit without aiming. */
+    min-height: 2.75rem;
     padding-inline-start: 0.75rem;
     padding-inline-end: 0.75rem;
+  }
+
+  /* A heading is not a label to be cut short: on a phone it wraps. */
+  .mms-topbar-start h1 {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .mms-app.mms-nav-open .mms-sidebar {
@@ -2575,4 +2626,84 @@ a.mms-flow__label:hover {
   font-size: var(--mms-text-lg);
   color: var(--mms-text);
   line-height: 1.2;
+}
+
+/* ---------------------------------------------------------------------------
+   The part picker
+   ---------------------------------------------------------------------------
+   A catalogue of parts is long. The picker puts a search box above the
+   select and a short list of matches under it, so the part is found by
+   typing rather than by scrolling. The select itself is still there —
+   it is what the form posts, and what the live stock card listens to.
+
+   The list is a plain list in the app's own colours: a name, a quiet
+   number, a hairline between the rows. Nothing that says "widget".
+   --------------------------------------------------------------------------- */
+.mms-part-picker {
+  position: relative;
+}
+
+.mms-part-picker__count {
+  color: var(--mms-text-muted);
+  font-size: var(--mms-text-xs);
+  white-space: nowrap;
+}
+
+.mms-part-picker__results {
+  list-style: none;
+  margin: 0 0 var(--mms-space-2);
+  padding: 0;
+  border: 1px solid var(--mms-border);
+  border-radius: var(--mms-radius);
+  background: var(--mms-surface);
+  overflow: hidden;
+}
+
+.mms-part-picker__results[hidden] {
+  display: none;
+}
+
+.mms-part-picker__result {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mms-space-3);
+  width: 100%;
+  padding: 0.45rem 0.7rem;
+  border: 0;
+  border-block-end: 1px solid var(--mms-surface-sunken);
+  background: transparent;
+  color: var(--mms-text);
+  font: inherit;
+  font-size: var(--mms-text-sm);
+  text-align: start;
+  cursor: pointer;
+  min-height: 2.5rem;
+}
+
+.mms-part-picker__results li:last-child .mms-part-picker__result {
+  border-block-end: 0;
+}
+
+.mms-part-picker__result:hover,
+.mms-part-picker__result:focus-visible {
+  background: var(--mms-surface-sunken);
+}
+
+.mms-part-picker__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mms-part-picker__stock {
+  flex: 0 0 auto;
+  color: var(--mms-text-muted);
+  font-size: var(--mms-text-xs);
+  white-space: nowrap;
+}
+
+.mms-part-picker__empty {
+  padding: 0.5rem 0.7rem;
+  color: var(--mms-text-muted);
+  font-size: var(--mms-text-sm);
 }

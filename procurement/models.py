@@ -1094,7 +1094,12 @@ class PurchaseOrderAllocation(models.Model):
         if self.purpose == self.Purpose.WORK_ORDER and self.work_order_id:
             return f"WO-{self.work_order.number}"
         if self.purpose == self.Purpose.PURCHASE_REQUEST and self.purchase_request_id:
-            return f"PR #{self.purchase_request_id}"
+            # The request's number is its name — PR-2026-0013 is what the
+            # procurement officer reads out over the phone. A request from
+            # before the numbers existed has only its id.
+            request = self.purchase_request
+            number = getattr(request, "number", "") or ""
+            return number or f"PR #{self.purchase_request_id}"
         return _("General stock")
 
     def sync_status(self) -> None:

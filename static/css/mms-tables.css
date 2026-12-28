@@ -17,13 +17,22 @@
 
 /* --- the safety net: the table scrolls when it cannot be stacked ----- */
 @media (max-width: 640px) {
+  /* The wrapper does not scroll sideways either: the cells are stacked,
+     so there is nothing to pan to. A scroll container under the finger
+     takes the vertical swipe away from the page — on Android the page
+     then looks like it does not scroll at all, and only a two-finger
+     gesture moves it. */
+  .mms-table-wrap {
+    overflow-x: visible;
+  }
+
   .mms-table {
     display: block;
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
     min-width: 0;
+    /* Not a scroll container — see above. */
+    overflow: visible;
   }
 
   .mms-table thead,
@@ -69,6 +78,11 @@
     border-block-end: 1px solid var(--mms-surface-sunken);
     text-align: start;
     white-space: normal;
+    /* A long name or a long number wraps instead of forcing the table
+       sideways — a table that is wider than the screen is what makes
+       the browser zoom out, and a zoomed page does not scroll with one
+       finger. */
+    overflow-wrap: anywhere;
   }
 
   .mms-table tbody td:last-child {
@@ -107,11 +121,39 @@
   }
 }
 
+/* --- a table with no header row is a list of pairs, not a grid ------ */
+/* The cost breakdown is "Material (issued) | 200.00 SAR" — label and
+   value, side by side. Stacking it would put the label above the value
+   and lose the pairing, so it keeps its two columns. The script marks
+   such a table; without the script it falls back to the stacked
+   layout, which is still readable. */
+@media (max-width: 640px) {
+  .mms-table[data-mms-table="plain"] tbody tr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--mms-space-3);
+    padding: 0.4rem 0.7rem;
+    border-block-end: 1px solid var(--mms-surface-sunken);
+  }
+
+  .mms-table[data-mms-table="plain"] tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* --- wide tables on a tablet: two panes instead of a squeeze --------- */
 @media (min-width: 641px) and (max-width: 1023.98px) {
   .mms-table-wrap {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    /* The table may pan sideways here, so the vertical swipe has to be
+       allowed to reach the page as well. */
+    touch-action: pan-x pan-y;
   }
 }
 

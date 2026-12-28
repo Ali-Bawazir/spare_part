@@ -92,7 +92,7 @@
                     {% if allocation.purpose == 'work_order' %}
                         <a href="{% url 'work_order_detail' allocation.work_order_id %}">WO-{{ allocation.work_order.number }}</a>
                     {% elif allocation.purpose == 'purchase_request' %}
-                        <a href="{% url 'pr_detail' allocation.purchase_request_id %}">{% trans "Request" %} #{{ allocation.purchase_request_id }}</a>
+                        <a href="{% url 'pr_detail' allocation.purchase_request_id %}">{{ allocation.purchase_request|pr_number }}</a>
                         {% if allocation.work_order_id %}
                             <a href="{% url 'work_order_detail' allocation.work_order_id %}">WO-{{ allocation.work_order.number }}</a>
                         {% endif %}
@@ -153,7 +153,7 @@
             <tbody>
             {% for line in linked_request_lines %}
                 <tr>
-                    <td><a href="{% url 'pr_detail' line.purchase_request.pk %}">{{ line.purchase_request.number|default:"#" }}{{ line.purchase_request.pk }}</a></td>
+                    <td><a href="{% url 'pr_detail' line.purchase_request.pk %}">{{ line.purchase_request|pr_number }}</a></td>
                     <td>{{ line.part.sku|default:"—" }}</td>
                     <td>{{ line.quantity }}</td>
                     <td><span class="{{ line.status|pr_line_status_badge_class }}">{{ line.get_status_display }}</span></td>
@@ -227,12 +227,19 @@
                     <td>{{ item.item.total_price }}</td>
                 </tr>
             {% empty %}
-                <tr><td colspan="8">{% trans "No line items." %}<a href="#" onclick="alert('{% trans 'Add items from PO detail page in Phase 2' %}')">{% trans "Add item" %}</a></td></tr>
+                <tr>
+                    <td colspan="8">
+                        {% trans "No line items." %}
+                        {% if not po.is_locked %}
+                            <a href="{% url 'purchase_order_edit' po.pk %}">{% trans "Add a line" %}</a>
+                        {% endif %}
+                    </td>
+                </tr>
             {% endfor %}
             </tbody>
         </table>
         {% if not po.is_locked %}
-        <p class="text-muted" style="margin-top:0.5rem"><em>{% trans "To add line items, use " %}<strong>{% trans "Create from PR" %}</strong>{% trans " or contact admin." %}</em></p>
+        <p class="text-muted" style="margin-top:0.5rem"><em>{% trans "To add line items, use " %}<strong>{% trans "Create from PR" %}</strong>{% trans " or " %}<a href="{% url 'purchase_order_edit' po.pk %}">{% trans "Edit the order" %}</a>{% trans "." %}</em></p>
         {% endif %}
     </div>
 </div>

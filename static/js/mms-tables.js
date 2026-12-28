@@ -38,6 +38,20 @@
     var labels = headerLabels(table);
     if (!labels) return;
     table.setAttribute(LABELLED, "");
+
+    // A table whose header row names nothing is not a grid — it is a
+    // list of label/value pairs (the cost breakdown). It is marked, so
+    // the phone layout can keep the two side by side instead of
+    // stacking the label above the value.
+    var named = false;
+    for (var n = 0; n < labels.length; n++) {
+      if (labels[n]) { named = true; break; }
+    }
+    if (!named) {
+      table.setAttribute("data-mms-table", "plain");
+      return;
+    }
+
     table.setAttribute("data-mms-table", "cards");
 
     var rows = table.querySelectorAll("tbody > tr");

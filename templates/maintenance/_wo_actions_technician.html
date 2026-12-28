@@ -106,22 +106,36 @@
   <form method="post" action="{% url 'work_order_request_part' wo.pk %}" class="mms-stack" id="part-request-form">
     {% csrf_token %}
 
-    <div class="mms-form-row">
-      <label for="part-select">{% trans "Part" %}</label>
-      <select id="part-select" name="part" class="form-select" required>
-        <option value="">{% trans "— Select a part —" %}</option>
-        {% for p in active_parts %}
-          {% if p.free_stock is not None %}
-            {# Phase 7.3: free_stock can be negative when reservations #}
-            {# exceed available stock. Show "0 (over-allocated)" to #}
-            {# signal the part is currently unavailable. #}
-            <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }}) — In stock: {% if p.free_stock < 0 %}0 (over-allocated){% else %}{{ p.free_stock }}{% endif %}</option>
-          {% else %}
-            <option value="{{ p.pk }}">{{ p.name }} ({{ p.sku }})</option>
-          {% endif %}
-        {% endfor %}
-      </select>
-      <small style="color:var(--mms-muted)">{% trans "All active parts shown" %}</small>
+    <div class="mms-part-picker" data-part-picker>
+      <div class="mms-form-row">
+        <label for="part-search">{% trans "Search parts" %}</label>
+        <input type="search" id="part-search" data-part-search class="form-control"
+               autocomplete="off" placeholder="{% trans 'Name or SKU' %}">
+        <small class="mms-part-picker__count" data-part-count role="status">{{ active_parts|length }} {% trans "parts" %}</small>
+      </div>
+      <ul class="mms-part-picker__results" data-part-results hidden></ul>
+
+      <div class="mms-form-row">
+        <label for="part-select">{% trans "Part" %}</label>
+        <select id="part-select" name="part" class="form-select" required data-part-select>
+          <option value="">{% trans "— Select a part —" %}</option>
+          {% for p in active_parts %}
+            {% if p.free_stock is not None %}
+              {# Phase 7.3: free_stock can be negative when reservations #}
+              {# exceed available stock. Show "0 (over-allocated)" to #}
+              {# signal the part is currently unavailable. #}
+              <option value="{{ p.pk }}"
+                      data-search="{{ p.name }} {{ p.sku }}"
+                      data-stock="{% trans 'In stock' %}: {% if p.free_stock < 0 %}0{% else %}{{ p.free_stock }}{% endif %}"
+                      data-label="{{ p.name }} ({{ p.sku }})">{{ p.name }} ({{ p.sku }}) — {% trans "In stock" %}: {% if p.free_stock < 0 %}0 (over-allocated){% else %}{{ p.free_stock }}{% endif %}</option>
+            {% else %}
+              <option value="{{ p.pk }}"
+                      data-search="{{ p.name }} {{ p.sku }}"
+                      data-label="{{ p.name }} ({{ p.sku }})">{{ p.name }} ({{ p.sku }})</option>
+            {% endif %}
+          {% endfor %}
+        </select>
+      </div>
     </div>
 
     <div id="part-availability-card" class="mms-card" style="display:none; margin:.5rem 0; padding:.75rem; background:#f8f9fa">

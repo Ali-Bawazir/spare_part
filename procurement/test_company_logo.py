@@ -136,7 +136,9 @@ class LogoInThePagesTests(TestCase):
         response = self.client.get("/accounts/login/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "mms-login-mark")
-        self.assertContains(response, "bawazir-wordmark.png")
+        # The static file is served under a hashed name, so the name is
+        # what is checked, not the whole file name.
+        self.assertContains(response, "bawazir-wordmark")
 
     def test_the_sidebar_carries_the_mark(self):
         self.client.force_login(self.manager)

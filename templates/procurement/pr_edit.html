@@ -11,6 +11,23 @@
     <form method="post" class="mms-form">
       {% csrf_token %}
       {{ formset.management_form }}
+
+      {# ---- The form refuses silently without this: the formset cannot
+             match a line whose id was never sent, and the reason has to
+             be said where the person is looking. ---- #}
+      {% if formset.non_form_errors %}
+        <div class="mms-field-error">{{ formset.non_form_errors }}</div>
+      {% endif %}
+      {% if formset.errors %}
+        <div class="mms-field-error">
+          {% for field, errors in formset.errors.items %}
+            {% for error in errors %}
+              <div>{{ field }}: {{ error }}</div>
+            {% endfor %}
+          {% endfor %}
+        </div>
+      {% endif %}
+
       <table class="mms-table">
         <thead><tr>
           <th>{% trans "Part" %}</th>
@@ -24,6 +41,9 @@
           {% for line_form in formset %}
           <tr>
             <td>
+              {# The line's own id. Without it the formset cannot tell
+                 which line is which, and the save is thrown away. #}
+              {{ line_form.id }}
               {{ line_form.part }}
               {% if line_form.part.errors %}<div class="mms-field-error">{{ line_form.part.errors }}</div>{% endif %}
             </td>
