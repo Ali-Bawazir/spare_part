@@ -126,7 +126,7 @@
               {# signal the part is currently unavailable. #}
               <option value="{{ p.pk }}"
                       data-search="{{ p.name }} {{ p.sku }}"
-                      data-stock='{% trans "In stock" %}: {% if p.free_stock < 0 %}0{% else %}{{ p.free_stock }}{% endif %}"
+                      data-stock='{% trans "In stock" %}: {% if p.free_stock < 0 %}0{% else %}{{ p.free_stock }}{% endif %}'
                       data-label="{{ p.name }} ({{ p.sku }})">{{ p.name }} ({{ p.sku }}) — {% trans "In stock" %}: {% if p.free_stock < 0 %}0 (over-allocated){% else %}{{ p.free_stock }}{% endif %}</option>
             {% else %}
               <option value="{{ p.pk }}"

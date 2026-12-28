@@ -27,6 +27,35 @@ PICKER_JS = (
 )
 
 
+def _options(html):
+    """The options of the page, parsed the way a browser parses them.
+
+    A parser is the only honest judge: an attribute whose value is
+    closed with the wrong quote swallows the rest of the tag, and the
+    tag that comes out is not the tag that was written.
+    """
+    from html.parser import HTMLParser
+
+    class Options(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.found = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "option":
+                self.found.append({name: value for name, value in attrs})
+
+    # Only the part select — a page carries other selects (the language
+    # switcher, the work order).
+    start = html.find('id="part-select"')
+    if start == -1:
+        return []
+    end = html.find("</select>", start)
+    parser = Options()
+    parser.feed(html[start:end if end != -1 else len(html)])
+    return parser.found
+
+
 class PartPickerMarkupTests(TestCase):
     """The page carries what the picker needs."""
 
@@ -67,6 +96,34 @@ class PartPickerMarkupTests(TestCase):
         html = self._page()
         self.assertIn('data-search="BEARING 6306 BR-6306"', html)
         self.assertIn('data-search="Oilseal Tc-110 OILSEAL-TC"', html)
+
+    def test_every_option_is_whole(self):
+        """An option's markup must not be swallowed by its own attribute.
+
+        It happened once: the stock attribute was closed with the wrong
+        quote, so the parser read the value up to the double quote and
+        swallowed the rest of the tag — the option's name and SKU ended
+        up inside the stock attribute, and the search found nothing.
+
+        So the page is parsed the way a browser parses it, and every
+        option must come out with its attributes intact.
+        """
+        html = self._page()
+        options = _options(html)
+        self.assertTrue(options, "the part list is empty")
+        for option in options:
+            if not option.get("value"):
+                continue  # the blank first option
+            self.assertIn("data-search", option, f"no search text: {option}")
+            self.assertIn("data-label", option, f"no name: {option}")
+            for name, value in option.items():
+                if value is None:
+                    continue
+                # A value that carries a quote or a line break is
+                # markup that leaked into it: the attribute was closed
+                # with the wrong quote, and the parser read on.
+                self.assertNotIn('"', value, f"{name} carries a quote: {value!r}")
+                self.assertNotIn("\n", value, f"{name} carries a line break: {value!r}")
 
     def test_the_select_is_still_the_thing_the_form_posts(self):
         html = self._page()
