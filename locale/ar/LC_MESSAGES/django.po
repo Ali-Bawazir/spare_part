@@ -537,10 +537,8 @@ msgid "Optional note for the manager"
 msgstr "ملاحظة اختيارية للمدير"
 
 #: inventory/forms.py:95
-#, fuzzy
-#| msgid "Active"
 msgid "Activity label"
-msgstr "نشط"
+msgstr "وسم النشاط"
 
 #: inventory/forms.py:98
 msgid "e.g., Bearing replacement — motor 3"
@@ -676,10 +674,8 @@ msgid "Spare Part — normal inventory item"
 msgstr ""
 
 #: inventory/forms.py:270
-#, fuzzy
-#| msgid "Consumable (depletes on use)"
 msgid "Consumable — decreases when issued"
-msgstr "مادة استهلاكية (تُستهلَك عند الاستخدام)"
+msgstr "مادة استهلاكية — ينقص المخزون عند الصرف"
 
 #: inventory/forms.py:271
 msgid "Reusable Tool — physical units, tracked in tool pool"
@@ -910,16 +906,12 @@ msgstr ""
 "المدير مراجعة التكلفة وتعديل الكمية إذا لزم."
 
 #: inventory/models.py:377
-#, fuzzy
-#| msgid "Manager actions"
 msgid "Mark as Exception"
-msgstr "إجراءات المدير"
+msgstr "ضع علامة استثناء"
 
 #: inventory/models.py:378
-#, fuzzy
-#| msgid "Investigating"
 msgid "Investigate Misuse"
-msgstr "قيد التحقيق"
+msgstr "ضع علامة لسوء الاستخدام"
 
 #: inventory/models.py:381
 msgid ""
@@ -961,19 +953,11 @@ msgstr ""
 "إذا نفد المخزون بين الطلب والموافقة."
 
 #: inventory/models.py:422
-#, fuzzy
-#| msgid ""
-#| "Quantity covered by an auto-created PurchaseRequest. Computed as max(0, "
-#| "requested_qty - approved_qty). Independent of whether the manager edits "
-#| "approved_qty — PR is a separate procurement doc."
 msgid ""
 "Quantity covered by an auto-created PurchaseRequest. Computed as max(0, "
 "requested_qty - approved_qty - trimmed_qty). Independent of whether the "
 "manager edits approved_qty — PR is a separate procurement doc."
-msgstr ""
-"الكمية التي يغطيها طلب شراء مُنشأ تلقائيًا. تُحسب كـ max(0, requested_qty - "
-"approved_qty). مستقلة عن تعديل المدير لـ approved_qty — طلب الشراء وثيقة "
-"شراء منفصلة."
+msgstr "الكمية التي يغطيها طلب شراء مُنشأ تلقائيًا. تُحسب كالفرق بين الطلب المعتمد والمخصوم."
 
 #: inventory/models.py:431
 msgid ""
@@ -1292,26 +1276,20 @@ msgid "Written Off"
 msgstr "مشطب"
 
 #: inventory/models_tools.py:116
-#, fuzzy
-#| msgid "The PartIssueLine that created this reservation"
 msgid "The return that triggered this report, if any."
-msgstr "سطر PartIssueLine الذي أنشأ هذا الحجز"
+msgstr "الإرجاع الذي نشأ عنه هذا التقرير، إن وُجد."
 
 #: inventory/models_tools.py:123
 msgid "Set when the manager marks the report as repaired."
 msgstr ""
 
 #: inventory/models_tools.py:149
-#, fuzzy
-#| msgid "Return condition is required when returning a tool."
 msgid "Repair cost is required when marking as repaired."
-msgstr "حالة الإعادة مطلوبة عند إعادة الأداة."
+msgstr "تكلفة الإصلاح مطلوبة عند وضع علامة مُصلَّح."
 
 #: inventory/models_tools.py:161
-#, fuzzy
-#| msgid "Issue to work order"
 msgid "Issued to Tool Pool"
-msgstr "إصدار إلى أمر العمل"
+msgstr "صُرفت إلى مجمع الأدوات"
 
 #: inventory/models_tools.py:162 maintenance/models.py:357
 #: maintenance/models.py:585 templates/maintenance/preventive/mgr_plans.html:25
@@ -1412,10 +1390,8 @@ msgid "Logged %(qty)s x %(name)s."
 msgstr "تم تسجيل %(qty)s × %(name)s."
 
 #: inventory/services.py:646
-#, fuzzy, python-format
-#| msgid "Part issued: %(name)s x %(qty)s"
 msgid "Supervisor issued: %(name)s x %(qty)s to %(user)s"
-msgstr "تم إصدار القطعة: %(name)s × %(qty)s"
+msgstr "أصدر المشرف: %(name)s × %(qty)s إلى %(user)s"
 
 #: inventory/services.py:654
 #, python-format
@@ -1427,10 +1403,8 @@ msgid "Cannot request parts on a closed work order."
 msgstr "لا يمكن طلب قطع على أمر عمل مغلق."
 
 #: inventory/services.py:867
-#, fuzzy, python-format
-#| msgid "Part issued: %(name)s x %(qty)s"
 msgid "EMERGENCY auto-issued: %(name)s x %(qty)s to WO-%(wo)s"
-msgstr "تم إصدار القطعة: %(name)s × %(qty)s"
+msgstr "صُرفت تلقائيًا (طارئ): %(name)s × %(qty)s إلى أمر العمل %(wo)s"
 
 #: inventory/services.py:1097 maintenance/services.py:716
 #: maintenance/views.py:2748
@@ -1463,10 +1437,8 @@ msgid "Line cancelled: %(reason)s"
 msgstr "تم إلغاء السطر: %(reason)s"
 
 #: inventory/services.py:1295
-#, fuzzy, python-format
-#| msgid "Partial release on legacy release_reservation() by %(actor)s"
 msgid "Line cancelled — releasing legacy reservation: %(reason)s"
-msgstr "تحرير جزئي على release_reservation() القديم بواسطة %(actor)s"
+msgstr "أُلغي السطر — يُفرَّج عن الحجز القديم: %(reason)s"
 
 #: inventory/services.py:1444
 #, python-format
@@ -1478,10 +1450,8 @@ msgid "Only lines with is_emergency_auto_approved=True can be reviewed here."
 msgstr ""
 
 #: inventory/services.py:1458
-#, fuzzy
-#| msgid "Memo must be at least 10 characters."
 msgid "Decision note must be at least 10 characters for non-approve reviews."
-msgstr "يجب أن تكون المذكرة 10 أحرف على الأقل."
+msgstr "يجب أن تكون مذكرة القرار 10 أحرف على الأقل للمراجعات غير المعتمدة."
 
 #: inventory/services.py:1539
 msgid "Only PENDING requests can be edited."
@@ -1506,10 +1476,8 @@ msgid "reserve_stock() for PartIssueLine #%(line_id)s"
 msgstr ""
 
 #: inventory/services.py:1672
-#, fuzzy
-#| msgid "legacy reserve_stock() call"
 msgid "legacy reserve_stock() call (no source_line)"
-msgstr "استدعاء قديم لـ reserve_stock()"
+msgstr "استدعاء قديم لـ reserve_stock() (بدون source_line)"
 
 #: inventory/services.py:1713
 msgid "Release qty must be positive."
@@ -1546,24 +1514,16 @@ msgstr ""
 "%(valid)s"
 
 #: inventory/services.py:1853
-#, fuzzy, python-format
-#| msgid ""
-#| "Shortage report closed (was %(old)s); releasing %(released).1f unit(s)"
 msgid "Shortage report closed (was %(old)s); releasing legacy reservation"
-msgstr "تم إغلاق تقرير النقص (كان %(old)s)؛ تحرير %(released).1f وحدة"
+msgstr "أُغلق تقرير النقص (كان %(old)s)؛ يُفرَّج عن الحجز القديم"
 
 #: inventory/services.py:1856
-#, fuzzy, python-format
-#| msgid ""
-#| "Shortage report closed (was %(old)s); releasing %(released).1f unit(s)"
 msgid "Shortage report closed (was %(old)s); releasing line-linked reservation"
-msgstr "تم إغلاق تقرير النقص (كان %(old)s)؛ تحرير %(released).1f وحدة"
+msgstr "أُغلق تقرير النقص (كان %(old)s)؛ يُفرَّج عن الحجز المرتبط بالسطر"
 
 #: inventory/services.py:1938
-#, fuzzy, python-format
-#| msgid "Part shortage reported"
 msgid "PartShortageReport #%(pk)s rejected"
-msgstr "تم الإبلاغ عن نقص قطعة"
+msgstr "رُفض تقرير النقص رقم %(pk)s"
 
 #: inventory/services.py:1946
 #, python-format
@@ -1900,20 +1860,16 @@ msgid "Damage reason is required when returning damaged."
 msgstr "سبب التلف مطلوب عند الإرجاع تالفًا."
 
 #: inventory/services_tools.py:283
-#, fuzzy
-#| msgid "Return reason is required."
 msgid "Damage reason is required."
-msgstr "سبب الإعادة مطلوب."
+msgstr "سبب التلف مطلوب."
 
 #: inventory/services_tools.py:311
 msgid "Only open reports can be repaired."
 msgstr "لا يمكن إصلاح سوى التقارير المفتوحة."
 
 #: inventory/services_tools.py:313
-#, fuzzy
-#| msgid "Supplier code is required."
 msgid "Repair cost is required."
-msgstr "كود المورد مطلوب."
+msgstr "تكلفة الإصلاح مطلوبة."
 
 #: inventory/services_tools.py:315
 msgid "Repair cost cannot be negative."
@@ -1945,16 +1901,12 @@ msgid "Stock-in recorded."
 msgstr "تم تسجيل الإدخال إلى المخزون."
 
 #: inventory/views.py:142
-#, fuzzy, python-format
-#| msgid "Stock-in recorded."
 msgid "Stock-in recorded for %(part)s."
-msgstr "تم تسجيل الإدخال إلى المخزون."
+msgstr "تم تسجيل إدخال %(part)s إلى المخزون."
 
 #: inventory/views.py:179
-#, fuzzy, python-format
-#| msgid "Stock-in spare parts"
 msgid "Stock-in — %(part)s"
-msgstr "إدخال قطع غيار إلى المخزون"
+msgstr "إدخال إلى المخزون — %(part)s"
 
 #: maintenance/admin.py:124
 msgid "Assignment"
@@ -4648,8 +4600,6 @@ msgid ""
 msgstr "%(allocated)s مخصصة بالفعل لهذا السطر؛ لا يمكن أن ينزل عن ذلك."
 
 #: procurement/flow.py:51 procurement/flow.py:342
-#, fuzzy
-#| msgid "Receive"
 msgid "Receiving"
 msgstr "استلام"
 
@@ -4920,36 +4870,22 @@ msgid "Received"
 msgstr "مستلم"
 
 #: procurement/models.py:471
-#, fuzzy
-#| msgid ""
-#| "Set when this PR was auto-created from a shortage decision. Null for "
-#| "manual PRs. SET_NULL on delete (closing the shortage does not delete the "
-#| "PR)."
 msgid ""
 "Set when this line was auto-created from a shortage decision. Null for "
 "manual lines. SET_NULL on delete (closing the shortage does not delete the "
 "request)."
-msgstr ""
-"يُضبط عندما يُنشأ طلب الشراء هذا تلقائيًا من قرار نقص. يكون فارغًا لطلبات الشراء "
-"اليدوية. SET_NULL عند الحذف (إغلاق النقص لا يحذف طلب الشراء)."
+msgstr "يُضبط عندما أُنشئ هذا السطر تلقائيًا من قرار نقص. فارغ للأسطر اليدوية."
 
 #: procurement/models.py:484
 msgid "When the manager withdrew this line from the request."
 msgstr ".When سحب المدير هذا السطر من الطلب"
 
 #: procurement/models.py:489
-#, fuzzy
-#| msgid ""
-#| "Set when a manager changes the requested quantity by hand. The shortage "
-#| "flow stops managing an edited request, so a later shortage decision "
-#| "cannot silently overwrite what the manager decided."
 msgid ""
 "Set when a manager changes the requested quantity by hand. The shortage flow "
 "stops managing an edited line, so a later shortage decision cannot silently "
 "overwrite what the manager decided."
-msgstr ""
-"يُضبط عندما يغيّر المدير الكمية المطلوبة يدوياً. يتوقف تدفق النقص عن إدارة "
-"الطلب المعدَّل، حتى لا تتجاوز قرار لاحق متعلق بالنقص قرار المدير دون علمه."
+msgstr "يُضبط عندما يغيّر المدير الكمية المطلوبة يدويًا. عندها يتوقف تدفق النقص عن إدارة الطلب."
 
 #: procurement/models.py:625
 msgid "Sent to supplier"
@@ -4996,17 +4932,11 @@ msgid ""
 msgstr "ما فوتر به المورد فعليًا. يُستخدم لإعادة حساب متوسط التكلفة المرجح."
 
 #: procurement/models.py:909
-#, fuzzy
-#| msgid ""
-#| "Units the supplier owes but hasn't delivered. ordered_qty = received_qty "
-#| "+ backordered_qty + cancelled_qty."
 msgid ""
 "Units the supplier owes but hasn't delivered. Phase 4 invariant: ordered_qty "
 "= received_qty + backordered_qty (maintained on every receive + on "
 "close_short)."
-msgstr ""
-"وحدات مستحقة على المورد لم تُسلَّم بعد. الكمية المطلوبة = المستلمة + المتأخرة + "
-"الملغاة."
+msgstr "وحدات مستحقة على المورّد لم تُسلَّم بعد. ثبات المرحلة الرابعة: الكمية المطلوبة = المستلمة + المتأخرة."
 
 #: procurement/models.py:917
 msgid "purchase order items"
@@ -6661,8 +6591,6 @@ msgid "Reconciliation"
 msgstr "المطابقة"
 
 #: templates/maintenance/_wo_reconciliation_card.html:21
-#, fuzzy, python-format
-#| msgid "No active reservations on this WO."
 msgid "%(n)s active reservation still holding stock"
 msgid_plural "%(n)s active reservations still holding stock"
 msgstr[0] "لا توجد حجوزات نشطة على أمر العمل هذا."
@@ -6743,10 +6671,8 @@ msgid "Shortage qty"
 msgstr "كمية النقص"
 
 #: templates/maintenance/_wo_reconciliation_card.html:88
-#, fuzzy
-#| msgid "New purchase request for this WO"
 msgid "Create a Purchase Request for this shortage?"
-msgstr "طلب شراء جديد لهذا الأمر"
+msgstr "هل تريد إنشاء طلب شراء لهذا النقص؟"
 
 #: templates/maintenance/_wo_reconciliation_card.html:89
 msgid "Create Purchase Request"
@@ -10537,16 +10463,12 @@ msgid "Available tools you can take, and tools you currently have."
 msgstr "الأدوات المتاحة التي تأخذها، والأدوات التي لديك الآن."
 
 #: templates/maintenance/tools_list.html:34
-#, fuzzy
-#| msgid "Search SKU or name…"
 msgid "Search by name, SKU, or tool number…"
-msgstr "البحث بالرمز أو الاسم…"
+msgstr "ابحث بالاسم أو الرمز أو رقم الأداة…"
 
 #: templates/maintenance/tools_list.html:34
-#, fuzzy
-#| msgid "Select an available tool"
 msgid "Search available tools…"
-msgstr "اختر أداة متاحة"
+msgstr "ابحث في الأدوات المتاحة…"
 
 #: templates/maintenance/tools_list.html:66
 msgid "result(s)"
@@ -10557,10 +10479,8 @@ msgid "shown"
 msgstr "معروض"
 
 #: templates/maintenance/tools_list.html:77
-#, fuzzy
-#| msgid "View all history →"
 msgid "Open history"
-msgstr "عرض كل السجل ←"
+msgstr "افتح السجل"
 
 #: templates/maintenance/tools_list.html:92
 msgid "free"
@@ -10934,10 +10854,8 @@ msgid "Pause current and start this task"
 msgstr "إيقاف الحالي وبدء هذه المهمة"
 
 #: templates/procurement/_procurement_flow.html:7
-#, fuzzy
-#| msgid "Procurement"
 msgid "Procurement flow"
-msgstr "المشتريات"
+msgstr "مسار المشتريات"
 
 #: templates/procurement/_procurement_flow.html:17
 msgid "done"
@@ -11151,14 +11069,10 @@ msgid "Move what has arrived"
 msgstr "انقل ما وصل"
 
 #: templates/procurement/po_detail.html:124
-#, fuzzy
-#| msgid "Quantity"
 msgid "quantity"
 msgstr "الكمية"
 
 #: templates/procurement/po_detail.html:125
-#, fuzzy
-#| msgid "Reason"
 msgid "reason"
 msgstr "السبب"
 
@@ -11262,10 +11176,8 @@ msgid "Reason (optional, recorded in the audit trail)"
 msgstr "السبب (اختياري، يُسجَّل في سجل التدقيق)"
 
 #: templates/procurement/po_edit.html:150
-#, fuzzy
-#| msgid "Work order assigned"
 msgid "Why the order changed"
-msgstr "أمر عمل مُسنَد"
+msgstr "لماذا تغيّر الأمر"
 
 #: templates/procurement/po_edit.html:154
 msgid "Save Changes"
@@ -11538,10 +11450,8 @@ msgid "No longer needed"
 msgstr ""
 
 #: templates/procurement/pr_detail.html:185
-#, fuzzy
-#| msgid "Submit part request"
 msgid "Withdraw this request"
-msgstr "إرسال طلب القطعة"
+msgstr "سحب هذا الطلب"
 
 #: templates/procurement/pr_detail.html:186
 msgid "Cancel request"
@@ -11740,3 +11650,27 @@ msgstr "التاريخ والوقت"
 #: added by the purchase-request lines work
 msgid "auto-released on WO closure (legacy reserve)"
 msgstr "أُفرج عنه تلقائيًا عند إغلاق أمر العمل (حجز قديم)"
+
+
+
+#: reviewed by the purchase-request lines work
+msgid "Quantity covered by an auto-created PurchaseRequest. Computed as max(0, requested_qty - approved_qty - trimmed_qty)."
+msgstr "الكمية التي يغطيها طلب شراء مُنشأ تلقائيًا. تُحسب كالفرق بين الطلب المعتمد والمخصوم."
+
+
+
+#: reviewed by the purchase-request lines work
+msgid "Set when this line was auto-created from a shortage decision. Null for manual lines. SET_NULL when the report is deleted."
+msgstr "يُضبط عندما أُنشئ هذا السطر تلقائيًا من قرار نقص. فارغ للأسطر اليدوية."
+
+
+
+#: reviewed by the purchase-request lines work
+msgid "Set when a manager changes the requested quantity by hand. The shortage flow stops managing the request."
+msgstr "يُضبط عندما يغيّر المدير الكمية المطلوبة يدويًا. عندها يتوقف تدفق النقص عن إدارة الطلب."
+
+
+
+#: reviewed by the purchase-request lines work
+msgid "Units the supplier owes but hasn't delivered. Phase 4 invariant: ordered_qty = received_qty + backordered_qty."
+msgstr "وحدات مستحقة على المورّد لم تُسلَّم بعد. ثبات المرحلة الرابعة: الكمية المطلوبة = المستلمة + المتأخرة."
