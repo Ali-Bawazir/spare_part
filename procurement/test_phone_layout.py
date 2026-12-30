@@ -78,10 +78,26 @@ class PhoneScrollerTests(SimpleTestCase):
         phone = _block(self.mms, "@media (max-width: 1023.98px)")
         self.assertIn("overscroll-behavior-y: none", phone)
 
-    def test_the_cards_off_screen_are_not_painted(self):
-        """A work order is 7,000px tall on a phone."""
+    def test_the_cards_off_screen_are_painted(self):
+        """A work order is 7,000px tall on a phone.
+
+        The cards used to be skipped with `content-visibility: auto`
+        and a `contain-intrinsic-size` guess, so the page reported a
+        length that was not the length it had, and the length moved
+        while the page was scrolled. The phone now reports its real
+        length.
+        """
         phone = _block(self.mms, "@media (max-width: 1023.98px)")
-        self.assertIn("content-visibility: auto", phone)
+        self.assertNotIn(
+            "content-visibility", phone,
+            "the phone skips rendering off-screen cards, so the page "
+            "reports a length that is not the length it has",
+        )
+        self.assertNotIn(
+            "contain-intrinsic-size", phone,
+            "the phone guesses the size of off-screen cards, so the "
+            "length of the page moves while the page is scrolled",
+        )
 
     def test_the_tap_targets_are_a_thumb_sized(self):
         phone = _block(self.mms, "@media (max-width: 1023.98px)")
