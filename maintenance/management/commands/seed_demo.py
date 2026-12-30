@@ -9,7 +9,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.staff_admin import assign_staff_model_permissions
-from inventory.models import SparePart
+from inventory.models import Inventory, ReusableToolInstance, SparePart
 from maintenance.models import (
     ExternalRepairOrder,
     Machine,
@@ -18,11 +18,11 @@ from maintenance.models import (
     PMTemplate,
     PMSchedule,
     QuickMaintenanceLog,
-    Tool,
+    Site,
     WorkOrder,
 )
 from maintenance.services import transition_work_order, validate_issue
-from procurement.models import PurchaseRequest, Supplier
+from procurement.models import PurchaseRequest, PurchaseRequestLine, Supplier
 
 
 DEMO_ISSUE_PREFIX = "[MMS-DEMO]"
@@ -111,14 +111,16 @@ def _seed_transactional_demo(stdout, style) -> None:
 
         if belt:
             pr = PurchaseRequest.objects.create(
-                part=belt,
-                work_order=wo,
-                quantity=Decimal("2"),
-                urgency="normal",
-                is_emergency=False,
                 notes=f"{DEMO_ISSUE_PREFIX} Belt stock replenish.",
                 status=PurchaseRequest.Status.PENDING,
                 created_by=manager,
+            )
+            # A request is a document; the demand for a part is a line on it.
+            PurchaseRequestLine.objects.create(
+                purchase_request=pr,
+                part=belt,
+                work_order=wo,
+                quantity=Decimal("2"),
             )
             notify_procurement_request(pr)
 
@@ -173,6 +175,14 @@ def _seed_transactional_demo(stdout, style) -> None:
         if grease and grease.is_consumable:
             grease.quantity_on_hand = max(Decimal("0"), grease.quantity_on_hand - Decimal("1"))
             grease.save(update_fields=["quantity_on_hand"])
+            site = Site.objects.filter(is_default=True).first() or Site.objects.first()
+            if site is not None:
+                inv = Inventory.objects.filter(part=grease, site=site).first()
+                if inv is not None:
+                    inv.quantity_available = max(
+                        Decimal("0"), inv.quantity_available - Decimal("1")
+                    )
+                    inv.save(update_fields=["quantity_available", "updated_at"])
 
     stdout.write(style.SUCCESS("Transactional demo: issues, WOs (assigned + emergency + closed), PR, PM schedule, quick log, external repair, sample notification."))
 
@@ -231,42 +241,95 @@ class Command(BaseCommand):
 
         assign_staff_model_permissions(User)
 
+        site = Site.objects.filter(is_default=True).first() or Site.objects.first()
+
         if not Machine.objects.exists():
-            Machine.objects.create(name="Line A — Press 1", qr_code="PRESS-01", location="Hall A")
-            Machine.objects.create(name="Line B — Conveyor 2", qr_code="CONV-02", location="Hall B")
+            Machine.objects.create(name="Line A — Press 1", qr_code="PRESS-01", location="Hall A", site=site)
+            Machine.objects.create(name="Line B — Conveyor 2", qr_code="CONV-02", location="Hall B", site=site)
             self.stdout.write("Created demo machines (QR: PRESS-01, CONV-02).")
 
-        if not SparePart.objects.exists():
-            SparePart.objects.create(
-                sku="BELT-100",
-                name="Drive belt 100",
-                quantity_on_hand=Decimal("5"),
-                min_stock_level=Decimal("2"),
-                is_consumable=False,
+        def _ensure_stock(part, qty):
+            """Give the part a site inventory row.
+
+            Inventory is the per-site stock truth; SparePart.quantity_on_hand
+            is only the denormalised cache the list pages read. A part with
+            no Inventory row looks like it has no stock anywhere.
+            """
+            if site is None:
+                return
+            Inventory.objects.get_or_create(
+                part=part,
+                site=site,
+                defaults={"quantity_available": qty},
             )
-            SparePart.objects.create(
-                sku="GREASE-5L",
-                name="Grease 5L",
-                quantity_on_hand=Decimal("10"),
-                min_stock_level=Decimal("2"),
+
+        def _make_part(sku, name, qty, min_stock=Decimal("2"), **kwargs):
+            part, created = SparePart.objects.get_or_create(
+                sku=sku,
+                defaults={
+                    "name": name,
+                    "min_stock_level": min_stock,
+                    "quantity_on_hand": qty,
+                    **kwargs,
+                },
+            )
+            if created:
+                _ensure_stock(part, qty)
+            return part
+
+        if not SparePart.objects.exists():
+            _make_part(
+                "BELT-100",
+                "Drive belt 100",
+                Decimal("5"),
+                min_stock=Decimal("2"),
+                avg_cost=Decimal("120"),
+                last_purchase_cost=Decimal("120"),
+            )
+            _make_part(
+                "GREASE-5L",
+                "Grease 5L",
+                Decimal("10"),
+                min_stock=Decimal("2"),
                 is_consumable=True,
+                item_type=SparePart.ItemType.CONSUMABLE,
+                allow_operator_consumption=True,
+                avg_cost=Decimal("35"),
+                last_purchase_cost=Decimal("35"),
             )
             self.stdout.write("Created demo spare parts.")
 
-        if options["full"] and not SparePart.objects.filter(sku="FILTER-A1").exists():
-            SparePart.objects.create(
-                sku="FILTER-A1",
-                name="Air filter A1",
-                quantity_on_hand=Decimal("4"),
-                min_stock_level=Decimal("5"),
-                is_consumable=False,
+        if options["full"]:
+            _make_part(
+                "FILTER-A1",
+                "Air filter A1",
+                Decimal("4"),
+                min_stock=Decimal("5"),
+                avg_cost=Decimal("45"),
+                last_purchase_cost=Decimal("45"),
             )
             self.stdout.write("Added extra part FILTER-A1 (below min for low-stock demos).")
 
-        if not Tool.objects.exists():
-            Tool.objects.create(code="TORQUE-01", name="Torque wrench 01")
-            Tool.objects.create(code="MULTI-02", name="Multimeter 02")
-            self.stdout.write("Created demo tools.")
+        # Reusable tools live in inventory now: a SparePart of item_type
+        # reusable_tool is the catalogue entry, and each physical unit is a
+        # ReusableToolInstance. The legacy maintenance.Tool model was
+        # dropped in migration 0055.
+        for sku, name in (("TORQUE-01", "Torque wrench 01"), ("MULTI-02", "Multimeter 02")):
+            tool_part, _created = SparePart.objects.get_or_create(
+                sku=sku,
+                defaults={
+                    "name": name,
+                    "item_type": SparePart.ItemType.REUSABLE_TOOL,
+                    "min_stock_level": Decimal("0"),
+                },
+            )
+            if not tool_part.tool_instances.exists():
+                ReusableToolInstance.objects.create(
+                    part=tool_part,
+                    tool_number=1,
+                    status=ReusableToolInstance.Status.AVAILABLE,
+                )
+        self.stdout.write("Created demo reusable tools (TORQUE-01, MULTI-02).")
 
         if not Supplier.objects.exists():
             Supplier.objects.create(name="Local Parts Co", contact="555-0100")
