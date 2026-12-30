@@ -890,20 +890,21 @@ body.mms-nav-locked {
      and the root's own overflow decides how the browser hands a swipe
      to the page.
 
-     `clip` and not `hidden`: `hidden` makes the root a scroll
-     container that can pan sideways, and on Android the swipe is then
-     given to that box instead of to the page — the page appears not to
-     scroll at all, and only a two-finger gesture moves it. `clip`
-     clips the sideways overflow without creating a scroll container,
-     so the page keeps its normal, reliable one-finger scroll. */
-  html {
-    overflow-x: clip;
-    overflow-y: auto;
-  }
+     The root therefore carries no overflow at all. A root whose
+     overflow is anything but `visible` is not the plain document
+     scroller: the browser hands the touch gesture to that box instead
+     of to the page. The body used to be that box (`overflow-y: auto`),
+     and the phone needed two fingers to move the screen. Moving it to
+     the root (`overflow-x: clip; overflow-y: auto`) did not fix that —
+     it made the screen refuse to move at all, on every page, because
+     the root is what the compositor scrolls.
 
+     The sideways overflow is contained by the app shell instead, which
+     is an ordinary box: `clip` cuts it without making a scroll
+     container, so the document keeps its normal one-finger scroll. */
+  html,
   body.mms-body {
-    overflow-x: clip;
-    overflow-y: visible;
+    overflow: visible;
   }
 
   /* The vertical gesture belongs to the page, whatever the finger
@@ -939,6 +940,10 @@ body.mms-nav-locked {
     display: block;
     position: relative;
     height: auto;
+    /* The shell contains the sideways overflow: `clip` cuts it without
+       making a scroll container, and `visible` on the other axis keeps
+       the vertical flow untouched. */
+    overflow-x: clip;
     overflow-y: visible;
   }
 
@@ -1408,6 +1413,11 @@ body.mms-nav-locked {
     gap: 3px;
     line-height: 1.1;
     position: relative;
+    /* The bar covers the strip where a thumb rests, and its links fill
+       it. `pan-y` hands the vertical gesture to the page, so a swipe
+       that starts on an icon scrolls the screen; a tap still opens the
+       link. */
+    touch-action: pan-y;
   }
 
   .mms-mobile-bottom-nav--shop a:hover,
