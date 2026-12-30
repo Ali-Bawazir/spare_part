@@ -79,7 +79,7 @@ class CostLedgerService:
     @transaction.atomic
     def post_consumable(*, stock_movement, actor, memo: str = "") -> Optional[CostTransaction]:
         """Called by inventory.services.consumable_use when operator logs a consumable."""
-        from inventory.models import StockMovement
+        from inventory.models import ConsumableAssignment, StockMovement
         sm = StockMovement.objects.select_for_update().get(pk=stock_movement.pk)
         if sm.movement_type != StockMovement.MovementType.CONSUMABLE_USE:
             return None
@@ -93,8 +93,22 @@ class CostLedgerService:
             machine = wo.machine
             component = wo.component
         else:
+            # An operator self-service log often names no machine and runs
+            # against no open work order. The assignment still knows which
+            # machine the consumable was used on, and a cost row must name
+            # an asset, so the machine is the target.
             machine = None
             component = None
+            assignment = ConsumableAssignment.objects.filter(
+                stock_movement=sm
+            ).select_related("machine").first()
+            if assignment is not None:
+                machine = assignment.machine
+        if not (wo or machine or component):
+            # Nothing to attribute the cost to. A cost row with no asset
+            # is refused by the model, and refusing the whole log would
+            # lose the stock movement that already happened.
+            return None
         return CostLedgerService._post(
             amount=amount, category=CostCategory.CONSUMABLE,
             quantity=sm.quantity, unit_cost=unit_cost,
