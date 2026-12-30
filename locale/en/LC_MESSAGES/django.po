@@ -9137,3 +9137,7 @@ msgstr ""
 #: templates/registration/login.html:46
 msgid "Signing in…"
 msgstr ""
+
+#: templates/maintenance/_wo_blockers_panel.html:13
+msgid "🚧 Active Blockers"
+msgstr ""
