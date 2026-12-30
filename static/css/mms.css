@@ -885,26 +885,41 @@ body.mms-nav-locked {
 
 @media (max-width: 1023.98px) {
   /* ---- The phone layout: the document scrolls, and nothing else ----
-     The desktop layout scrolls inside a fixed box (`.mms-content`), so
-     the root never scrolls. On a phone the document is the scroller,
-     and the root's own overflow decides how the browser hands a swipe
-     to the page.
+     The desktop layout scrolls inside a fixed box (`.mms-content`).
+     On a phone the document is the scroller, so every box between the
+     finger and the document has to be an ordinary box.
 
-     The root therefore carries no overflow at all. A root whose
-     overflow is anything but `visible` is not the plain document
-     scroller: the browser hands the touch gesture to that box instead
-     of to the page. The body used to be that box (`overflow-y: auto`),
-     and the phone needed two fingers to move the screen. Moving it to
-     the root (`overflow-x: clip; overflow-y: auto`) did not fix that —
-     it made the screen refuse to move at all, on every page, because
-     the root is what the compositor scrolls.
-
-     The sideways overflow is contained by the app shell instead, which
-     is an ordinary box: `clip` cuts it without making a scroll
-     container, so the document keeps its normal one-finger scroll. */
+     The root carries no overflow, so it hands the swipe to the page. */
   html,
   body.mms-body {
     overflow: visible;
+  }
+
+  /* The content box is an ordinary box, not a scroll container.
+
+     The desktop rule gives `.mms-content` `overflow-y: auto` and
+     `overscroll-behavior: contain`, which is right when it is the
+     scroller. On a phone it was still a scroll container, so the
+     browser handed the swipe to it instead of to the document. It had
+     nothing to scroll, and `contain` stopped the gesture from chaining
+     up to the page, so the page stood still while the document was
+     12,000px tall.
+
+     `clip` and not `hidden` on the sideways axis: `hidden` on one axis
+     forces the other axis's `visible` to compute as `auto`, which would
+     make this box a scroll container again. `clip` cuts the sideways
+     overflow without creating a scroll container. */
+  .mms-content {
+    overflow-x: clip;
+    overflow-y: visible;
+    overscroll-behavior-y: auto;
+  }
+
+  /* The drawer is open: the page behind it must not scroll. The root's
+     overflow is `visible` here, so the body's is the one the viewport
+     takes, and the rule above would otherwise undo this one. */
+  body.mms-nav-locked {
+    overflow: hidden;
   }
 
   /* The vertical gesture belongs to the page, whatever the finger
@@ -921,15 +936,6 @@ body.mms-nav-locked {
      scroll. */
   html {
     overscroll-behavior-y: none;
-  }
-
-  /* Light. A work order is 7,000px tall on a phone; the cards that
-     are off the screen do not need painting, and the browser skips
-     them. The intrinsic size keeps the scrollbar honest so the page
-     does not jump while it measures. */
-  .mms-card {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 320px;
   }
 
   .mms-menu-btn {
