@@ -11799,6 +11799,10 @@ msgstr "اسم المستخدم أو كلمة المرور غير صحيحة."
 msgid "Sign in"
 msgstr "تسجيل الدخول"
 
+#: templates/registration/login.html:46
+msgid "Signing in…"
+msgstr "جارٍ تسجيل الدخول…"
+
 
 
 msgid "1 part"

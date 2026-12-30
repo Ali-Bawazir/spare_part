@@ -9133,3 +9133,7 @@ msgstr ""
 #: templates/registration/login.html:35
 msgid "Sign in"
 msgstr ""
+
+#: templates/registration/login.html:46
+msgid "Signing in…"
+msgstr ""
