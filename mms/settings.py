@@ -476,6 +476,16 @@ LOGGING = {
 
 
 # ---------------------------------------------------------------------------
+# CSRF failure recovery
+# ---------------------------------------------------------------------------
+# Django's own CSRF failure page is a dead end for the person: a bare
+# "Forbidden (403) CSRF verification failed" screen with no way back into
+# the app. A double tap on the login button is enough to reach it, because
+# login() rotates the CSRF secret. mms.csrf.csrf_failure redirects instead.
+CSRF_FAILURE_VIEW = "mms.csrf.csrf_failure"
+
+
+# ---------------------------------------------------------------------------
 # Production hardening (only when DEBUG=False AND not running tests)
 # ---------------------------------------------------------------------------
 # CranL terminates TLS at the edge, so Django trusts the X-Forwarded-Proto

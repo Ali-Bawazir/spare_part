@@ -6499,8 +6499,8 @@ msgid "No past blockers — this WO has no blocker history yet."
 msgstr "لا توجد حواجز سابقة - ليس لهذا الأمر سجل حواجز."
 
 #: templates/maintenance/_wo_blockers_panel.html:13
-msgid "🚧 Active Blockers ("
-msgstr "🚧 الحاجزون النشطون ("
+msgid "🚧 Active Blockers"
+msgstr "🚧 الحاجزون النشطون"
 
 #: templates/maintenance/_wo_blockers_panel.html:45
 msgid "Pause reason:"
@@ -11798,6 +11798,10 @@ msgstr "اسم المستخدم أو كلمة المرور غير صحيحة."
 #: templates/registration/login.html:43
 msgid "Sign in"
 msgstr "تسجيل الدخول"
+
+#: templates/registration/login.html:46
+msgid "Signing in…"
+msgstr "جارٍ تسجيل الدخول…"
 
 
 

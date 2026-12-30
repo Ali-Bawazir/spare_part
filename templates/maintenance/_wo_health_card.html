@@ -62,9 +62,10 @@
         {% endif %}
       </span>
       <span><span class="text-muted" style="font-size:.7rem;font-weight:600">{% trans "Open blockers:" %}</span>
-        {% if health_card.open_blockers_count >= 3 %}<span class="mms-badge mms-badge--danger{% elif health_card.open_blockers_count >= 1 %}mms-badge--warning{% else %}mms-badge--success{% endif %}">
-          {{ health_card.open_blockers_count }}
-        </span>
+        {% if health_card.open_blockers_count >= 3 %}<span class="mms-badge mms-badge--danger">{{ health_card.open_blockers_count }}</span>
+        {% elif health_card.open_blockers_count >= 1 %}<span class="mms-badge mms-badge--warning">{{ health_card.open_blockers_count }}</span>
+        {% else %}<span class="mms-badge mms-badge--success">{{ health_card.open_blockers_count }}</span>
+        {% endif %}
       </span>
     </div>
 

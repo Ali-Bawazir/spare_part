@@ -10,6 +10,7 @@
   {% if company_logo_url %}<link rel="icon" type="image/png" href="{{ company_logo_url }}">{% endif %}
   <link rel="stylesheet" href="{% static 'css/mms-tokens.css' %}">
   <link rel="stylesheet" href="{% static 'css/mms.css' %}">
+  <script src="{% static 'js/mms-login.js' %}" defer></script>
 </head>
 <body class="mms-login-body" dir="{{ LANGUAGE_BIDI|yesno:'rtl,ltr,auto' }}">
   <div class="mms-login-card">
@@ -40,7 +41,9 @@
       </div>
       <input type="hidden" name="next" value="{{ next|default:'' }}">
       <div class="mms-form-actions">
-        <button type="submit" class="mms-btn mms-btn--primary mms-btn--block">{% trans "Sign in" %}</button>
+        <button type="submit" class="mms-btn mms-btn--primary mms-btn--block"
+                data-label="{% trans 'Sign in' %}"
+                data-busy-label="{% trans 'Signing in…' %}">{% trans "Sign in" %}</button>
       </div>
     </form>
   </div>
